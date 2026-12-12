@@ -12,7 +12,7 @@ def test_tools_follow_cs5_order():
     box = ToolBox()
     first_in_groups = [group.tools[0].id for group in box.groups]
     assert first_in_groups == [
-        "move", "rect_marquee", "lasso", "crop", "eyedropper",
+        "move", "rect_marquee", "lasso", "crop", "eyedropper", "spot_healing",
         "brush", "clone_stamp", "eraser", "paint_bucket", "hand", "zoom",
     ]
 
@@ -23,6 +23,18 @@ def test_letter_selects_group():
                          ("M", "rect_marquee"), ("Z", "zoom"), ("V", "move")]:
         assert box.handle_key(key) is True
         assert box.current.id == tool_id
+
+
+def test_j_group_like_cs5():
+    """Група J (етап 9а): точковий, відновлювальний пензель, латка, червоні очі."""
+    box = ToolBox()
+    assert box.handle_key("J") is True
+    assert box.current.id == "spot_healing"
+    seen = [box.current.id]
+    for _ in range(4):
+        box.handle_key("J", shift=True)
+        seen.append(box.current.id)
+    assert seen == ["spot_healing", "healing_brush", "patch", "red_eye", "spot_healing"]
 
 
 def test_shift_cycles_inside_group():
