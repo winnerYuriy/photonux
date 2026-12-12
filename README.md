@@ -20,7 +20,25 @@
 
 **Далі:** криві, рівні та інші корекції, згодом формат PSD. Повний план — у [docs/PLAN.md](docs/PLAN.md).
 
-## Встановлення з AppImage (рекомендовано)
+## Встановлення на Fedora (RPM, рекомендовано)
+
+1. Відкрийте сторінку [Releases](https://github.com/winnerYuriy/photonux/releases) і завантажте `photonux-<версія>-1.x86_64.rpm`.
+2. Встановіть (потрібні системні бібліотеки `dnf` доставить сам):
+
+```bash
+sudo dnf install ./photonux-*.rpm
+```
+
+Photonux з'явиться в меню KDE («Графіка»), у пошуку й у «Відкрити за допомогою…» для JPG, PNG, PSD і `.pnx`.
+
+- **Оновлення:** завантажте новіший RPM і виконайте ту саму команду.
+- **Видалення:** `sudo dnf remove photonux`.
+- Пакет не підписаний ключем, тому `dnf` напише «skipped OpenPGP checks» — це очікувано для файлу, завантаженого вручну.
+- Якщо раніше ви робили ярлик для AppImage (див. нижче), видаліть його, щоб у меню не було двох Photonux: `rm ~/.local/share/applications/photonux.desktop`.
+
+Зібрати RPM у себе на Fedora: `sudo dnf install rpm-build binutils`, потім `scripts/build_rpm.sh` → `dist/`.
+
+## Встановлення з AppImage (інші дистрибутиви)
 
 1. Відкрийте сторінку [Releases](https://github.com/winnerYuriy/photonux/releases) і завантажте `Photonux-<версія>-x86_64.AppImage`.
 2. Зробіть файл виконуваним: у Dolphin — правий клік → «Властивості» → «Дозволи» → «Виконуваний», або в терміналі `chmod +x Photonux-*.AppImage`.
@@ -45,7 +63,7 @@ rm -rf squashfs-root
 
 ## Новий випуск
 
-GitHub → Releases → «Draft a new release» → тег `0.1.4` (наступний номер; можна й з літерою: `v0.1.4`) → «Publish release». За кілька хвилин AppImage з'явиться у цьому випуску автоматично.
+GitHub → Releases → «Draft a new release» → тег `0.1.4` (наступний номер; можна й з літерою: `v0.1.4`) → «Publish release». За кілька хвилин AppImage і RPM з'являться у цьому випуску автоматично.
 Зібрати AppImage у себе: `scripts/build_appimage.sh` → `dist/`.
 
 ## Запуск з коду (для розробки, Fedora)
