@@ -439,6 +439,8 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
             record += struct.pack(">hI", cid, len(data))
         mode = PSD_BLEND_MODES.get(layer.blend_mode, BlendMode.NORMAL)
         flags = (1 if layer.lock_transparency else 0) | (0 if layer.visible else 2) | 8
+        if layer.is_adjustment:
+            flags |= 16                  # як у Photoshop: пікселі шару не впливають на вигляд
         record += b"8BIM" + mode.value + struct.pack(">BBBx", int(round(layer.opacity * 255)),
                                                      0, flags)
         locks = (1 if layer.lock_transparency else 0) | (0x80000000 if layer.lock_all else 0)
