@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux.core import resize as rs
+from photonux.ui.decimal_spin import DecimalSpinBox
 
 # Одиниці розміру документа: ключ → (назва, пікселів на одиницю при res пікс./дюйм)
 LENGTH_UNITS = {
@@ -45,7 +46,7 @@ def unit_combo(parent: QWidget, keys: list[str], name: str) -> QComboBox:
 
 
 def value_spin(parent: QWidget, name: str) -> QDoubleSpinBox:
-    spin = QDoubleSpinBox(parent)
+    spin = DecimalSpinBox(parent)
     spin.setObjectName(name)
     spin.setRange(0, 300000)
     spin.setKeyboardTracking(False)
