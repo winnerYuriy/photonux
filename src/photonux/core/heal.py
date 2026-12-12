@@ -39,9 +39,18 @@ CONTENT_AWARE = "content_aware"  # «З урахуванням вмісту» �
 PATCH_SOURCE = "source"
 PATCH_DESTINATION = "destination"
 
+# Режими накладання відновлення, як у CS5. «Заміна» у CS5 ще зберігає зерно й
+# шум на краях мазка; тут вона діє як «Звичайний» (відхилення).
+HEAL_MODES = ("normal", "replace", "multiply", "screen", "darken", "lighten", "color",
+              "luminosity")
+
 MARGIN = 3              # запас навколо ділянки: з нього беруться значення на межі
 STEPS = 30              # уточнень на кожному рівні піраміди
 OMEGA = np.float32(1.6) # надрелаксація
+
+
+def _mode(mode: str) -> str:
+    return "normal" if mode == "replace" else mode
 
 
 # --- мембрана й зшивання ----------------------------------------------------------------
@@ -153,17 +162,18 @@ class HealStroke(CloneStroke):
 
     Під час мазка — як штамп (видно, що береться з джерела), після
     відпускання кнопки ділянка мазка «зшивається» з оточенням.
+    image — пікселі джерела (None — сам шар до мазка);
     target — пікселі, які лагодимо (None — сам шар; інакше зведені шари
-    під ним, як у CS5 з «Зразком» «Активний і нижче» чи «Усі шари»).
+    документа, як у CS5 з «Зразком» «Активний і нижче» чи «Усі шари»).
     """
 
     def __init__(self, doc: Document, layer_index: int, settings: BrushSettings,
                  source: CloneSource, start: tuple[float, float], aligned: bool = True,
-                 image: np.ndarray | None = None, selection=None,
-                 seed: int | None = None) -> None:
+                 image: np.ndarray | None = None, target: np.ndarray | None = None,
+                 selection=None, seed: int | None = None) -> None:
         super().__init__(doc, layer_index, settings, source, start, aligned, image,
                          selection, seed)
-        self.target = self.image if image is not None else None
+        self.target = target
 
     def finish(self, name: str):
         self.flush()
@@ -188,7 +198,7 @@ class HealStroke(CloneStroke):
         self.bbox = [x0, y0, x1, y1]
         alpha = cov * self.settings.opacity * np.where(src_alpha > 0, 1.0, 0.0)
         apply_color(self.original[y0:y1, x0:x1], self.layer.pixels[y0:y1, x0:x1],
-                    alpha.astype(np.float32), healed / 255.0, self.settings.mode,
+                    alpha.astype(np.float32), healed / 255.0, _mode(self.settings.mode),
                     self.keep_alpha, False)
         self.layer.touch((x0, y0, x1 - x0, y1 - y0))
 
@@ -250,7 +260,7 @@ class SpotHealStroke(Stroke):
         healed = heal(target, source, region)
         self.bbox = [x0, y0, x1, y1]
         apply_color(self.original[y0:y1, x0:x1], self.layer.pixels[y0:y1, x0:x1],
-                    cov.astype(np.float32), healed / 255.0, self.settings.mode,
+                    cov.astype(np.float32), healed / 255.0, _mode(self.settings.mode),
                     self.keep_alpha, False)
         self.layer.touch((x0, y0, x1 - x0, y1 - y0))
 

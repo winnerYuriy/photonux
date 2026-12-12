@@ -336,6 +336,8 @@ class MainWindow(QMainWindow):
         clone = self.options_bar.panels["clone_stamp"]
         clone.brush_panel_requested.connect(lambda: self.toggle_brush_panel())
         clone.clone_source_requested.connect(lambda: self.toggle_clone_panel())
+        healing = self.options_bar.panels["healing_brush"]
+        healing.clone_source_requested.connect(lambda: self.toggle_clone_panel())
         crop.commit_requested.connect(lambda: self._crop_action(commit=True))
         crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
         self.addToolBar(Qt.TopToolBarArea, self.options_bar)

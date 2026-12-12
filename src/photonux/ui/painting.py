@@ -16,8 +16,9 @@ from photonux.core.mask_tools import move_blocked, new_mover
 from photonux.core.move import auto_select_layer
 from photonux.core.selection import SelectCommand, snap_45
 from photonux.core.sample import sample_color
-from photonux.ui.cloning import CloneHandler
+from photonux.ui.cloning import CLONE_TOOLS, CloneHandler
 from photonux.ui.cropping import CropHandler
+from photonux.ui.healing import HealingHandler
 from photonux.ui.selecting import SELECTION_TOOLS, SelectionHandler
 from photonux.ui.transforming import TransformHandler
 
@@ -27,6 +28,8 @@ STEP_NAMES = {
     "pencil": QT_TRANSLATE_NOOP("Commands", "Pencil"),
     "eraser": QT_TRANSLATE_NOOP("Commands", "Eraser"),
     "clone_stamp": QT_TRANSLATE_NOOP("Commands", "Clone Stamp"),
+    "spot_healing": QT_TRANSLATE_NOOP("Commands", "Spot Healing Brush"),
+    "healing_brush": QT_TRANSLATE_NOOP("Commands", "Healing Brush"),
     "paint_bucket": QT_TRANSLATE_NOOP("Commands", "Paint Bucket"),
 }
 
@@ -36,10 +39,13 @@ HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
 NOT_EDITABLE_MESSAGE = QT_TRANSLATE_NOOP(
     "Painting", "Could not use the %1 because the content of the layer is not directly editable.")
 
-BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser")
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing", "healing_brush")
+# Група J без пензля: латка й червоні очі
+CLICK_TOOLS = ("patch", "red_eye")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
 TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "eyedropper",
-                   "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso")
+                   "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
+                   "spot_healing", "healing_brush", "patch", "red_eye")
 ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
@@ -61,6 +67,7 @@ class ToolController:
         self.cropping = CropHandler(window)
         self.transforming = TransformHandler(window)
         self.cloning = CloneHandler(window)
+        self.healing = HealingHandler(window, self.cloning, self.selecting)
         self.mover = None          # тягнемо інструментом «Переміщення»
         self._move_start: tuple[float, float] | None = None
         # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
@@ -77,7 +84,7 @@ class ToolController:
         if self.transforming.active():
             return True
         return (tool_id or self.tool_id) in (PAINT_TOOLS + ("eyedropper", "move", "crop")
-                                             + SELECTION_TOOLS)
+                                             + SELECTION_TOOLS + CLICK_TOOLS)
 
     def brush_size(self) -> int | None:
         """Діаметр пензля для курсора-кола (None — інструмент без пензля)."""
@@ -104,10 +111,18 @@ class ToolController:
         if tool in SELECTION_TOOLS:
             self.selecting.press(canvas, tool, x, y, modifiers)
             return
+        if tool == "patch":
+            if self._can_heal(canvas):
+                self.healing.patch_press(canvas, x, y, modifiers)
+            return
         alt = bool(modifiers & Qt.AltModifier)
-        if tool == "clone_stamp" and alt:
-            # Alt+клік штампом — точка джерела (а не піпетка)
+        if tool in CLONE_TOOLS and alt:
+            # Alt+клік штампом і відновлювальним пензлем — точка джерела (а не піпетка)
             self.cloning.set_source(canvas, x, y)
+            return
+        if tool == "red_eye":
+            if self._can_paint(canvas):
+                self.healing.red_eye(canvas, x, y)
             return
         if tool == "eyedropper" or (alt and tool in PAINT_TOOLS):
             # Alt з пензлем чи заливкою — тимчасова піпетка (як у CS5).
@@ -136,6 +151,9 @@ class ToolController:
         if tool in SELECTION_TOOLS:
             self.selecting.move(canvas, tool, x, y, modifiers, pressed)
             return
+        if tool == "patch":
+            self.healing.patch_move(canvas, x, y, modifiers, pressed)
+            return
         if not pressed:
             return
         if self.sampling:
@@ -163,6 +181,9 @@ class ToolController:
         if self.tool_id in SELECTION_TOOLS:
             self.selecting.release(canvas, self.tool_id, x, y, modifiers)
             return
+        if self.tool_id == "patch":
+            self.healing.patch_release(canvas, x, y, modifiers)
+            return
         self.sampling = False
         self.airbrush_timer.stop()
         if self.stroke is None:
@@ -172,7 +193,16 @@ class ToolController:
         rect = stroke.flush()     # кінець згладженого мазка
         if rect is not None:
             canvas.update_doc_rect(rect)
-        command = stroke.finish(STEP_NAMES[self.stroke_tool])
+        heal = self.stroke_tool in ("spot_healing", "healing_brush")
+        if heal:
+            # Відновлення рахується після відпускання кнопки
+            from photonux.ui.main_window import busy_cursor
+            with busy_cursor():
+                command = stroke.finish(STEP_NAMES[self.stroke_tool])
+        else:
+            command = stroke.finish(STEP_NAMES[self.stroke_tool])
+        if heal and stroke.changed_rect() is not None:
+            canvas.update_doc_rect(stroke.changed_rect())
         if command is not None:
             canvas.history.push(command)
 
@@ -265,12 +295,14 @@ class ToolController:
             self.cropping.draw_overlay(canvas, painter)
         if self.tool_id in SELECTION_TOOLS:
             self.selecting.draw_overlay(canvas, painter, self.tool_id, modifiers)
-        if self.tool_id == "clone_stamp":
-            self.cloning.draw_overlay(canvas, painter, self.stroke)
+        if self.tool_id in CLONE_TOOLS:
+            self.cloning.draw_overlay(canvas, painter, self.stroke, self.tool_id)
+        if self.tool_id == "patch":
+            self.selecting.draw_overlay(canvas, painter, "lasso", modifiers)
 
     def needs_full_repaint(self) -> bool:
         """Рух миші змінює не лише коло пензля (накладання й хрестик штампа)."""
-        return self.tool_id == "clone_stamp" and self.cloning.source.is_set
+        return self.tool_id in CLONE_TOOLS and self.cloning.source.is_set
 
     def tool_changed(self) -> None:
         """Інший інструмент — незавершена побудова скасовується, трансформування
@@ -296,6 +328,10 @@ class ToolController:
         self.window.show_error(text.replace("%1", tool))
         return False
 
+    def _can_heal(self, canvas) -> bool:
+        """Латка змінює пікселі шару, тож діють ті самі замки, що й для пензля."""
+        return self._can_paint(canvas)
+
     def _start_stroke(self, canvas, x: float, y: float, shift: bool) -> None:
         if not self._can_paint(canvas):
             return
@@ -316,12 +352,16 @@ class ToolController:
                     under, target = tuple(layer.pixels[iy, ix, :3]), tuple(color)
                 if under == target:
                     color = colors.background
-        if tool == "clone_stamp":
+        if tool in CLONE_TOOLS:
             last = getattr(canvas, "last_paint_point", None)
             start = last if (shift and last is not None) else (x, y)
-            self.stroke = self.cloning.new_stroke(canvas, *start)
+            self.stroke = self.cloning.new_stroke(canvas, *start, tool=tool)
             if self.stroke is None:
                 return
+            self._continue_stroke(canvas, tool, x, y, shift)
+            return
+        if tool == "spot_healing":
+            self.stroke = self.healing.new_spot_stroke(canvas)
             self._continue_stroke(canvas, tool, x, y, shift)
             return
         # По масці малюємо тим самим пензлем, але відтінками сірого
