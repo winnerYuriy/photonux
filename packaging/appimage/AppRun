@@ -1,0 +1,4 @@
+#!/bin/sh
+# Точка входу AppImage: запускає Photonux, що лежить усередині образу.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/photonux/photonux" "$@"

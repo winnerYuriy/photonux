@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -28,15 +29,40 @@ def install_translator(app: QApplication, language: str = DEFAULT_LANGUAGE) -> N
 
 
 def main() -> int:
+    from photonux import __version__
+
+    if "--version" in sys.argv[1:]:
+        print(f"Photonux {__version__}")
+        return 0
+
+    from PySide6.QtCore import QTimer
+
+    from photonux.ui.icons import app_icon
     from photonux.ui.main_window import MainWindow
     from photonux.ui.theme import apply_dark_theme
 
     app = QApplication(sys.argv)
     app.setOrganizationName("Photonux")
     app.setApplicationName("Photonux")
+    app.setApplicationVersion(__version__)
+    app.setDesktopFileName("photonux")  # щоб KDE зв'язав вікно з ярликом і іконкою
+    app.setWindowIcon(app_icon())
     install_translator(app)
     apply_dark_theme(app)
 
     window = MainWindow()
     window.show()
+
+    # Відкрити файли, передані в командному рядку (наприклад, «Відкрити за допомогою…»)
+    for arg in sys.argv[1:]:
+        if not arg.startswith("-") and Path(arg).is_file():
+            window.open_path(Path(arg))
+
+    if os.environ.get("PHOTONUX_SMOKE_TEST") == "1":
+        # Швидка перевірка, що програма запускається (використовується при збірці AppImage)
+        def finish() -> None:
+            print("Photonux smoke test OK", flush=True)
+            app.quit()
+
+        QTimer.singleShot(500, finish)
     return app.exec()
