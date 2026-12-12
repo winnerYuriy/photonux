@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import QCoreApplication
 
 from photonux.core.commands import Command
 from photonux.core.document import Document
@@ -189,7 +188,7 @@ class History:
     def names(self) -> list[str]:
         """Рядки палітри «Історія» (перекладені)."""
         return [self.snapshot_name] + [
-            QCoreApplication.translate("Commands", step.name) for step in self.steps
+            step.title() for step in self.steps
         ]
 
     def steps_memory_bytes(self) -> int:
