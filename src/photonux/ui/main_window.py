@@ -37,7 +37,7 @@ from photonux.core.brush_presets import PresetList, parse_presets
 from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
-from photonux.io import images, open_file, pnx, save_file
+from photonux.io import images, open_file, pnx, psd, save_file
 from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
@@ -621,7 +621,8 @@ class MainWindow(QMainWindow):
 
     def open_document(self) -> None:
         """Файл → Відкрити."""
-        patterns = " ".join(f"*{ext}" for ext in [pnx.EXTENSION, *images.OPEN_EXTENSIONS])
+        patterns = " ".join(f"*{ext}" for ext in [pnx.EXTENSION, psd.EXTENSION,
+                                                  *images.OPEN_EXTENSIONS])
         start_dir = QSettings().value("files/last_dir", str(Path.home()))
         paths, _ = QFileDialog.getOpenFileNames(
             self, self.tr("Open"), start_dir,
@@ -647,6 +648,17 @@ class MainWindow(QMainWindow):
         document.path = path
         self._add_canvas(document, self.tr("Open"))
         self._remember_file(path)
+        if document.import_notes:
+            self.show_import_notes(document)
+
+    def show_import_notes(self, document: Document) -> None:
+        """Після відкриття PSD: що з файлу Photonux поки не підтримує і що змінено."""
+        lines = "\n".join("• " + QApplication.translate("PsdImport", note)
+                          for note in document.import_notes)
+        QMessageBox.information(
+            self, "Photonux",
+            self.tr("Some features of “%1” are not supported yet and were changed:\n\n%2")
+            .replace("%1", document.name).replace("%2", lines))
 
     def save_document(self) -> bool:
         """Файл → Зберегти. Повертає False, якщо збереження скасовано."""
