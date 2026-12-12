@@ -46,6 +46,8 @@ class Document:
     last_selection: object = field(default=None, repr=False, compare=False)
     # Що змінено під час відкриття чужого формату (PSD) — показати користувачу
     import_notes: list = field(default_factory=list, repr=False, compare=False)
+    # Налаштування «Файл → Друк…» (core.print_layout.PrintSettings) на час сесії
+    print_settings: object = field(default=None, repr=False, compare=False)
     # Кеш зведення шарів під активним (див. core.compositor)
     _below_cache: object = field(default=None, init=False, repr=False, compare=False)
 
