@@ -983,13 +983,13 @@
     </message>
     <message>
         <location filename="../ui/image_size_dialog.py" line="318" />
-        <location filename="../ui/image_size_dialog.py" line="343" />
+        <location filename="../ui/image_size_dialog.py" line="347" />
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
         <location filename="../ui/image_size_dialog.py" line="320" />
-        <location filename="../ui/image_size_dialog.py" line="346" />
+        <location filename="../ui/image_size_dialog.py" line="350" />
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>
@@ -999,23 +999,23 @@
         <translation>Відносно</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="350" />
+        <location filename="../ui/image_size_dialog.py" line="354" />
         <source>Anchor:</source>
         <translation>Розташування:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="366" />
+        <location filename="../ui/image_size_dialog.py" line="370" />
         <source>Canvas extension color:</source>
         <translation>Колір розширення полотна:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="423" />
-        <location filename="../ui/image_size_dialog.py" line="442" />
+        <location filename="../ui/image_size_dialog.py" line="427" />
+        <location filename="../ui/image_size_dialog.py" line="446" />
         <source>New Size: %1</source>
         <translation>Новий розмір: %1</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="500" />
+        <location filename="../ui/image_size_dialog.py" line="504" />
         <source>The new canvas size is smaller than the current canvas size; some clipping will occur.</source>
         <translation>Новий розмір полотна менший за поточний; частину зображення буде обрізано.</translation>
     </message>
@@ -1406,33 +1406,33 @@
         <translation>Вільне трансформування</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="891" />
+        <location filename="../ui/main_window.py" line="903" />
         <source>Select All</source>
         <translation>Виділити все</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="897" />
+        <location filename="../ui/main_window.py" line="909" />
         <location filename="../ui/selecting.py" line="29" />
         <source>Deselect</source>
         <translation>Зняти виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="902" />
+        <location filename="../ui/main_window.py" line="914" />
         <source>Reselect</source>
         <translation>Виділити знову</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="907" />
+        <location filename="../ui/main_window.py" line="919" />
         <source>Inverse</source>
         <translation>Інверсія</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1041" />
+        <location filename="../ui/main_window.py" line="1053" />
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1069" />
+        <location filename="../ui/main_window.py" line="1081" />
         <source>Fill</source>
         <translation>Заливка</translation>
     </message>
@@ -2732,122 +2732,131 @@
         <translation>Новий</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="627" />
-        <location filename="../ui/main_window.py" line="648" />
+        <location filename="../ui/main_window.py" line="628" />
+        <location filename="../ui/main_window.py" line="649" />
         <source>Open</source>
         <translation>Відкрити</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="628" />
+        <location filename="../ui/main_window.py" line="629" />
         <source>Images (%1)</source>
         <translation>Зображення (%1)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="644" />
+        <location filename="../ui/main_window.py" line="645" />
         <source>Could not open “%1”:
 %2</source>
         <translation>Не вдалося відкрити «%1»:
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="674" />
+        <location filename="../ui/main_window.py" line="660" />
+        <source>Some features of “%1” are not supported yet and were changed:
+
+%2</source>
+        <translation>Деякі можливості файлу «%1» Photonux поки не підтримує, тому їх змінено:
+
+%2</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="686" />
         <source>Photonux (*.pnx)</source>
         <translation>Photonux (*.pnx)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="675" />
+        <location filename="../ui/main_window.py" line="687" />
         <source>PNG (*.png)</source>
         <translation>PNG (*.png)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="676" />
+        <location filename="../ui/main_window.py" line="688" />
         <source>JPEG (*.jpg *.jpeg)</source>
         <translation>JPEG (*.jpg *.jpeg)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="681" />
+        <location filename="../ui/main_window.py" line="693" />
         <source>Save As</source>
         <translation>Зберегти як</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="700" />
+        <location filename="../ui/main_window.py" line="712" />
         <source>Could not save “%1”:
 %2</source>
         <translation>Не вдалося зберегти «%1»:
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="740" />
+        <location filename="../ui/main_window.py" line="752" />
         <source>Save changes to the document “%1” before closing?</source>
         <translation>Зберегти зміни в документі «%1» перед закриттям?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="741" />
+        <location filename="../ui/main_window.py" line="753" />
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="742" />
+        <location filename="../ui/main_window.py" line="754" />
         <source>Don't Save</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="743" />
+        <location filename="../ui/main_window.py" line="755" />
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="762" />
+        <location filename="../ui/main_window.py" line="774" />
         <source>Color Picker (Foreground Color)</source>
         <translation>Вибір кольору (основний колір)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="767" />
+        <location filename="../ui/main_window.py" line="779" />
         <source>Color Picker (Background Color)</source>
         <translation>Вибір кольору (фоновий колір)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="798" />
+        <location filename="../ui/main_window.py" line="810" />
         <source>(empty)</source>
         <translation>(порожньо)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="920" />
+        <location filename="../ui/main_window.py" line="932" />
         <source>Could not complete your request because the layer is locked.</source>
         <translation>Не вдалося виконати запит: шар закріплено.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="921" />
+        <location filename="../ui/main_window.py" line="933" />
         <source>Could not complete your request because the target layer is hidden.</source>
         <translation>Не вдалося виконати запит: цільовий шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1018" />
+        <location filename="../ui/main_window.py" line="1030" />
         <source>Select canvas extension color:</source>
         <translation>Виберіть колір розширення полотна:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1265" />
+        <location filename="../ui/main_window.py" line="1277" />
         <source>%1, Layer Mask</source>
         <translation>%1, Маска шару</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1463" />
+        <location filename="../ui/main_window.py" line="1475" />
         <source>%1 × %2 px</source>
         <translation>%1 × %2 пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1489" />
+        <location filename="../ui/main_window.py" line="1501" />
         <source>Photonux %1 — raster image editor for Linux.</source>
         <translation>Photonux %1 — растровий графічний редактор для Linux.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1490" />
+        <location filename="../ui/main_window.py" line="1502" />
         <source>Icons: Tabler Icons (MIT License).</source>
         <translation>Іконки: Tabler Icons (ліцензія MIT).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1493" />
+        <location filename="../ui/main_window.py" line="1505" />
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
@@ -3056,6 +3065,79 @@
         <location filename="../ui/cloning.py" line="21" />
         <source>Could not use the clone stamp because the area to clone has not been defined (Alt-click to define a source point).</source>
         <translation>Неможливо скористатися штампом: не задано ділянку для клонування (щоб задати точку джерела, клацніть з Alt).</translation>
+    </message>
+</context>
+<context>
+    <name>PsdImport</name>
+    <message>
+        <location filename="../io/psd.py" line="37" />
+        <source>Layer groups were removed: their layers became ordinary layers.</source>
+        <translation>Групи шарів прибрано: шари з груп стали звичайними шарами.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="39" />
+        <source>The opacity, blend mode or mask of some groups was lost.</source>
+        <translation>Непрозорість, режим накладання чи маску деяких груп втрачено.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="41" />
+        <source>Text layers were rasterized.</source>
+        <translation>Текстові шари растровано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="42" />
+        <source>Smart objects were rasterized.</source>
+        <translation>Смарт-об'єкти растровано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="43" />
+        <source>Shape and fill layers were rasterized.</source>
+        <translation>Шари фігур і шари-заливки растровано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="44" />
+        <source>Adjustment layers were skipped.</source>
+        <translation>Коригувальні шари пропущено.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="45" />
+        <source>Layer styles are not shown.</source>
+        <translation>Стилі шару не показано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="46" />
+        <source>Vector masks are not shown.</source>
+        <translation>Векторні маски не показано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="47" />
+        <source>Clipping masks are not applied.</source>
+        <translation>Обтравлювальні маски не застосовано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="48" />
+        <source>Fill opacity was combined with layer opacity.</source>
+        <translation>Непрозорість заливки об'єднано з непрозорістю шару.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="50" />
+        <source>Unsupported blend modes were replaced with Normal.</source>
+        <translation>Непідтримувані режими накладання замінено на «Звичайний».</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="52" />
+        <source>Pixels outside the canvas were cropped.</source>
+        <translation>Пікселі за межами полотна обрізано.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="53" />
+        <source>The image was converted to 8-bit RGB.</source>
+        <translation>Зображення перетворено в RGB 8 біт.</translation>
+    </message>
+    <message>
+        <location filename="../io/psd.py" line="54" />
+        <source>Layers that could not be read were skipped.</source>
+        <translation>Шари, які не вдалося прочитати, пропущено.</translation>
     </message>
 </context>
 <context>
