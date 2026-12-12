@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from pathlib import Path
+
 from PySide6.QtCore import QCoreApplication, QSettings, QT_TRANSLATE_NOOP, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
-    QDockWidget, QLabel, QMainWindow, QMenu, QMessageBox, QTabWidget, QWidget,
+    QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
+    QTabWidget, QWidget,
 )
 
 from photonux.core.colors import ColorPair
+from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.document import Document
+from photonux.core.history import History
 from photonux.core.tools import Tool, ToolBox
+from photonux.io import images, open_file, pnx, save_file
 from photonux.ui.canvas_view import CanvasView
+from photonux.ui.history_panel import HistoryPanel
+from photonux.ui.jpeg_dialog import JpegDialog
+from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.panels.placeholder import PlaceholderPanel
 from photonux.ui.toolbox import ToolboxWidget
@@ -20,8 +30,7 @@ from photonux.ui.toolbox import ToolboxWidget
 # тоді збережена у користувача розкладка просто ігнорується.
 LAYOUT_VERSION = 1
 
-# Розмір тимчасового документа «Файл → Новий» (справжній діалог — етап 2)
-NEW_DOCUMENT_SIZE = (1920, 1080)
+MAX_RECENT_FILES = 10
 
 TR = "MainWindow"
 
@@ -31,18 +40,20 @@ TR = "MainWindow"
 MENUS = [
     (QT_TRANSLATE_NOOP("MainWindow", "&File"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&New..."), "Ctrl+N", "new_document"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Open..."), "Ctrl+O", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Open..."), "Ctrl+O", "open_document"),
+        # Підменю «Останні файли» будується окремо (див. _build_menus)
+        (QT_TRANSLATE_NOOP("MainWindow", "Open &Recent"), "recent", None),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "&Close"), "Ctrl+W", "close_document"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Save"), "Ctrl+S", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Save &As..."), "Shift+Ctrl+S", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Save"), "Ctrl+S", "save_document"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Save &As..."), "Shift+Ctrl+S", "save_document_as"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "E&xit"), "Ctrl+Q", "close"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Edit"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&Undo"), "Ctrl+Z", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Step &Forward"), "Shift+Ctrl+Z", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Step &Backward"), "Alt+Ctrl+Z", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Undo"), "Ctrl+Z", "toggle_undo"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Step &Forward"), "Shift+Ctrl+Z", "step_forward"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Step &Backward"), "Alt+Ctrl+Z", "step_backward"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Cu&t"), "Ctrl+X", None),
         (QT_TRANSLATE_NOOP("MainWindow", "&Copy"), "Ctrl+C", None),
@@ -62,7 +73,14 @@ MENUS = [
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Image &Size..."), "Alt+Ctrl+I", None),
         (QT_TRANSLATE_NOOP("MainWindow", "&Canvas Size..."), "Alt+Ctrl+C", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Image &Rotation"), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Image &Rotation"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&180°"), None, "rotate_180"),
+            (QT_TRANSLATE_NOOP("MainWindow", "90° &CW"), None, "rotate_cw"),
+            (QT_TRANSLATE_NOOP("MainWindow", "90° CC&W"), None, "rotate_ccw"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "Flip Canvas &Horizontal"), None, "flip_horizontal"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Flip Canvas &Vertical"), None, "flip_vertical"),
+        ]),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&New Layer..."), "Shift+Ctrl+N", None),
@@ -135,8 +153,9 @@ class MainWindow(QMainWindow):
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self._close_tab)
-        self.tabs.currentChanged.connect(lambda _i: self._update_status())
+        self.tabs.currentChanged.connect(lambda _i: self._current_tab_changed())
         self.setCentralWidget(self.tabs)
+        self.setAcceptDrops(True)
 
     def _build_options_bar(self) -> None:
         self.options_bar = OptionsBar(self)
@@ -160,9 +179,9 @@ class MainWindow(QMainWindow):
         self.color_dock = self._make_dock(
             "color_dock", self.tr("Color"),
             PlaceholderPanel(self.tr("Color picker will appear here.")), Qt.RightDockWidgetArea)
+        self.history_panel = HistoryPanel()
         self.history_dock = self._make_dock(
-            "history_dock", self.tr("History"),
-            PlaceholderPanel(self.tr("History of changes will appear here.")), Qt.RightDockWidgetArea)
+            "history_dock", self.tr("History"), self.history_panel, Qt.RightDockWidgetArea)
         self.layers_dock = self._make_dock(
             "layers_dock", self.tr("Layers"),
             PlaceholderPanel(self.tr("Layers will appear here.")), Qt.RightDockWidgetArea)
@@ -192,6 +211,10 @@ class MainWindow(QMainWindow):
             text, second, *rest = item
             if isinstance(second, list):  # підменю
                 self._fill_menu(menu.addMenu(tr(text)), second)
+                continue
+            if second == "recent":
+                self.recent_menu = menu.addMenu(tr(text))
+                self.recent_menu.aboutToShow.connect(self._fill_recent_menu)
                 continue
             shortcut, handler = second, rest[0]
             action = menu.addAction(tr(text))
@@ -238,32 +261,277 @@ class MainWindow(QMainWindow):
     def current_canvas(self) -> CanvasView | None:
         return self.tabs.currentWidget()
 
-    def new_document(self) -> None:
-        self._untitled_counter += 1
-        name = self.tr("Untitled-%1").replace("%1", str(self._untitled_counter))
-        canvas = CanvasView(Document(name, *NEW_DOCUMENT_SIZE), self.tabs)
+    def _add_canvas(self, document: Document, snapshot_name: str) -> CanvasView:
+        history = History(document, snapshot_name)
+        canvas = CanvasView(document, history, self.tabs)
         canvas.set_tool(self.toolbox.current.id)
-        canvas.zoom_changed.connect(lambda _z, c=canvas: self._on_zoom_changed(c))
+        canvas.zoom_changed.connect(lambda _z, c=canvas: self._update_tab_title(c))
+        history.add_listener(lambda c=canvas: self._history_changed(c))
         index = self.tabs.addTab(canvas, "")
         self.tabs.setCurrentIndex(index)
-        self._on_zoom_changed(canvas)
+        # Як у CS5: велике фото відкривається цілим у вікні, мале — у 100%
+        if self._too_big(document):
+            canvas.fit_on_screen()
+        else:
+            canvas.set_zoom(1.0)
+        self._update_tab_title(canvas)
         canvas.setFocus()
+        return canvas
+
+    def _too_big(self, document: Document) -> bool:
+        view = self.tabs.size()
+        return document.width > view.width() or document.height > view.height()
+
+    def new_document(self) -> None:
+        """Файл → Новий: показати діалог і створити документ."""
+        dialog = NewDocumentDialog(self.colors.background, self._next_untitled_name(peek=True), self)
+        if dialog.exec() == QDialog.Accepted:
+            self.create_document(dialog.params())
+
+    def _next_untitled_name(self, peek: bool = False) -> str:
+        number = self._untitled_counter + 1
+        if not peek:
+            self._untitled_counter = number
+        return self.tr("Untitled-%1").replace("%1", str(number))
+
+    def create_document(self, params: NewDocumentParams) -> CanvasView:
+        default = self._next_untitled_name()
+        document = Document.new(params.name or default, params.width, params.height,
+                                params.background, params.resolution)
+        return self._add_canvas(document, self.tr("New"))
+
+    def open_document(self) -> None:
+        """Файл → Відкрити."""
+        patterns = " ".join(f"*{ext}" for ext in [pnx.EXTENSION, *images.OPEN_EXTENSIONS])
+        start_dir = QSettings().value("files/last_dir", str(Path.home()))
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, self.tr("Open"), start_dir,
+            self.tr("Images (%1)").replace("%1", patterns))
+        for path in paths:
+            self.open_path(Path(path))
+
+    def open_path(self, path: Path) -> None:
+        """Відкрити файл (або перейти на вкладку, якщо він уже відкритий)."""
+        path = Path(path).resolve()
+        for i in range(self.tabs.count()):
+            canvas = self.tabs.widget(i)
+            if canvas.document.path and canvas.document.path.resolve() == path:
+                self.tabs.setCurrentIndex(i)
+                return
+        try:
+            with busy_cursor():
+                document = open_file(path)
+        except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
+            self.show_error(self.tr("Could not open “%1”:\n%2")
+                            .replace("%1", path.name).replace("%2", str(error)))
+            return
+        document.path = path
+        self._add_canvas(document, self.tr("Open"))
+        self._remember_file(path)
+
+    def save_document(self) -> bool:
+        """Файл → Зберегти. Повертає False, якщо збереження скасовано."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return False
+        path = canvas.document.path
+        if path is None or path.suffix.lower() not in (pnx.EXTENSION, *images.SAVE_EXTENSIONS):
+            return self.save_document_as()
+        return self._save(canvas, path)
+
+    def save_document_as(self, path: Path | None = None) -> bool:
+        """Файл → Зберегти як. Повертає False, якщо збереження скасовано."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return False
+        if path is None:
+            path = self._ask_save_path(canvas.document)
+            if path is None:
+                return False
+        return self._save(canvas, Path(path))
+
+    def _ask_save_path(self, document: Document) -> Path | None:
+        filters = {
+            self.tr("Photonux (*.pnx)"): pnx.EXTENSION,
+            self.tr("PNG (*.png)"): ".png",
+            self.tr("JPEG (*.jpg *.jpeg)"): ".jpg",
+        }
+        start_dir = Path(QSettings().value("files/last_dir", str(Path.home())))
+        stem = Path(document.name).stem
+        path, chosen = QFileDialog.getSaveFileName(
+            self, self.tr("Save As"), str(start_dir / (stem + pnx.EXTENSION)), ";;".join(filters))
+        if not path:
+            return None
+        path = Path(path)
+        if path.suffix.lower() not in (pnx.EXTENSION, *images.SAVE_EXTENSIONS):
+            path = path.with_suffix(filters.get(chosen, pnx.EXTENSION))
+        return path
+
+    def _save(self, canvas: CanvasView, path: Path) -> bool:
+        quality = images.DEFAULT_JPEG_QUALITY
+        if path.suffix.lower() in (".jpg", ".jpeg"):
+            asked = self.ask_jpeg_quality()
+            if asked is None:
+                return False
+            quality = asked
+        try:
+            with busy_cursor():
+                save_file(canvas.document, path, quality)
+        except Exception as error:
+            self.show_error(self.tr("Could not save “%1”:\n%2")
+                            .replace("%1", path.name).replace("%2", str(error)))
+            return False
+        canvas.document.path = path.resolve()
+        canvas.document.name = path.name
+        canvas.history.mark_saved()
+        self._remember_file(path)
+        return True
 
     def close_document(self) -> None:
         if self.tabs.count():
             self._close_tab(self.tabs.currentIndex())
 
-    def _close_tab(self, index: int) -> None:
-        widget = self.tabs.widget(index)
+    def _close_tab(self, index: int) -> bool:
+        """Закрити вкладку. Повертає False, якщо користувач передумав."""
+        canvas = self.tabs.widget(index)
+        if not self._maybe_save(canvas):
+            return False
         self.tabs.removeTab(index)
-        widget.deleteLater()
+        canvas.deleteLater()
+        self._current_tab_changed()
+        return True
+
+    def _maybe_save(self, canvas: CanvasView) -> bool:
+        """Якщо є незбережені зміни — спитати. False означає «Скасувати»."""
+        if not canvas.history.dirty:
+            return True
+        self.tabs.setCurrentWidget(canvas)
+        answer = self.ask_save_changes(canvas.document.name)
+        if answer == "save":
+            return self.save_document()
+        return answer == "discard"
+
+    # --- питання користувачу (окремі методи, щоб їх можна було підмінити в тестах) ---
+
+    def ask_save_changes(self, name: str) -> str:
+        """Повертає "save", "discard" або "cancel"."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Photonux")
+        box.setText(self.tr("Save changes to the document “%1” before closing?").replace("%1", name))
+        save = box.addButton(self.tr("Save"), QMessageBox.AcceptRole)
+        discard = box.addButton(self.tr("Don't Save"), QMessageBox.DestructiveRole)
+        box.addButton(self.tr("Cancel"), QMessageBox.RejectRole)
+        box.setDefaultButton(save)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is save:
+            return "save"
+        if clicked is discard:
+            return "discard"
+        return "cancel"
+
+    def ask_jpeg_quality(self) -> int | None:
+        dialog = JpegDialog(self)
+        return dialog.quality() if dialog.exec() == QDialog.Accepted else None
+
+    def show_error(self, text: str) -> None:
+        QMessageBox.warning(self, "Photonux", text)
+
+    # --- останні файли ----------------------------------------------------
+
+    def recent_files(self) -> list[str]:
+        value = QSettings().value("files/recent", [])
+        if isinstance(value, str):  # один запис Qt повертає рядком
+            value = [value]
+        return list(value or [])
+
+    def _remember_file(self, path: Path) -> None:
+        path_str = str(Path(path).resolve())
+        files = [f for f in self.recent_files() if f != path_str]
+        files.insert(0, path_str)
+        settings = QSettings()
+        settings.setValue("files/recent", files[:MAX_RECENT_FILES])
+        settings.setValue("files/last_dir", str(Path(path).resolve().parent))
+
+    def _fill_recent_menu(self) -> None:
+        self.recent_menu.clear()
+        files = self.recent_files()
+        if not files:
+            self.recent_menu.addAction(self.tr("(empty)")).setEnabled(False)
+            return
+        for f in files:
+            action = self.recent_menu.addAction(Path(f).name)
+            action.setToolTip(f)
+            action.triggered.connect(lambda _=False, p=f: self.open_path(Path(p)))
+
+    # --- перетягування файлів у вікно ------------------------------------
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802
+        for url in event.mimeData().urls():
+            if url.isLocalFile():
+                self.open_path(Path(url.toLocalFile()))
+        event.acceptProposedAction()
+
+    # --- історія та дії ---------------------------------------------------
+
+    def _run(self, command: Command) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.history.push(command)
+
+    def rotate_180(self) -> None:
+        self._run(RotateCommand(180))
+
+    def rotate_cw(self) -> None:
+        self._run(RotateCommand(90))
+
+    def rotate_ccw(self) -> None:
+        self._run(RotateCommand(-90))
+
+    def flip_horizontal(self) -> None:
+        self._run(FlipCommand(horizontal=True))
+
+    def flip_vertical(self) -> None:
+        self._run(FlipCommand(horizontal=False))
+
+    def toggle_undo(self) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.history.toggle_undo()
+
+    def step_backward(self) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.history.undo()
+
+    def step_forward(self) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.history.redo()
+
+    def _history_changed(self, canvas: CanvasView) -> None:
+        canvas.refresh()
+        self._update_tab_title(canvas)
+        if canvas is self.current_canvas():
+            self.history_panel.refresh()
+
+    def _current_tab_changed(self) -> None:
+        canvas = self.current_canvas()
+        self.history_panel.set_history(canvas.history if canvas else None)
         self._update_status()
 
-    def _on_zoom_changed(self, canvas: CanvasView) -> None:
+    def _update_tab_title(self, canvas: CanvasView) -> None:
         index = self.tabs.indexOf(canvas)
         if index >= 0:
-            # Як у класичних редакторах: «Назва @ 100% (RGB/8)»
-            self.tabs.setTabText(index, f"{canvas.document.name} @ {format_zoom(canvas.zoom)} (RGB/8)")
+            # Як у класичних редакторах: «Назва @ 100% (RGB/8) *»
+            mark = " *" if canvas.history.dirty else ""
+            self.tabs.setTabText(
+                index, f"{canvas.document.name} @ {format_zoom(canvas.zoom)} (RGB/8){mark}")
         self._update_status()
 
     def _update_status(self) -> None:
@@ -332,8 +600,23 @@ class MainWindow(QMainWindow):
         self.toolbox_widget.set_columns(1)
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        # Спершу питаємо про незбережені документи; «Скасувати» зупиняє вихід
+        for i in reversed(range(self.tabs.count())):
+            if not self._close_tab(i):
+                event.ignore()
+                return
         self.save_layout()
         super().closeEvent(event)
+
+
+@contextmanager
+def busy_cursor():
+    """Курсор «зачекайте» на час довгої операції (відкриття/збереження великого фото)."""
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        yield
+    finally:
+        QApplication.restoreOverrideCursor()
 
 
 def format_zoom(value: float) -> str:

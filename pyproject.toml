@@ -7,7 +7,11 @@ name = "photonux"
 version = "0.1.0"
 description = "Растровий графічний редактор для Linux"
 requires-python = ">=3.10"
-dependencies = ["PySide6>=6.12,<6.13"]
+dependencies = [
+    "PySide6>=6.12,<6.13",
+    "numpy>=2.0",
+    "Pillow>=11",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-qt>=4.4"]

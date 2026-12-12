@@ -1,0 +1,104 @@
+"""Дії, які можна скасувати.
+
+Кожна дія вміє виконатися (do) і скасуватися (undo). Щоб історія
+не займала багато пам'яті, дія зберігає лише те, що потрібно для
+скасування: поворот не зберігає нічого (його можна повернути назад),
+а зміна пікселів — лише змінений прямокутник «до» і «після».
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import QT_TRANSLATE_NOOP
+
+from photonux.core.document import Document
+
+
+class Command:
+    """Базова дія. name — назва англійською (перекладається в палітрі «Історія»)."""
+
+    name: str = ""
+
+    def do(self, doc: Document) -> None:
+        raise NotImplementedError
+
+    def undo(self, doc: Document) -> None:
+        raise NotImplementedError
+
+    def memory_bytes(self) -> int:
+        """Скільки пам'яті займає крок в історії."""
+        return 0
+
+
+class RotateCommand(Command):
+    """Поворот усього зображення: 90 — за годинниковою, -90 — проти, 180."""
+
+    NAMES = {
+        90: QT_TRANSLATE_NOOP("Commands", "Rotate Canvas 90° CW"),
+        -90: QT_TRANSLATE_NOOP("Commands", "Rotate Canvas 90° CCW"),
+        180: QT_TRANSLATE_NOOP("Commands", "Rotate Canvas 180°"),
+    }
+
+    def __init__(self, degrees: int) -> None:
+        if degrees not in self.NAMES:
+            raise ValueError(degrees)
+        self.degrees = degrees
+        self.name = self.NAMES[degrees]
+
+    @staticmethod
+    def _rotate(doc: Document, degrees: int) -> None:
+        # np.rot90 з k=-1 повертає за годинниковою стрілкою
+        k = {90: -1, -90: 1, 180: 2}[degrees]
+        for layer in doc.layers:
+            layer.pixels = np.ascontiguousarray(np.rot90(layer.pixels, k))
+        doc.sync_size()
+
+    def do(self, doc: Document) -> None:
+        self._rotate(doc, self.degrees)
+
+    def undo(self, doc: Document) -> None:
+        self._rotate(doc, -self.degrees if self.degrees != 180 else 180)
+
+
+class FlipCommand(Command):
+    """Віддзеркалення всього зображення."""
+
+    def __init__(self, horizontal: bool) -> None:
+        self.horizontal = horizontal
+        self.name = (QT_TRANSLATE_NOOP("Commands", "Flip Canvas Horizontal") if horizontal
+                     else QT_TRANSLATE_NOOP("Commands", "Flip Canvas Vertical"))
+
+    def do(self, doc: Document) -> None:
+        axis = 1 if self.horizontal else 0
+        for layer in doc.layers:
+            layer.pixels = np.ascontiguousarray(np.flip(layer.pixels, axis))
+
+    undo = do  # віддзеркалення скасовується ним самим
+
+
+class PatchCommand(Command):
+    """Зміна пікселів у прямокутнику одного шару (пензель, штамп тощо).
+
+    before/after — вміст прямокутника до і після зміни.
+    """
+
+    def __init__(self, name: str, layer: int, x: int, y: int,
+                 before: np.ndarray, after: np.ndarray) -> None:
+        self.name = name
+        self.layer = layer
+        self.x, self.y = x, y
+        self.before = before
+        self.after = after
+
+    def _put(self, doc: Document, data: np.ndarray) -> None:
+        h, w = data.shape[:2]
+        doc.layers[self.layer].pixels[self.y:self.y + h, self.x:self.x + w] = data
+
+    def do(self, doc: Document) -> None:
+        self._put(doc, self.after)
+
+    def undo(self, doc: Document) -> None:
+        self._put(doc, self.before)
+
+    def memory_bytes(self) -> int:
+        return self.before.nbytes + self.after.nbytes
