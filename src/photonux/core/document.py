@@ -44,6 +44,8 @@ class Document:
     quick_mask: object = field(default=None, repr=False, compare=False)
     # Останнє зняте виділення — для «Виділення → Виділити знову»
     last_selection: object = field(default=None, repr=False, compare=False)
+    # Що змінено під час відкриття чужого формату (PSD) — показати користувачу
+    import_notes: list = field(default_factory=list, repr=False, compare=False)
     # Кеш зведення шарів під активним (див. core.compositor)
     _below_cache: object = field(default=None, init=False, repr=False, compare=False)
 
