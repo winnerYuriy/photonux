@@ -166,109 +166,109 @@
 <context>
     <name>AdjustDialog</name>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="220" />
+        <location filename="../ui/adjust_dialog.py" line="222" />
         <source>Save Preset...</source>
         <translation>Зберегти набір...</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="221" />
+        <location filename="../ui/adjust_dialog.py" line="223" />
         <source>Load Preset...</source>
         <translation>Завантажити набір...</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="222" />
+        <location filename="../ui/adjust_dialog.py" line="224" />
         <source>Delete Current Preset</source>
         <translation>Видалити поточний набір</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="227" />
+        <location filename="../ui/adjust_dialog.py" line="229" />
         <source>Preset:</source>
         <translation>Набір:</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="234" />
+        <location filename="../ui/adjust_dialog.py" line="236" />
         <source>OK</source>
         <translation>Так</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="237" />
-        <location filename="../ui/adjust_dialog.py" line="308" />
+        <location filename="../ui/adjust_dialog.py" line="239" />
+        <location filename="../ui/adjust_dialog.py" line="318" />
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="239" />
+        <location filename="../ui/adjust_dialog.py" line="241" />
         <source>Auto</source>
         <translation>Авто</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="241" />
+        <location filename="../ui/adjust_dialog.py" line="243" />
         <source>Options...</source>
         <translation>Параметри...</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="243" />
+        <location filename="../ui/adjust_dialog.py" line="245" />
         <source>Preview</source>
         <translation>Перегляд</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="260" />
+        <location filename="../ui/adjust_dialog.py" line="262" />
         <source>Sample in image to set black point</source>
         <translation>Клацніть по зображенню, щоб задати чорну точку</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="261" />
+        <location filename="../ui/adjust_dialog.py" line="263" />
         <source>Sample in image to set gray point</source>
         <translation>Клацніть по зображенню, щоб задати сіру точку</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="262" />
+        <location filename="../ui/adjust_dialog.py" line="264" />
         <source>Sample in image to set white point</source>
         <translation>Клацніть по зображенню, щоб задати білу точку</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="268" />
+        <location filename="../ui/adjust_dialog.py" line="270" />
         <source>Double-click to set target color</source>
         <translation>Подвійний клік — вибрати цільовий колір</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="295" />
-        <location filename="../ui/adjust_dialog.py" line="520" />
+        <location filename="../ui/adjust_dialog.py" line="305" />
+        <location filename="../ui/adjust_dialog.py" line="539" />
         <source>Select target color:</source>
         <translation>Виберіть цільовий колір:</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="303" />
+        <location filename="../ui/adjust_dialog.py" line="313" />
         <source>Reset</source>
         <translation>Скинути</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="582" />
+        <location filename="../ui/adjust_dialog.py" line="602" />
         <source>Default</source>
         <translation>Стандартний</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="583" />
+        <location filename="../ui/adjust_dialog.py" line="603" />
         <source>Custom</source>
         <translation>Власний</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="622" />
+        <location filename="../ui/adjust_dialog.py" line="642" />
         <source>Preset files (*%1)</source>
         <translation>Файли наборів (*%1)</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="625" />
+        <location filename="../ui/adjust_dialog.py" line="645" />
         <source>Save Preset</source>
         <translation>Зберегти набір</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="640" />
+        <location filename="../ui/adjust_dialog.py" line="660" />
         <source>Load Preset</source>
         <translation>Завантажити набір</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="648" />
+        <location filename="../ui/adjust_dialog.py" line="668" />
         <source>Could not load the preset because the file is not compatible.</source>
         <translation>Неможливо завантажити набір: файл несумісний.</translation>
     </message>
@@ -361,27 +361,27 @@
         <translation>Набори вибіркового кольору</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="33" />
+        <location filename="../core/adjust_layer.py" line="34" />
         <source>Brightness/Contrast</source>
         <translation>Яскравість/контраст</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="34" />
+        <location filename="../core/adjust_layer.py" line="35" />
         <source>Levels</source>
         <translation>Рівні</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="35" />
+        <location filename="../core/adjust_layer.py" line="36" />
         <source>Curves</source>
         <translation>Криві</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="36" />
+        <location filename="../core/adjust_layer.py" line="37" />
         <source>Hue/Saturation</source>
         <translation>Відтінок/насиченість</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="37" />
+        <location filename="../core/adjust_layer.py" line="38" />
         <source>Invert</source>
         <translation>Інверсія</translation>
     </message>
@@ -390,8 +390,8 @@
     <name>AdjustmentsPanel</name>
     <message>
         <location filename="../ui/adjustments_panel.py" line="113" />
-        <location filename="../ui/adjustments_panel.py" line="376" />
-        <location filename="../ui/adjustments_panel.py" line="390" />
+        <location filename="../ui/adjustments_panel.py" line="383" />
+        <location filename="../ui/adjustments_panel.py" line="398" />
         <source>Return to adjustment list</source>
         <translation>Повернутися до списку коригувань</translation>
     </message>
@@ -427,12 +427,12 @@
         <translation>Додати коригування</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="345" />
+        <location filename="../ui/adjustments_panel.py" line="352" />
         <source>No properties</source>
         <translation>Немає параметрів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="375" />
+        <location filename="../ui/adjustments_panel.py" line="382" />
         <source>Return to adjustment controls</source>
         <translation>Повернутися до параметрів коригування</translation>
     </message>
@@ -440,57 +440,57 @@
 <context>
     <name>AutoOptionsDialog</name>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="99" />
+        <location filename="../ui/adjust_dialog.py" line="101" />
         <source>Auto Color Correction Options</source>
         <translation>Параметри автоматичної корекції кольору</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="102" />
+        <location filename="../ui/adjust_dialog.py" line="104" />
         <source>Algorithms</source>
         <translation>Алгоритми</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="103" />
+        <location filename="../ui/adjust_dialog.py" line="105" />
         <source>Enhance Monochromatic Contrast</source>
         <translation>Підсилити монохромний контраст</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="104" />
+        <location filename="../ui/adjust_dialog.py" line="106" />
         <source>Enhance Per Channel Contrast</source>
         <translation>Підсилити контраст за каналами</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="105" />
+        <location filename="../ui/adjust_dialog.py" line="107" />
         <source>Find Dark &amp;&amp; Light Colors</source>
         <translation>Знайти темні й світлі кольори</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="106" />
+        <location filename="../ui/adjust_dialog.py" line="108" />
         <source>Snap Neutral Midtones</source>
         <translation>Привести нейтральні середні тони</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="114" />
+        <location filename="../ui/adjust_dialog.py" line="116" />
         <source>Target Colors &amp;&amp; Clipping</source>
         <translation>Цільові кольори й відсікання</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="119" />
+        <location filename="../ui/adjust_dialog.py" line="121" />
         <source>Shadows:</source>
         <translation>Тіні:</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="120" />
+        <location filename="../ui/adjust_dialog.py" line="122" />
         <source>Midtones:</source>
         <translation>Середні тони:</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="121" />
+        <location filename="../ui/adjust_dialog.py" line="123" />
         <source>Highlights:</source>
         <translation>Світлі:</translation>
     </message>
     <message>
-        <location filename="../ui/adjust_dialog.py" line="131" />
+        <location filename="../ui/adjust_dialog.py" line="133" />
         <source>Clip:</source>
         <translation>Відсікання:</translation>
     </message>
@@ -1737,52 +1737,52 @@
         <translation>Розмір полотна</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="42" />
+        <location filename="../core/adjust_layer.py" line="43" />
         <source>New Brightness/Contrast Layer</source>
         <translation>Новий шар «Яскравість/контраст»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="43" />
+        <location filename="../core/adjust_layer.py" line="44" />
         <source>New Levels Layer</source>
         <translation>Новий шар «Рівні»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="44" />
+        <location filename="../core/adjust_layer.py" line="45" />
         <source>New Curves Layer</source>
         <translation>Новий шар «Криві»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="45" />
+        <location filename="../core/adjust_layer.py" line="46" />
         <source>New Hue/Saturation Layer</source>
         <translation>Новий шар «Відтінок/насиченість»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="46" />
+        <location filename="../core/adjust_layer.py" line="47" />
         <source>New Invert Layer</source>
         <translation>Новий шар «Інверсія»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="49" />
+        <location filename="../core/adjust_layer.py" line="50" />
         <source>Modify Brightness/Contrast Layer</source>
         <translation>Змінити шар «Яскравість/контраст»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="50" />
+        <location filename="../core/adjust_layer.py" line="51" />
         <source>Modify Levels Layer</source>
         <translation>Змінити шар «Рівні»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="51" />
+        <location filename="../core/adjust_layer.py" line="52" />
         <source>Modify Curves Layer</source>
         <translation>Змінити шар «Криві»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="52" />
+        <location filename="../core/adjust_layer.py" line="53" />
         <source>Modify Hue/Saturation Layer</source>
         <translation>Змінити шар «Відтінок/насиченість»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="53" />
+        <location filename="../core/adjust_layer.py" line="54" />
         <source>Modify Invert Layer</source>
         <translation>Змінити шар «Інверсія»</translation>
     </message>
@@ -3458,72 +3458,72 @@ Save anyway?</source>
 <context>
     <name>PsdImport</name>
     <message>
-        <location filename="../io/psd.py" line="39" />
+        <location filename="../io/psd.py" line="40" />
         <source>Layer groups were removed: their layers became ordinary layers.</source>
         <translation>Групи шарів прибрано: шари з груп стали звичайними шарами.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="41" />
+        <location filename="../io/psd.py" line="42" />
         <source>The opacity, blend mode or mask of some groups was lost.</source>
         <translation>Непрозорість, режим накладання чи маску деяких груп втрачено.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="43" />
+        <location filename="../io/psd.py" line="44" />
         <source>Text layers were rasterized.</source>
         <translation>Текстові шари растровано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="44" />
+        <location filename="../io/psd.py" line="45" />
         <source>Smart objects were rasterized.</source>
         <translation>Смарт-об'єкти растровано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="45" />
+        <location filename="../io/psd.py" line="46" />
         <source>Shape and fill layers were rasterized.</source>
         <translation>Шари фігур і шари-заливки растровано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="46" />
-        <source>Adjustment layers were skipped.</source>
-        <translation>Коригувальні шари пропущено.</translation>
+        <location filename="../io/psd.py" line="47" />
+        <source>Adjustment layers that Photonux does not support yet were skipped.</source>
+        <translation>Коригувальні шари, яких Photonux ще не підтримує, пропущено.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="47" />
+        <location filename="../io/psd.py" line="49" />
         <source>Layer styles are not shown.</source>
         <translation>Стилі шару не показано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="48" />
+        <location filename="../io/psd.py" line="50" />
         <source>Vector masks are not shown.</source>
         <translation>Векторні маски не показано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="49" />
+        <location filename="../io/psd.py" line="51" />
         <source>Clipping masks are not applied.</source>
         <translation>Обтравлювальні маски не застосовано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="50" />
+        <location filename="../io/psd.py" line="52" />
         <source>Fill opacity was combined with layer opacity.</source>
         <translation>Непрозорість заливки об'єднано з непрозорістю шару.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="52" />
+        <location filename="../io/psd.py" line="54" />
         <source>Some blend modes are not supported yet and are shown as Normal.</source>
         <translation>Деякі режими накладання поки не підтримуються, тож показуються як «Звичайний».</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="54" />
+        <location filename="../io/psd.py" line="56" />
         <source>Pixels outside the canvas were cropped.</source>
         <translation>Пікселі за межами полотна обрізано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="55" />
+        <location filename="../io/psd.py" line="57" />
         <source>The image was converted to 8-bit RGB.</source>
         <translation>Зображення перетворено в RGB 8 біт.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="56" />
+        <location filename="../io/psd.py" line="58" />
         <source>Layers that could not be read were skipped.</source>
         <translation>Шари, які не вдалося прочитати, пропущено.</translation>
     </message>
