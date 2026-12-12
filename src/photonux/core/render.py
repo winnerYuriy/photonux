@@ -13,7 +13,10 @@
 from __future__ import annotations
 
 import math
+import os
+import threading
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 
 import weakref
 
@@ -197,6 +200,7 @@ class TileRenderer:
         self.overlay_opacity = 0.5
         # Перегляд корекції (діалоги «Криві», «Рівні»…): плитки не кешуються
         self.preview: Preview | None = None
+        self._lock = threading.Lock()   # плитки перегляду рахуються в кількох потоках
 
     def level_size(self, level: int) -> tuple[int, int]:
         s = 2 ** level
@@ -236,6 +240,15 @@ class TileRenderer:
                 if x < tile_x + span and tile_x < x + w and y < tile_y + span and tile_y < y + h:
                     del self._tiles[key]
                     break
+
+    def tiles(self, level: int, coords: list[tuple[int, int]]) -> list[np.ndarray]:
+        """Кілька плиток одразу. Під час перегляду корекції плитки не кешуються,
+        тож рахуємо їх паралельно (NumPy працює на всіх ядрах)."""
+        if self.preview is None or len(coords) < 2:
+            return [self.tile(level, tx, ty) for tx, ty in coords]
+        self.sync()
+        with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+            return list(pool.map(lambda c: self.tile(level, *c), coords))
 
     def tile(self, level: int, tx: int, ty: int) -> np.ndarray:
         """Плитка (tx, ty) рівня level — масив uint8 RGBA (край може бути меншим).
@@ -285,10 +298,12 @@ class TileRenderer:
             return _gray_tile(gray, 0, 0, x1 - x0, y1 - y0)
         keys = [_key(layer) for layer in layers]
         cache_key = (level, tx, ty, doc.width, doc.height)
-        entry = self._tiles.get(cache_key)
         preview = self.preview is not None and self.preview.target in ("layer", "mask")
+        with self._lock:
+            entry = self._tiles.get(cache_key)
+            if entry is not None:
+                self._tiles.move_to_end(cache_key)
         if entry is not None:
-            self._tiles.move_to_end(cache_key)
             if entry["active"] == active and _same(entry["keys"], keys) and not preview:
                 return entry["tile"]
 
@@ -323,17 +338,19 @@ class TileRenderer:
         if preview:
             if entry is None or entry["below"] is not below:
                 # Нижні шари кешуємо й під час перегляду: вони не змінюються
-                self._tiles[cache_key] = {"active": active, "keys": None,
-                                          "below_keys": below_keys, "below": below,
-                                          "tile": None}
-                while len(self._tiles) > MAX_TILES:
-                    self._tiles.popitem(last=False)
+                self._store(cache_key, {"active": active, "keys": None,
+                                        "below_keys": below_keys, "below": below,
+                                        "tile": None})
             return result
-        self._tiles[cache_key] = {"active": active, "keys": keys, "below_keys": below_keys,
-                                  "below": below, "tile": result}
-        while len(self._tiles) > MAX_TILES:
-            self._tiles.popitem(last=False)
+        self._store(cache_key, {"active": active, "keys": keys, "below_keys": below_keys,
+                                "below": below, "tile": result})
         return result
+
+    def _store(self, key, entry: dict) -> None:
+        with self._lock:
+            self._tiles[key] = entry
+            while len(self._tiles) > MAX_TILES:
+                self._tiles.popitem(last=False)
 
     def _mask_view_layer(self):
         """Шар, маску якого показуємо (None — показуємо звичайне зображення)."""

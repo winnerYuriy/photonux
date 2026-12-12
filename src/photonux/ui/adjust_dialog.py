@@ -198,7 +198,8 @@ class AdjustDialog(QDialog):
         self._fill_presets()
         self.preset.activated.connect(self._preset_chosen)
         preset_row = QHBoxLayout()
-        preset_row.addWidget(QLabel(self.tr("Preset:"), self))
+        self.preset_label = QLabel(self.tr("Preset:"), self)
+        preset_row.addWidget(self.preset_label)
         preset_row.addWidget(self.preset, 1)
         preset_row.addWidget(self.preset_menu_button)
         self.preset_row = preset_row
@@ -247,7 +248,13 @@ class AdjustDialog(QDialog):
             # На масці кольорові піпетки й «Авто» недоречні: лише відтінки сірого
             self.eyedropper_buttons["gray"].setEnabled(False)
 
-        self.histograms = self._histograms()
+
+    @property
+    def histograms(self) -> dict:
+        """Гістограма вибраного шару (рахується, коли вперше знадобиться)."""
+        if getattr(self, "_histograms_cache", None) is None:
+            self._histograms_cache = self._histograms()
+        return self._histograms_cache
 
     # --- події, що стосуються всього діалогу --------------------------------------
 
@@ -303,7 +310,7 @@ class AdjustDialog(QDialog):
 
     def accept(self) -> None:
         self.canvas.document_item.renderer.preview = None
-        command = aj.adjust_command(self.doc, self.luts(), self.name)
+        command = self.command()
         if command is not None:
             self.canvas.history.push(command)
         self.window_.adjust_settings[self.kind] = self.settings.copy()
@@ -313,6 +320,23 @@ class AdjustDialog(QDialog):
 
     def luts(self) -> np.ndarray:
         return self.settings.luts()
+
+    def command(self):
+        """Крок «Історії» для «Так» (None — нічого не змінюється)."""
+        return aj.adjust_command(self.doc, self.luts(), self.name)
+
+    def hide_extras(self, presets: bool = True, auto: bool = True,
+                    eyedroppers: bool = True) -> None:
+        """Діалоги без «Набору», «Авто» чи піпеток (напр. «Яскравість/контраст»)."""
+        widgets = []
+        if presets:
+            widgets += [self.preset_label, self.preset, self.preset_menu_button]
+        if auto:
+            widgets += [self.auto_button, self.options_button]
+        if eyedroppers:
+            widgets += list(self.eyedropper_buttons.values())
+        for w in widgets:
+            w.hide()
 
     def _target_pixels(self) -> np.ndarray:
         target = current_mask(self.doc)
