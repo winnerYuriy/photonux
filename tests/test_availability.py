@@ -1,0 +1,141 @@
+"""Правила доступності пунктів меню без вікон (як у CS5)."""
+
+from photonux.core import layer_commands as lc
+from photonux.core.availability import ALWAYS, EditorState, action_states, undo_label
+from photonux.core.document import Background, Document
+from photonux.core.history import History
+from photonux.core.selection import Selection
+
+
+def make(layers: int = 1):
+    doc = Document.new("A", 40, 30, Background.WHITE)
+    hist = History(doc, "Новий")
+    for _ in range(layers - 1):
+        hist.push(lc.NewLayerCommand())
+    return doc, hist
+
+
+def states(doc=None, hist=None, clipboard=False, busy=False, path=None):
+    if doc is not None and path is not None:
+        doc.path = path
+    return action_states(EditorState(doc, hist, clipboard_has_image=clipboard, busy=busy))
+
+
+def enabled(result):
+    return {name for name, on in result.items() if on}
+
+
+def test_no_document_only_new_open_exit_about():
+    # Як на скріншоті CS5: без документа активні «Створити», «Відкрити», «Вихід», «Довідка»
+    assert enabled(states()) == set(ALWAYS)
+    assert {"new_document", "open_document", "close", "show_about"} == set(ALWAYS)
+
+
+def test_no_document_everything_else_off():
+    result = states(clipboard=True)
+    for name in ("close_document", "save_document", "save_document_as", "toggle_undo",
+                 "cut", "copy", "paste", "paste_in_place", "levels", "image_size",
+                 "new_layer", "select_all", "zoom_in", "new_adjustment_layer:curves"):
+        assert result[name] is False, name
+
+
+def test_document_without_selection():
+    doc, hist = make()
+    result = states(doc, hist)
+    for name in ("close_document", "save_document_as", "select_all", "levels", "curves",
+                 "image_size", "rotate_180", "new_layer", "layer_via_copy", "zoom_in"):
+        assert result[name] is True, name
+    # Без виділення в CS5 сірі «Вирізати», «Копіювати», «Очистити», «Скасувати виділення»…
+    for name in ("cut", "copy", "copy_merged", "clear_selection", "deselect",
+                 "select_inverse", "layer_via_cut", "reselect"):
+        assert result[name] is False, name
+
+
+def test_document_with_selection():
+    doc, hist = make(2)
+    doc.selection = Selection.rect(1, 1, 5, 5, 40, 30)
+    result = states(doc, hist)
+    for name in ("cut", "copy", "copy_merged", "clear_selection", "deselect",
+                 "select_inverse", "layer_via_cut"):
+        assert result[name] is True, name
+
+
+def test_reselect_after_deselect():
+    doc, hist = make()
+    doc.last_selection = Selection.rect(1, 1, 5, 5, 40, 30)
+    assert states(doc, hist)["reselect"] is True
+
+
+def test_paste_needs_image_in_clipboard():
+    doc, hist = make()
+    assert states(doc, hist)["paste"] is False
+    assert states(doc, hist, clipboard=True)["paste"] is True
+    assert states(doc, hist, clipboard=True)["paste_in_place"] is True
+
+
+def test_undo_and_steps_follow_history():
+    doc, hist = make()
+    result = states(doc, hist)
+    assert not result["toggle_undo"] and not result["step_backward"]
+    assert not result["step_forward"]
+    hist.push(lc.NewLayerCommand())
+    result = states(doc, hist)
+    assert result["toggle_undo"] and result["step_backward"] and not result["step_forward"]
+    hist.toggle_undo()
+    result = states(doc, hist)
+    # Ctrl+Z тепер «Повторити», крок вперед можливий, назад — ні
+    assert result["toggle_undo"] and result["step_forward"] and not result["step_backward"]
+
+
+def test_undo_label():
+    doc, hist = make()
+    assert undo_label(hist) == ("none", "")
+    hist.push(lc.NewLayerCommand())
+    kind, name = undo_label(hist)
+    assert kind == "undo" and name == hist.steps[0].name
+    hist.toggle_undo()
+    assert undo_label(hist)[0] == "redo"
+    assert undo_label(None) == ("none", "")
+
+
+def test_save_greyed_for_unchanged_file(tmp_path):
+    # Як у CS5: незмінений файл зберігати нічого, новий документ — можна
+    doc, hist = make()
+    assert states(doc, hist)["save_document"] is True
+    assert states(doc, hist, path=tmp_path / "a.pnx")["save_document"] is False
+    hist.push(lc.NewLayerCommand())
+    assert states(doc, hist)["save_document"] is True
+
+
+def test_free_transform_not_on_background_without_selection():
+    doc, hist = make()
+    assert states(doc, hist)["free_transform"] is False
+    doc.selection = Selection.rect(1, 1, 5, 5, 40, 30)
+    assert states(doc, hist)["free_transform"] is True
+    doc.selection = None
+    hist.push(lc.NewLayerCommand())
+    assert states(doc, hist)["free_transform"] is True
+
+
+def test_layer_rules():
+    doc, hist = make()
+    result = states(doc, hist)
+    # Лише «Фон»: не можна видалити, об'єднати, зводити, переставляти
+    for name in ("delete_layer", "merge_down", "flatten_image", "bring_forward",
+                 "mask_reveal_all", "mask_delete", "layer_content_options"):
+        assert result[name] is False, name
+    assert result["layer_from_background"] is True
+    hist.push(lc.NewLayerCommand())
+    result = states(doc, hist)
+    for name in ("delete_layer", "merge_down", "flatten_image", "bring_forward",
+                 "mask_reveal_all"):
+        assert result[name] is True, name
+    assert result["mask_reveal_selection"] is False
+
+
+def test_busy_transform_leaves_only_undo_view_and_exit():
+    doc, hist = make(2)
+    doc.selection = Selection.rect(1, 1, 5, 5, 40, 30)
+    result = states(doc, hist, clipboard=True, busy=True)
+    assert enabled(result) == set(ALWAYS) - {"new_document", "open_document"} | {
+        "toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels"}
