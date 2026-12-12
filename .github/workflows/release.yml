@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 \
-            rpm desktop-file-utils appstream
+            rpm desktop-file-utils appstream libcups2 poppler-utils
 
       - name: Номер версії з тегу
         if: github.event_name == 'release'
@@ -50,12 +50,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           PHOTONUX_SMOKE_TEST: "1"
+          PHOTONUX_SMOKE_PDF: smoke.pdf
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           APP=$(ls dist/*.AppImage)
           "$APP" --version
           "$APP" | tee run.log
           grep -q "Photonux smoke test OK" run.log
+          test -s smoke.pdf  # друк у PDF працює в зібраній програмі
 
       - name: Збірка RPM (з тієї ж теки, що й AppImage)
         run: scripts/build_rpm.sh --reuse
