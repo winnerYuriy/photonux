@@ -84,7 +84,7 @@ class Stroke:
     def __init__(self, doc: Document, layer_index: int, color: tuple[int, int, int],
                  settings: BrushSettings, erase: bool = False,
                  background_color: tuple[int, int, int] = (255, 255, 255),
-                 selection: np.ndarray | None = None) -> None:
+                 selection=None) -> None:
         self.doc = doc
         self.index = layer_index
         self.layer = doc.layers[layer_index]
@@ -160,7 +160,8 @@ class Stroke:
         alpha = _dab_alpha(s.size, s.hardness, cx, cy, x0, y0, x1 - x0, y1 - y0,
                            s.pencil, s.block)
         if self.selection is not None:
-            alpha = alpha * self.selection[y0:y1, x0:x1]
+            # Малюємо лише у виділенні (з урахуванням розтушовки)
+            alpha = alpha * self.selection.crop(x0, y0, x1, y1)
         cov = self.coverage[y0:y1, x0:x1]
         cov += alpha * s.flow * (1.0 - cov)
         self._apply(x0, y0, x1, y1)

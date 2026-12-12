@@ -12,6 +12,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill
 from photonux.core.sample import sample_color
+from photonux.ui.selecting import SELECTION_TOOLS, SelectionHandler
 
 # Назви кроків історії (контекст "Commands")
 STEP_NAMES = {
@@ -40,13 +41,14 @@ class ToolController:
         self.stroke: Stroke | None = None
         self.stroke_tool: str | None = None
         self.sampling = False   # тягнемо піпетку (або Alt з пензлем)
+        self.selecting = SelectionHandler(window)
 
     @property
     def tool_id(self) -> str:
         return self.window.toolbox.current.id
 
     def handles(self, tool_id: str | None = None) -> bool:
-        return (tool_id or self.tool_id) in PAINT_TOOLS + ("eyedropper",)
+        return (tool_id or self.tool_id) in PAINT_TOOLS + ("eyedropper",) + SELECTION_TOOLS
 
     def brush_size(self) -> int | None:
         """Діаметр пензля для курсора-кола (None — інструмент без пензля)."""
@@ -58,6 +60,9 @@ class ToolController:
 
     def press(self, canvas, x: float, y: float, modifiers) -> None:
         tool = self.tool_id
+        if tool in SELECTION_TOOLS:
+            self.selecting.press(canvas, tool, x, y, modifiers)
+            return
         alt = bool(modifiers & Qt.AltModifier)
         if tool == "eyedropper" or (alt and tool in PAINT_TOOLS):
             # Alt з пензлем чи заливкою — тимчасова піпетка (як у CS5).
@@ -71,7 +76,13 @@ class ToolController:
         if tool in BRUSH_TOOLS:
             self._start_stroke(canvas, x, y, bool(modifiers & Qt.ShiftModifier))
 
-    def move(self, canvas, x: float, y: float, modifiers) -> None:
+    def move(self, canvas, x: float, y: float, modifiers, pressed: bool = True) -> None:
+        tool = self.tool_id
+        if tool in SELECTION_TOOLS:
+            self.selecting.move(canvas, tool, x, y, modifiers, pressed)
+            return
+        if not pressed:
+            return
         if self.sampling:
             tool = self.tool_id
             self._sample(canvas, x, y,
@@ -81,7 +92,10 @@ class ToolController:
             if rect is not None:
                 canvas.update_doc_rect(rect)
 
-    def release(self, canvas, x: float, y: float) -> None:
+    def release(self, canvas, x: float, y: float, modifiers=Qt.NoModifier) -> None:
+        if self.tool_id in SELECTION_TOOLS:
+            self.selecting.release(canvas, self.tool_id, x, y, modifiers)
+            return
         self.sampling = False
         if self.stroke is None:
             return
@@ -90,6 +104,24 @@ class ToolController:
         command = stroke.finish(STEP_NAMES[self.stroke_tool])
         if command is not None:
             canvas.history.push(command)
+
+    def double_click(self, canvas, x: float, y: float) -> None:
+        if self.tool_id in SELECTION_TOOLS:
+            self.selecting.double_click(canvas, self.tool_id)
+
+    def key(self, canvas, key: int, modifiers) -> bool:
+        """Клавіша на полотні (Enter, Esc, Backspace…). True — оброблено."""
+        if self.tool_id in SELECTION_TOOLS:
+            return self.selecting.key(canvas, self.tool_id, key)
+        return False
+
+    def draw_overlay(self, canvas, painter, modifiers) -> None:
+        if self.tool_id in SELECTION_TOOLS:
+            self.selecting.draw_overlay(canvas, painter, self.tool_id, modifiers)
+
+    def tool_changed(self) -> None:
+        """Інший інструмент — незавершена побудова скасовується."""
+        self.selecting.reset()
 
     # --- дії -------------------------------------------------------------
 
@@ -119,7 +151,8 @@ class ToolController:
                     color = colors.background
         self.stroke = Stroke(doc, doc.active, color,
                              self.window.tool_settings.brush_for(tool),
-                             erase=(tool == "eraser"), background_color=colors.background)
+                             erase=(tool == "eraser"), background_color=colors.background,
+                             selection=doc.selection)
         self.stroke_tool = tool
         last = getattr(canvas, "last_paint_point", None)
         if shift and last is not None:
@@ -139,7 +172,7 @@ class ToolController:
         with busy_cursor():
             command = fill(doc, doc.active, int(math.floor(x)), int(math.floor(y)),
                            self.window.colors.foreground, self.window.tool_settings.fill,
-                           STEP_NAMES["paint_bucket"])
+                           STEP_NAMES["paint_bucket"], selection=doc.selection)
         if command is not None:
             canvas.history.push(command)
 

@@ -16,6 +16,8 @@ from photonux import __version__
 from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
 from photonux.core.commands import Command, FlipCommand, RotateCommand
+from photonux.core.fill import fill_selection
+from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.tool_settings import ToolSettings
@@ -75,6 +77,7 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "Cu&t"), "Ctrl+X", None),
         (QT_TRANSLATE_NOOP("MainWindow", "&Copy"), "Ctrl+C", None),
         (QT_TRANSLATE_NOOP("MainWindow", "&Paste"), "Ctrl+V", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Cl&ear"), "Delete", "clear_selection"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", None),
         "-",
@@ -124,10 +127,10 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Flatten Image"), None, "flatten_image"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Select"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&All"), "Ctrl+A", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Deselect"), "Ctrl+D", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Reselect"), "Shift+Ctrl+D", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&All"), "Ctrl+A", "select_all"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Deselect"), "Ctrl+D", "deselect"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Reselect"), "Shift+Ctrl+D", "reselect"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", "select_inverse"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "Fil&ter"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), None, None),
@@ -291,6 +294,12 @@ class MainWindow(QMainWindow):
                 action.triggered.connect(
                     lambda _=False, k=key, s=shift: self.toolbox.handle_key(k, s))
                 self.addAction(action)
+        # Заливка виділення: Alt+Backspace — основним, Ctrl+Backspace — фоновим кольором
+        for key, foreground in (("Alt+Backspace", True), ("Ctrl+Backspace", False)):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(lambda _=False, f=foreground: self.fill_with_color(f))
+            self.addAction(action)
         # Вибір шару вище/нижче (Alt+] / Alt+[), як у CS5
         for key, step in (("Alt+]", 1), ("Alt+[", -1)):
             action = QAction(self)
@@ -322,6 +331,7 @@ class MainWindow(QMainWindow):
     # --- інструменти ------------------------------------------------------
 
     def _on_tool_changed(self, tool: Tool) -> None:
+        self.tool_controller.tool_changed()
         self.options_bar.show_tool(tool)
         for i in range(self.tabs.count()):
             self.tabs.widget(i).set_tool(tool.id)
@@ -634,6 +644,80 @@ class MainWindow(QMainWindow):
         self.history_panel.set_history(canvas.history if canvas else None)
         self.layers_panel.set_canvas(canvas)
         self._update_status()
+
+    # --- меню «Виділення» і заливка виділення --------------------------
+
+    def _select(self, name: str, selection) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None and selection is not canvas.document.selection:
+            canvas.history.push(SelectCommand(name, selection))
+
+    def select_all(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Select All"),
+                         Selection.all(doc.width, doc.height))
+
+    def deselect(self) -> None:
+        doc = self._document()
+        if doc is not None and doc.selection is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Deselect"), None)
+
+    def reselect(self) -> None:
+        doc = self._document()
+        if doc is not None and doc.last_selection is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Reselect"), doc.last_selection)
+
+    def select_inverse(self) -> None:
+        doc = self._document()
+        if doc is not None and doc.selection is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Inverse"),
+                         doc.selection.inverse(doc.width, doc.height))
+
+    def _can_change_pixels(self, doc) -> bool:
+        layer = doc.layers[doc.active]
+        if layer.lock_all or not layer.visible:
+            reason = "locked" if layer.lock_all else "hidden"
+            self.show_error(self.layer_blocked_text(reason))
+            return False
+        return True
+
+    def layer_blocked_text(self, reason: str) -> str:
+        if reason == "locked":
+            return self.tr("Could not complete your request because the layer is locked.")
+        return self.tr("Could not complete your request because the target layer is hidden.")
+
+    def clear_selection(self) -> None:
+        """Delete: очистити виділене (на «Фоні» — залити фоновим кольором, як у CS5)."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        controller = self.tool_controller
+        if controller.selecting.busy():
+            controller.key(canvas, Qt.Key_Delete, Qt.NoModifier)  # багатокутне ласо
+            return
+        doc = canvas.document
+        if not self._can_change_pixels(doc):
+            return
+        layer = doc.layers[doc.active]
+        color = self.colors.background if (layer.is_background or layer.lock_transparency) \
+            else None
+        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color,
+                                           QT_TRANSLATE_NOOP("Commands", "Clear")))
+
+    def fill_with_color(self, foreground: bool) -> None:
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        if self.tool_controller.selecting.busy():
+            self.tool_controller.key(canvas, Qt.Key_Backspace, Qt.NoModifier)
+            return
+        doc = canvas.document
+        if not self._can_change_pixels(doc):
+            return
+        color = self.colors.foreground if foreground else self.colors.background
+        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color,
+                                           QT_TRANSLATE_NOOP("Commands", "Fill")))
 
     # --- меню «Шар» -------------------------------------------------------
 

@@ -38,6 +38,10 @@ class Document:
     path: Path | None = None
     exif: bytes | None = None
     active: int = 0
+    # Поточне виділення (core.selection.Selection) або None — нічого не виділено
+    selection: object = None
+    # Останнє зняте виділення — для «Виділення → Виділити знову»
+    last_selection: object = field(default=None, repr=False, compare=False)
     # Кеш зведення шарів під активним (див. core.compositor)
     _below_cache: object = field(default=None, init=False, repr=False, compare=False)
 

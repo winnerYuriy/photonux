@@ -350,7 +350,100 @@ class EyedropperOptions(ToolOptions):
         _set_combo(self.source, self.settings.sample_all_layers)
 
 
+class SelectionOptions(ToolOptions):
+    """Виділення: спосіб поєднання, розтушовка, згладжування, стиль (як у CS5)."""
+
+    OPS = ["new", "add", "subtract", "intersect"]
+
+    def build(self) -> None:
+        from PySide6.QtWidgets import QButtonGroup, QDoubleSpinBox, QPushButton
+        from photonux.ui.icons import icon
+        s = self.settings
+        tips = [self.tr("New selection"), self.tr("Add to selection"),
+                self.tr("Subtract from selection"), self.tr("Intersect with selection")]
+        self.op_group = QButtonGroup(self)
+        self.op_buttons = {}
+        ops_row = QHBoxLayout()
+        ops_row.setSpacing(0)
+        for op, tip in zip(self.OPS, tips):
+            button = QToolButton(self)
+            button.setIcon(icon("sel_" + op))
+            button.setCheckable(True)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _=False, o=op: setattr(s, "selection_op", o))
+            self.op_group.addButton(button)
+            self.op_buttons[op] = button
+            ops_row.addWidget(button)
+        self.row.addLayout(ops_row)
+        self._label(self.tr("Feather:"))
+        self.feather = QDoubleSpinBox(self)
+        self.feather.setRange(0, 250)
+        self.feather.setDecimals(1)
+        self.feather.setSuffix(self.tr(" px"))
+        self.feather.setKeyboardTracking(False)
+        self.feather.valueChanged.connect(lambda v: setattr(s, "feather", v))
+        self.row.addWidget(self.feather)
+        self.anti_alias = QCheckBox(self.tr("Anti-alias"), self)
+        self.anti_alias.toggled.connect(lambda on: setattr(s, "anti_alias", on))
+        self.row.addWidget(self.anti_alias)
+        self.marquee = self.tool_id in ("rect_marquee", "elliptical_marquee")
+        if self.marquee:
+            self._label(self.tr("Style:"))
+            self.style = QComboBox(self)
+            self.style.addItem(self.tr("Normal"), "normal")
+            self.style.addItem(self.tr("Fixed Ratio"), "fixed_ratio")
+            self.style.addItem(self.tr("Fixed Size"), "fixed_size")
+            self.style.activated.connect(self._style_chosen)
+            self.row.addWidget(self.style)
+            self.width_label = self._label(self.tr("Width:"))
+            self.style_w = QDoubleSpinBox(self)
+            self.style_w.setRange(0.001, 30000)
+            self.style_w.valueChanged.connect(lambda v: setattr(s, "style_width", v))
+            self.row.addWidget(self.style_w)
+            self.height_label = self._label(self.tr("Height:"))
+            self.style_h = QDoubleSpinBox(self)
+            self.style_h.setRange(0.001, 30000)
+            self.style_h.valueChanged.connect(lambda v: setattr(s, "style_height", v))
+            self.row.addWidget(self.style_h)
+        refine = QPushButton(self.tr("Refine Edge..."), self)
+        refine.setEnabled(False)  # з'явиться разом із масками
+        self.row.addWidget(refine)
+
+    def _style_chosen(self, index: int) -> None:
+        s = self.settings
+        s.marquee_style = self.style.itemData(index)
+        if s.marquee_style == "fixed_ratio":
+            s.style_width, s.style_height = 1.0, 1.0
+        elif s.marquee_style == "fixed_size":
+            s.style_width, s.style_height = 64.0, 64.0
+        self.refresh()
+
+    def refresh(self) -> None:
+        s = self.settings
+        self.op_buttons[s.selection_op].setChecked(True)
+        self.feather.blockSignals(True)
+        self.feather.setValue(s.feather)
+        self.feather.blockSignals(False)
+        _set_check(self.anti_alias, s.anti_alias)
+        # У прямокутного виділення згладжування немає (як у CS5)
+        self.anti_alias.setEnabled(self.tool_id != "rect_marquee")
+        if self.marquee:
+            _set_combo(self.style, s.marquee_style)
+            fields = s.marquee_style != "normal"
+            for widget, value in ((self.style_w, s.style_width), (self.style_h, s.style_height)):
+                widget.blockSignals(True)
+                widget.setValue(value)
+                widget.blockSignals(False)
+                widget.setEnabled(fields)
+            self.width_label.setEnabled(fields)
+            self.height_label.setEnabled(fields)
+
+
 OPTIONS_CLASSES = {
+    "rect_marquee": SelectionOptions,
+    "elliptical_marquee": SelectionOptions,
+    "lasso": SelectionOptions,
+    "polygonal_lasso": SelectionOptions,
     "brush": BrushOptions,
     "pencil": BrushOptions,
     "eraser": EraserOptions,
