@@ -161,7 +161,7 @@ def test_red_eye_darkens_red_pupil_only():
     assert command is not None
     command.do(doc)
     px = doc.layers[0].pixels.astype(int)
-    r, g, b = px[30, 30, 0], px[30, 30, 1], px[30, 30, 2]
+    r, g = px[30, 30, 0], px[30, 30, 1]
     assert r < 90 and abs(r - g) < 30                       # не червоне й темне
     assert np.array_equal(px[0, 0], before[0, 0])           # шкіра без змін
     assert np.array_equal(px[30, 15], before[30, 15])       # райдужка без змін
