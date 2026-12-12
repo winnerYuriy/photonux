@@ -1,9 +1,13 @@
 # Налаштування PyInstaller: збирає Photonux разом із Python і бібліотеками в одну теку.
 # Запуск: pyinstaller packaging/photonux.spec (див. scripts/build_appimage.sh)
+import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 PKG = ROOT / "src" / "photonux"
+
+sys.path.insert(0, str(ROOT / "packaging"))
+from host_libs import without_host_libraries  # noqa: E402
 
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
@@ -19,6 +23,8 @@ a = Analysis(
               "PySide6.QtPdf", "pytest", "pytestqt"],
     noarchive=False,
 )
+# Системні бібліотеки (XKB, GLib, GTK, X11…) беремо з системи користувача — див. host_libs.py
+a.binaries = without_host_libraries(a.binaries)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="photonux",
           console=False, strip=False, upx=False)
