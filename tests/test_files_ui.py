@@ -114,6 +114,9 @@ def test_canvas_shows_real_pixels(window, tmp_path):
     path = tmp_path / "red.png"
     Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(path)
     window.open_path(path)
-    image = window.current_canvas().pixmap_item.pixmap().toImage()
-    assert image.pixelColor(3, 3).red() == 255
-    assert image.pixelColor(3, 3).green() == 0
+    canvas = window.current_canvas()
+    canvas.set_zoom(8.0)
+    canvas.centerOn(canvas.document_rect().center())
+    image = canvas.viewport().grab().toImage()
+    center = image.pixelColor(image.width() // 2, image.height() // 2)
+    assert center.red() == 255 and center.green() == 0

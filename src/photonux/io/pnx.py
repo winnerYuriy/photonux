@@ -40,6 +40,7 @@ def save(doc: Document, path: Path) -> None:
         "width": doc.width,
         "height": doc.height,
         "resolution": doc.resolution,
+        "active": doc.active,
         "layers": [],
     }
     # Спершу пишемо у тимчасовий файл, щоб при збої не зіпсувати старий
@@ -56,6 +57,9 @@ def save(doc: Document, path: Path) -> None:
                 "visible": layer.visible,
                 "opacity": layer.opacity,
                 "blend_mode": layer.blend_mode,
+                "is_background": layer.is_background,
+                "lock_transparency": layer.lock_transparency,
+                "lock_all": layer.lock_all,
             })
         if doc.exif:
             z.writestr("exif.bin", doc.exif)
@@ -84,7 +88,12 @@ def load(path: Path) -> Document:
                     visible=bool(info.get("visible", True)),
                     opacity=float(info.get("opacity", 1.0)),
                     blend_mode=info.get("blend_mode", "normal"),
+                    is_background=bool(info.get("is_background", False)),
+                    lock_transparency=bool(info.get("lock_transparency", False)),
+                    lock_all=bool(info.get("lock_all", False)),
                 ))
+            doc.active = int(meta.get("active", len(doc.layers) - 1))
+            doc.clamp_active()
             if "exif.bin" in z.namelist():
                 doc.exif = z.read("exif.bin")
     except (zipfile.BadZipFile, KeyError, ValueError) as error:

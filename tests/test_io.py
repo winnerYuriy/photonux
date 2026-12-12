@@ -150,3 +150,19 @@ def test_open_any_dispatches(tmp_path):
     from photonux.io import open_file
     assert open_file(tmp_path / "a.pnx").name == "a.pnx"
     assert open_file(tmp_path / "a.png").name == "a.png"
+
+
+def test_pnx_keeps_layer_flags_modes_and_active(tmp_path):
+    doc = Document.new("a", 2, 2, Background.WHITE)
+    top = doc.add_layer("Шар 1", np.zeros((2, 2, 4), np.uint8))
+    top.blend_mode = "screen"
+    top.lock_transparency = True
+    top.lock_all = True
+    doc.active = 1
+    path = tmp_path / "a.pnx"
+    pnx.save(doc, path)
+    back = pnx.load(path)
+    assert back.layers[0].is_background and not back.layers[1].is_background
+    assert back.layers[1].blend_mode == "screen"
+    assert back.layers[1].lock_transparency and back.layers[1].lock_all
+    assert back.active == 1
