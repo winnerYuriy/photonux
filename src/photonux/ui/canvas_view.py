@@ -90,6 +90,7 @@ class CanvasView(QGraphicsView):
         self._mouse_doc: QPointF | None = None   # де курсор (для кола пензля)
         self._pressed = False
         self.last_paint_point: tuple[float, float] | None = None
+        self.mask_view_listeners: list = []   # хто стежить за показом маски
         self.setMouseTracking(True)
         # «Біжучий пунктир» виділення
         self._outline: QPainterPath | None = None
@@ -129,6 +130,22 @@ class CanvasView(QGraphicsView):
             self.centerOn(self.document_rect().center())
         self.selection_changed()
         self.viewport().update()
+
+    # --- показ маски -------------------------------------------------------
+
+    @property
+    def mask_view(self) -> str | None:
+        """None — зображення, "mask" — сама маска, "overlay" — червона плівка."""
+        return self.document_item.renderer.mask_view
+
+    def set_mask_view(self, mode: str | None) -> None:
+        renderer = self.document_item.renderer
+        if renderer.mask_view == mode:
+            return
+        renderer.mask_view = mode
+        self.viewport().update()
+        for callback in self.mask_view_listeners:
+            callback()
 
     def update_doc_rect(self, rect: tuple[int, int, int, int]) -> None:
         """Перемалювати лише змінений прямокутник документа (x, y, ширина, висота)."""

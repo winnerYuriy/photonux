@@ -11,7 +11,9 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer
 
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill
-from photonux.core.move import Mover, auto_select_layer, blocked_reason as move_blocked
+from photonux.core.mask import MaskStroke, current_mask, gray_color, patch_for, proxy_for
+from photonux.core.mask_tools import move_blocked, new_mover
+from photonux.core.move import auto_select_layer
 from photonux.core.selection import SelectCommand, snap_45
 from photonux.core.sample import sample_color
 from photonux.ui.cropping import CropHandler
@@ -54,7 +56,7 @@ class ToolController:
         self.selecting = SelectionHandler(window)
         self.cropping = CropHandler(window)
         self.transforming = TransformHandler(window)
-        self.mover: Mover | None = None          # тягнемо інструментом «Переміщення»
+        self.mover = None          # тягнемо інструментом «Переміщення»
         self._move_start: tuple[float, float] | None = None
         # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
         self.airbrush_timer = QTimer()
@@ -199,13 +201,13 @@ class ToolController:
 
     # --- «Переміщення» -----------------------------------------------------
 
-    def _new_mover(self, canvas) -> Mover | None:
+    def _new_mover(self, canvas):
         doc = canvas.document
         reason = move_blocked(doc, doc.active, doc.selection)
         if reason is not None:
             self.window.show_error(self.window.layer_blocked_text(reason))
             return None
-        return Mover(doc, doc.active, doc.selection, self.window.colors.background)
+        return new_mover(doc, doc.active, doc.selection, self.window.colors.background)
 
     def _start_move(self, canvas, x: float, y: float, auto_toggle: bool) -> None:
         doc = canvas.document
@@ -267,6 +269,8 @@ class ToolController:
 
     def _can_paint(self, canvas) -> bool:
         doc = canvas.document
+        if doc.quick_mask is not None:
+            return True  # «Швидка маска» — окремий канал, замки шару на неї не діють
         reason = Stroke.blocked_reason(doc, doc.active)
         if reason is None:
             return True
@@ -287,12 +291,21 @@ class ToolController:
             # «Автостирання»: якщо починаємо на основному кольорі — малюємо фоновим
             ix, iy = int(math.floor(x)), int(math.floor(y))
             if 0 <= ix < doc.width and 0 <= iy < doc.height:
-                if tuple(doc.layers[doc.active].pixels[iy, ix, :3]) == tuple(color):
+                layer = doc.layers[doc.active]
+                target_mask = current_mask(doc)
+                if target_mask is not None:
+                    under = (int(target_mask.mask[iy, ix]),) * 3
+                    target = gray_color(color)
+                else:
+                    under, target = tuple(layer.pixels[iy, ix, :3]), tuple(color)
+                if under == target:
                     color = colors.background
-        self.stroke = Stroke(doc, doc.active, color,
-                             self.window.tool_settings.brush_for(tool),
-                             erase=(tool == "eraser"), background_color=colors.background,
-                             selection=doc.selection)
+        # По масці малюємо тим самим пензлем, але відтінками сірого
+        stroke_class = MaskStroke if current_mask(doc) is not None else Stroke
+        self.stroke = stroke_class(doc, doc.active, color,
+                                   self.window.tool_settings.brush_for(tool),
+                                   erase=(tool == "eraser"), background_color=colors.background,
+                                   selection=doc.selection)
         self.stroke_tool = tool
         last = getattr(canvas, "last_paint_point", None)
         if shift and last is not None:
@@ -320,10 +333,17 @@ class ToolController:
             return
         doc = canvas.document
         from photonux.ui.main_window import busy_cursor
+        on_mask = current_mask(doc) is not None
+        target = proxy_for(doc) if on_mask else doc
         with busy_cursor():
-            command = fill(doc, doc.active, int(math.floor(x)), int(math.floor(y)),
-                           self.window.colors.foreground, self.window.tool_settings.fill,
+            command = fill(target, 0 if on_mask else doc.active,
+                           int(math.floor(x)), int(math.floor(y)),
+                           gray_color(self.window.colors.foreground) if on_mask
+                           else self.window.colors.foreground,
+                           self.window.tool_settings.fill,
                            STEP_NAMES["paint_bucket"], selection=doc.selection)
+            if on_mask:
+                command = patch_for(doc, command)
         if command is not None:
             canvas.history.push(command)
 

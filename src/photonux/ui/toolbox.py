@@ -65,10 +65,22 @@ class ColorSwatches(QWidget):
             self.pick_requested.emit(False)
 
 
+class QuickMaskButton(QToolButton):
+    """Кнопка «Швидка маска» під кольорами: клік — увімкнути/вимкнути,
+    подвійний клік — параметри (як у CS5)."""
+
+    double_clicked = Signal()
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        self.double_clicked.emit()
+
+
 class ToolboxWidget(QWidget):
-    """Кнопки інструментів у класичному порядку + кольори внизу."""
+    """Кнопки інструментів у класичному порядку + кольори і «Швидка маска» внизу."""
 
     columns_changed = Signal(int)
+    quick_mask_clicked = Signal()
+    quick_mask_options = Signal()
 
     def __init__(self, toolbox: ToolBox, colors: ColorPair, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -94,6 +106,13 @@ class ToolboxWidget(QWidget):
         self._grid.setContentsMargins(0, 0, 0, 0)
 
         self.swatches = ColorSwatches(colors, self)
+        self.quick_mask = QuickMaskButton(self)
+        self.quick_mask.setObjectName("quick_mask")
+        self.quick_mask.setAutoRaise(True)
+        self.quick_mask.setIconSize(QSize(20, 20))
+        self.quick_mask.clicked.connect(self.quick_mask_clicked.emit)
+        self.quick_mask.double_clicked.connect(self.quick_mask_options.emit)
+        self.set_quick_mask(False)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(3, 3, 3, 3)
@@ -101,11 +120,18 @@ class ToolboxWidget(QWidget):
         outer.addWidget(self._columns_button, 0, Qt.AlignHCenter)
         outer.addLayout(self._grid)
         outer.addWidget(self.swatches, 0, Qt.AlignHCenter)
+        outer.addWidget(self.quick_mask, 0, Qt.AlignHCenter)
         outer.addStretch(1)
 
         self._relayout()
         toolbox.add_listener(self._on_tool_changed)
         self._on_tool_changed(toolbox.current)
+
+    def set_quick_mask(self, on: bool) -> None:
+        """Показати, чи ввімкнено «Швидку маску»."""
+        self.quick_mask.setIcon(icon("quick_mask_on" if on else "quick_mask"))
+        self.quick_mask.setToolTip(self.tr("Edit in Standard Mode (Q)") if on
+                                   else self.tr("Edit in Quick Mask Mode (Q)"))
 
     # --- кнопки -----------------------------------------------------------
 

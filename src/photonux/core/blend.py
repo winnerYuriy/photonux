@@ -140,8 +140,11 @@ def composite_over(dst_rgb: np.ndarray, dst_a: np.ndarray,
 
 
 def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.ndarray:
-    """Звести шматок: sources — список (пікселі uint8 RGBA, непрозорість, режим),
-    base — уже зведена основа (uint8 RGBA) або None (прозоро). Результат — uint8 RGBA."""
+    """Звести шматок: sources — список (пікселі uint8 RGBA, непрозорість, режим[, маска]),
+    base — уже зведена основа (uint8 RGBA) або None (прозоро). Результат — uint8 RGBA.
+
+    Маска — шматок маски шару (uint8, висота × ширина) або None: прозорість шару
+    множиться на маску / 255."""
     h, w = shape
     if base is None:
         rgb = np.zeros((h, w, 3), np.float32)
@@ -151,14 +154,20 @@ def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.
         rgb *= 1 / 255
         alpha = base[..., 3:4].astype(np.float32)
         alpha *= 1 / 255
-    for pixels, opacity, mode in sources:
+    for source in sources:
+        pixels, opacity, mode = source[:3]
+        mask = source[3] if len(source) > 3 else None
         a8 = pixels[..., 3:4]
-        if not a8.any():
-            continue  # порожній шматок шару нічого не змінює
+        if not a8.any() or (mask is not None and not mask.any()):
+            continue  # порожній (або повністю прихований маскою) шматок нічого не змінює
         src_rgb = pixels[..., :3].astype(np.float32)
         src_rgb *= 1 / 255
         src_a = a8.astype(np.float32)
-        src_a *= np.float32(opacity / 255)
+        if mask is None:
+            src_a *= np.float32(opacity / 255)
+        else:
+            src_a *= mask[..., None]
+            src_a *= np.float32(opacity / (255 * 255))
         composite_over(rgb, alpha, src_rgb, src_a, mode)
     out = np.empty((h, w, 4), np.uint8)
     rgb *= 255

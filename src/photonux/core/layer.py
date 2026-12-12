@@ -42,6 +42,14 @@ class Layer:
     is_background     — шар «Фон»: завжди внизу, непрозорий, режим «Звичайний»;
     lock_transparency — замок «прозорі пікселі»: малювати лише там, де вже є пікселі;
     lock_all          — замок «усе»: шар не можна змінювати.
+
+    Маска шару (етап 5) — масив висота × ширина, 8 біт: 255 — шар видно,
+    0 — приховано. mask = None — маски немає.
+    mask_enabled — маску ввімкнено (Shift+клік по мініатюрі вимикає);
+    mask_linked  — маска зв'язана з шаром (рухається й трансформується разом із ним);
+    mask_density — «Щільність» з палітри «Маски» (0..1), mask_feather — «Розтушовка», пікселі;
+    mask_default — значення маски за межами полотна (255 — «Показати все», 0 — «Приховати все»);
+    edit_mask    — малюємо по масці, а не по шару (вибрано мініатюру маски).
     """
 
     name: str
@@ -52,8 +60,17 @@ class Layer:
     is_background: bool = False
     lock_transparency: bool = False
     lock_all: bool = False
+    mask: np.ndarray | None = field(default=None, compare=False, repr=False)
+    mask_enabled: bool = True
+    mask_linked: bool = True
+    mask_density: float = 1.0
+    mask_feather: float = 0.0
+    mask_default: int = 255
+    edit_mask: bool = False
     # Лічильник змін пікселів «на місці» (для кешу зведення); не зберігається у файл
     revision: int = field(default=0, compare=False)
+    # Лічильник змін маски «на місці» (для кешу розтушованої маски)
+    mask_revision: int = field(default=0, compare=False)
     # Змінені прямокутники (x, y, ш, в), ще не оброблені показом на екрані;
     # None — змінено весь шар
     dirty: list = field(default_factory=list, compare=False, repr=False)
@@ -76,7 +93,45 @@ class Layer:
             self.dirty[:] = [None]  # забагато дрібних змін — оновимо все
         self.dirty.append(rect)
 
+    def touch_mask(self, rect: tuple[int, int, int, int] | None = None) -> None:
+        """Позначити, що маску змінено на місці (оновлює показ так само, як touch)."""
+        self.mask_revision += 1
+        mark_raw_dirty(self, rect)
+        self.touch(rect)
+
+    @property
+    def has_mask(self) -> bool:
+        return self.mask is not None
+
+    @property
+    def mask_active(self) -> bool:
+        """Маска є і впливає на зведення."""
+        return self.mask is not None and self.mask_enabled
+
+    def mask_props(self) -> dict:
+        """Властивості маски (без пікселів) — для копіювання й історії."""
+        return {key: getattr(self, key) for key in MASK_PROPS}
+
     def copy(self) -> "Layer":
-        return Layer(self.name, self.pixels.copy(), self.visible, self.opacity,
-                     self.blend_mode, self.is_background, self.lock_transparency,
-                     self.lock_all)
+        layer = Layer(self.name, self.pixels.copy(), self.visible, self.opacity,
+                      self.blend_mode, self.is_background, self.lock_transparency,
+                      self.lock_all)
+        if self.mask is not None:
+            layer.mask = self.mask.copy()
+        for key, value in self.mask_props().items():
+            setattr(layer, key, value)
+        layer.edit_mask = self.edit_mask
+        return layer
+
+
+def mark_raw_dirty(owner, rect) -> None:
+    """Запам'ятати змінений прямокутник маски для показу маски на екрані
+    (core.render оновлює зменшені копії лише в цих місцях)."""
+    pending = owner.__dict__.setdefault("_raw_dirty", [])
+    if len(pending) > 1000:
+        pending[:] = [None]
+    pending.append(rect)
+
+
+# Властивості маски, що зберігаються у файл і копіюються разом із шаром
+MASK_PROPS = ("mask_enabled", "mask_linked", "mask_density", "mask_feather", "mask_default")

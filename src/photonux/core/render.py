@@ -20,6 +20,7 @@ import weakref
 import numpy as np
 
 from photonux.core.blend import blend_stack
+from photonux.core.mask import effective_mask
 
 TILE = 256
 MAX_LEVEL = 5          # найменша копія — 1/32
@@ -44,6 +45,49 @@ def downsample(pixels: np.ndarray) -> np.ndarray:
     total += pixels[1::2, 1::2]
     total >>= 2
     return total.astype(np.uint8)
+
+
+def downsample_mask(mask: np.ndarray) -> np.ndarray:
+    """Зменшити маску (висота × ширина) вдвічі усередненням 2×2."""
+    return downsample(mask[..., None])[..., 0]
+
+
+def _level_mask(layer, level: int) -> np.ndarray | None:
+    """Зменшена копія маски шару, як вона діє на зведення (None — маски немає)."""
+    mask = effective_mask(layer)
+    if mask is None or level == 0:
+        return mask
+    cache = layer.__dict__.setdefault("_mask_levels", {})
+    ref = cache.get("mask")
+    if ref is None or ref() is not mask:
+        cache.clear()
+        cache["mask"] = weakref.ref(mask)
+    if level not in cache:
+        cache[level] = downsample_mask(_level_mask(layer, level - 1))
+    return cache[level]
+
+
+def _update_mask_levels(layer, rect) -> None:
+    """Оновити зменшені копії маски в зміненому прямокутнику."""
+    cache = layer.__dict__.get("_mask_levels")
+    if not cache:
+        return
+    ref = cache.get("mask")
+    mask = effective_mask(layer)
+    if ref is None or mask is None or ref() is not mask:
+        cache.clear()
+        return
+    x, y, w, h = rect
+    level = 1
+    while level in cache:
+        lx0, ly0 = x // 2, y // 2
+        lx1, ly1 = -(-(x + w) // 2), -(-(y + h) // 2)
+        source = _level_mask(layer, level - 1)[2 * ly0:2 * ly1, 2 * lx0:2 * lx1]
+        target = cache[level][ly0:ly1, lx0:lx1]
+        small = downsample_mask(source)
+        target[...] = small[:target.shape[0], :target.shape[1]]
+        x, y, w, h = lx0, ly0, lx1 - lx0, ly1 - ly0
+        level += 1
 
 
 def _level_pixels(layer, level: int) -> np.ndarray:
@@ -92,7 +136,9 @@ def _union(rects):
 
 def _key(layer):
     # Зміни пікселів «на місці» обробляються окремо (Layer.dirty), тому revision тут немає
-    return (weakref.ref(layer.pixels), layer.visible, layer.opacity, layer.blend_mode)
+    mask = None if layer.mask is None else (id(layer.mask), layer.mask_enabled,
+                                            layer.mask_density, layer.mask_feather)
+    return (weakref.ref(layer.pixels), layer.visible, layer.opacity, layer.blend_mode, mask)
 
 
 def _same(a, b) -> bool:
@@ -107,6 +153,12 @@ class TileRenderer:
     def __init__(self, doc) -> None:
         self.doc = doc
         self._tiles: OrderedDict = OrderedDict()
+        # Показ маски вибраного шару: None — звичайне зображення,
+        # "mask" — сама маска чорно-білою (Alt+клік по мініатюрі),
+        # "overlay" — червона плівка поверх зображення (клавіша \)
+        self.mask_view: str | None = None
+        self.overlay_color = (255, 0, 0)
+        self.overlay_opacity = 0.5
 
     def level_size(self, level: int) -> tuple[int, int]:
         s = 2 ** level
@@ -126,10 +178,12 @@ class TileRenderer:
             layer.dirty.clear()
             if any(r is None for r in rects):
                 layer.__dict__.pop("_levels", None)
+                layer.__dict__.pop("_mask_levels", None)
                 changed.append(None)
                 continue
             rect = _union(rects)
             _update_levels(layer, rect)
+            _update_mask_levels(layer, rect)
             changed.append(rect)
         if not changed:
             return
@@ -146,7 +200,28 @@ class TileRenderer:
                     break
 
     def tile(self, level: int, tx: int, ty: int) -> np.ndarray:
-        """Плитка (tx, ty) рівня level — масив uint8 RGBA (край може бути меншим)."""
+        """Плитка (tx, ty) рівня level — масив uint8 RGBA (край може бути меншим).
+
+        Поверх зведення — плівка маски шару (клавіша \\) і «Швидкої маски» (Q).
+        """
+        result = self._composite_tile(level, tx, ty)
+        if self.mask_view == "mask" and self._mask_view_layer() is not None:
+            return result
+        w, h = self.level_size(level)
+        x0, y0 = tx * TILE, ty * TILE
+        x1, y1 = min(w, x0 + TILE), min(h, y0 + TILE)
+        view = self._mask_view_layer()
+        if view is not None and self.mask_view == "overlay":
+            mask = view.mask if level == 0 else _raw_mask_level(view, level)
+            result = overlay_tile(result, mask[y0:y1, x0:x1], self.overlay_color,
+                                  self.overlay_opacity)
+        quick = getattr(self.doc, "quick_mask", None)
+        if quick is not None:
+            mask = quick.mask if level == 0 else _raw_mask_level(quick, level)
+            result = overlay_tile(result, mask[y0:y1, x0:x1], quick.color, quick.opacity)
+        return result
+
+    def _composite_tile(self, level: int, tx: int, ty: int) -> np.ndarray:
         self.sync()
         doc = self.doc
         w, h = self.level_size(level)
@@ -154,6 +229,11 @@ class TileRenderer:
         x1, y1 = min(w, x0 + TILE), min(h, y0 + TILE)
         layers = doc.layers
         active = max(0, min(doc.active, len(layers) - 1))
+        view = self._mask_view_layer()
+        if view is not None and self.mask_view == "mask":
+            # Сама маска — без кешу плиток: це просто сірі пікселі
+            return _gray_tile(view.mask if level == 0 else _raw_mask_level(view, level),
+                              x0, y0, x1, y1)
         keys = [_key(layer) for layer in layers]
         cache_key = (level, tx, ty, doc.width, doc.height)
         entry = self._tiles.get(cache_key)
@@ -163,8 +243,14 @@ class TileRenderer:
                 return entry["tile"]
 
         def sources(subset):
-            return [(_level_pixels(layer, level)[y0:y1, x0:x1], layer.opacity, layer.blend_mode)
-                    for layer in subset if layer.visible and layer.opacity > 0]
+            out = []
+            for layer in subset:
+                if not (layer.visible and layer.opacity > 0):
+                    continue
+                mask = _level_mask(layer, level)
+                out.append((_level_pixels(layer, level)[y0:y1, x0:x1], layer.opacity,
+                            layer.blend_mode, None if mask is None else mask[y0:y1, x0:x1]))
+            return out
 
         below_keys = keys[:active]
         if entry is not None and entry["active"] == active and _same(entry["below_keys"],
@@ -183,3 +269,71 @@ class TileRenderer:
         while len(self._tiles) > MAX_TILES:
             self._tiles.popitem(last=False)
         return result
+
+    def _mask_view_layer(self):
+        """Шар, маску якого показуємо (None — показуємо звичайне зображення)."""
+        if self.mask_view is None or not self.doc.layers:
+            return None
+        layer = self.doc.layers[max(0, min(self.doc.active, len(self.doc.layers) - 1))]
+        return layer if layer.mask is not None else None
+
+
+def _raw_mask_level(layer, level: int) -> np.ndarray:
+    """Зменшена копія самої маски (без щільності й розтушовки) — для її показу.
+
+    layer — шар із маскою або «Швидка маска». Після мазка зменшені копії
+    оновлюються лише в змінених прямокутниках (див. layer.mark_raw_dirty)."""
+    cache = layer.__dict__.setdefault("_raw_mask_levels", {})
+    pending = layer.__dict__.setdefault("_raw_dirty", [])
+    ref = cache.get("mask")
+    if ref is None or ref() is not layer.mask or None in pending:
+        cache.clear()
+        cache["mask"] = weakref.ref(layer.mask)
+        pending.clear()
+    elif pending:
+        rects, pending[:] = list(pending), []
+        _update_raw_levels(layer, cache, _union(rects))
+    if level not in cache:
+        source = layer.mask if level == 1 else _raw_mask_level(layer, level - 1)
+        cache[level] = downsample_mask(source)
+    return cache[level]
+
+
+def _update_raw_levels(layer, cache, rect) -> None:
+    x, y, w, h = rect
+    level = 1
+    while level in cache:
+        lx0, ly0 = x // 2, y // 2
+        lx1, ly1 = -(-(x + w) // 2), -(-(y + h) // 2)
+        source = (layer.mask if level == 1 else cache[level - 1])[2 * ly0:2 * ly1,
+                                                                   2 * lx0:2 * lx1]
+        target = cache[level][ly0:ly1, lx0:lx1]
+        small = downsample_mask(source)
+        target[...] = small[:target.shape[0], :target.shape[1]]
+        x, y, w, h = lx0, ly0, lx1 - lx0, ly1 - ly0
+        level += 1
+
+
+def _gray_tile(mask: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> np.ndarray:
+    part = mask[y0:y1, x0:x1]
+    out = np.empty(part.shape + (4,), np.uint8)
+    out[..., 0] = part
+    out[..., 1] = part
+    out[..., 2] = part
+    out[..., 3] = 255
+    return out
+
+
+def overlay_tile(tile: np.ndarray, mask: np.ndarray, color, opacity: float) -> np.ndarray:
+    """Плівка кольору color там, де маска приховує (0 — повністю, 255 — немає плівки)."""
+    a = (255 - mask.astype(np.float32)) * np.float32(opacity / 255)
+    a = a[..., None]
+    out = tile.copy()
+    # Плитка може бути прозорою: під плівкою показуємо зображення як є
+    rgb = out[..., :3].astype(np.float32)
+    rgb += (np.array(color, np.float32) - rgb) * a
+    out[..., :3] = np.clip(np.rint(rgb), 0, 255)
+    alpha = out[..., 3:4].astype(np.float32)
+    alpha += (255.0 - alpha) * a
+    out[..., 3:4] = np.clip(np.rint(alpha), 0, 255)
+    return out

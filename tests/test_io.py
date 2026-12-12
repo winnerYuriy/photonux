@@ -109,6 +109,23 @@ def test_pnx_roundtrip(tmp_path):
     assert loaded.name == "a.pnx"
 
 
+def test_pnx_keeps_masks(tmp_path):
+    doc = Document.new("a", 5, 4, Background.WHITE)
+    layer = doc.add_layer("Шар 1", gradient(5, 4))
+    layer.mask = np.zeros((4, 5), np.uint8)
+    layer.mask[:, :2] = 255
+    layer.mask_enabled = False
+    layer.mask_linked = False
+    layer.mask_density = 0.25
+    layer.mask_feather = 3.5
+    layer.mask_default = 0
+    pnx.save(doc, tmp_path / "m.pnx")
+    loaded = pnx.load(tmp_path / "m.pnx").layers
+    assert loaded[0].mask is None
+    assert (loaded[1].mask == layer.mask).all()
+    assert loaded[1].mask_props() == layer.mask_props()
+
+
 def test_pnx_is_readable_zip(tmp_path):
     doc = Document.new("a", 2, 2)
     path = tmp_path / "a.pnx"

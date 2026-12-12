@@ -2,7 +2,12 @@
 
 Угорі — режим накладання й непрозорість вибраного шару та замки,
 посередині — список шарів (верхній шар — першим рядком, як у CS5),
-унизу — кнопки «Новий шар» і «Видалити шар».
+унизу — кнопки «Додати маску шару», «Новий шар» і «Видалити шар».
+
+Маска шару показується мініатюрою праворуч від мініатюри шару, між
+ними — ланцюжок. Як у CS5: клік по мініатюрі маски — малювати по масці,
+Alt+клік — показати саму маску, Shift+клік — вимкнути, Ctrl+клік —
+завантажити як виділення; Shift+Alt+клік — червона плівка.
 Кожна зміна йде через історію документа, тож її можна скасувати.
 """
 
@@ -19,7 +24,9 @@ from PySide6.QtWidgets import (
 )
 
 from photonux.core import layer_commands as lc
+from photonux.core import mask as mk
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
+from photonux.core.selection import SelectCommand
 from photonux.ui.icons import icon
 
 THUMB_SIZE = 32
@@ -47,6 +54,43 @@ def thumbnail(pixels: np.ndarray, size: int = THUMB_SIZE) -> QPixmap:
     return result
 
 
+def mask_thumbnail(mask: np.ndarray, enabled: bool = True, size: int = THUMB_SIZE) -> QPixmap:
+    """Мініатюра маски (відтінки сірого); вимкнена маска — з червоним хрестиком."""
+    h, w = mask.shape
+    step = max(1, int(np.ceil(max(h, w) / size)))
+    small = np.ascontiguousarray(mask[::step, ::step])
+    sh, sw = small.shape
+    image = QImage(small.data, sw, sh, sw, QImage.Format_Grayscale8).copy()
+    result = QPixmap(size, size)
+    result.fill(Qt.transparent)
+    p = QPainter(result)
+    x, y = (size - sw) // 2, (size - sh) // 2
+    p.drawImage(x, y, image)
+    if not enabled:
+        pen = p.pen()
+        pen.setColor(QColor("#e02020"))
+        pen.setWidth(2)
+        p.setPen(pen)
+        p.drawLine(x + 1, y + 1, x + sw - 2, y + sh - 2)
+        p.drawLine(x + sw - 2, y + 1, x + 1, y + sh - 2)
+    p.end()
+    return result
+
+
+class ClickLabel(QLabel):
+    """Мініатюра, що повідомляє про клік (з клавішами-модифікаторами).
+
+    Подія передається далі, щоб список також вибрав рядок шару.
+    """
+
+    clicked = Signal(object)  # Qt.KeyboardModifiers
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit(event.modifiers())
+        event.ignore()
+
+
 @lru_cache(maxsize=None)
 def blank_icon() -> QIcon:
     """Порожня іконка для прихованого шару (місце «ока» лишається)."""
@@ -60,6 +104,9 @@ class LayerRow(QWidget):
 
     visibility_clicked = Signal(int)
     rename_requested = Signal(int, str)
+    thumb_clicked = Signal(int, object)   # номер шару, модифікатори
+    mask_clicked = Signal(int, object)
+    link_clicked = Signal(int)
 
     def __init__(self, index: int, layer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -71,9 +118,30 @@ class LayerRow(QWidget):
         self.eye.setIconSize(QSize(14, 14))
         self.eye.setToolTip(self.tr("Indicates layer visibility"))
         self.eye.clicked.connect(lambda: self.visibility_clicked.emit(self.index))
-        self.thumb = QLabel(self)
+        self.thumb = ClickLabel(self)
+        self.thumb.setObjectName("layer_thumb")
         self.thumb.setPixmap(thumbnail(layer.pixels))
-        self.thumb.setFixedSize(THUMB_SIZE, THUMB_SIZE)
+        self.thumb.setFixedSize(THUMB_SIZE + 4, THUMB_SIZE + 4)
+        self.thumb.setAlignment(Qt.AlignCenter)
+        self.thumb.clicked.connect(lambda m: self.thumb_clicked.emit(self.index, m))
+        self.link: QToolButton | None = None
+        self.mask_thumb: ClickLabel | None = None
+        if layer.mask is not None:
+            self.link = QToolButton(self)
+            self.link.setObjectName("mask_link")
+            self.link.setAutoRaise(True)
+            self.link.setIcon(icon("mask_link") if layer.mask_linked else blank_icon())
+            self.link.setIconSize(QSize(10, 14))
+            self.link.setToolTip(self.tr("Indicates layer mask is linked to layer"))
+            self.link.clicked.connect(lambda: self.link_clicked.emit(self.index))
+            self.mask_thumb = ClickLabel(self)
+            self.mask_thumb.setObjectName("mask_thumb")
+            self.mask_thumb.setPixmap(mask_thumbnail(layer.mask, layer.mask_enabled))
+            self.mask_thumb.setFixedSize(THUMB_SIZE + 4, THUMB_SIZE + 4)
+            self.mask_thumb.setAlignment(Qt.AlignCenter)
+            self.mask_thumb.setToolTip(self.tr("Layer mask thumbnail"))
+            self.mask_thumb.clicked.connect(lambda m: self.mask_clicked.emit(self.index, m))
+        self.set_target(layer.mask is not None and layer.edit_mask)
         self.name = QLabel(layer.name, self)
         self.editor: QLineEdit | None = None
         self.lock = QLabel(self)
@@ -84,8 +152,22 @@ class LayerRow(QWidget):
         row.setSpacing(6)
         row.addWidget(self.eye)
         row.addWidget(self.thumb)
+        if self.mask_thumb is not None:
+            row.setSpacing(0)
+            row.addWidget(self.link)
+            row.addWidget(self.mask_thumb)
+            row.addSpacing(6)
         row.addWidget(self.name, 1)
         row.addWidget(self.lock)
+
+    def set_target(self, on_mask: bool) -> None:
+        """Рамка навколо мініатюри, по якій зараз малюємо (шар чи маска)."""
+        frame = "border: 2px solid #d8d8d8;"
+        none = "border: 2px solid transparent;"
+        # Без маски рамки немає (вибір очевидний), як у CS5
+        self.thumb.setStyleSheet(frame if self.mask_thumb is not None and not on_mask else none)
+        if self.mask_thumb is not None:
+            self.mask_thumb.setStyleSheet(frame if on_mask else none)
 
     def start_rename(self) -> None:
         """Подвійний клік по назві — поле для нової назви."""
@@ -123,6 +205,9 @@ class LayerList(QListWidget):
 
 class LayersPanel(QWidget):
     """Палітра «Шари» для поточного документа (canvas — CanvasView або None)."""
+
+    # Вибрано мініатюру шару чи маски (головне вікно оновлює кольори й показ)
+    target_changed = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -190,12 +275,16 @@ class LayersPanel(QWidget):
         self.list.moved.connect(self._rows_moved)
 
         # --- кнопки внизу
+        self.mask_button = self._tool_button("layer_mask", self.tr("Add layer mask"))
+        self.mask_button.setObjectName("add_mask")
+        self.mask_button.clicked.connect(self._mask_button_clicked)
         self.new_button = self._tool_button("square_plus", self.tr("Create a new layer"))
         self.new_button.clicked.connect(lambda: self.run(lc.NewLayerCommand()))
         self.delete_button = self._tool_button("trash", self.tr("Delete layer"))
         self.delete_button.clicked.connect(self.delete_layer)
         bottom = QHBoxLayout()
         bottom.addStretch(1)
+        bottom.addWidget(self.mask_button)
         bottom.addWidget(self.new_button)
         bottom.addWidget(self.delete_button)
 
@@ -244,7 +333,7 @@ class LayersPanel(QWidget):
         doc = self.document
         enabled = doc is not None
         for widget in (self.blend, self.opacity, self.slider, self.lock_transparency,
-                       self.lock_all, self.new_button, self.delete_button):
+                       self.lock_all, self.mask_button, self.new_button, self.delete_button):
             widget.setEnabled(enabled)
         if doc is not None:
             doc.clamp_active()
@@ -253,6 +342,9 @@ class LayersPanel(QWidget):
                 row = LayerRow(index, doc.layers[index])
                 row.visibility_clicked.connect(self._toggle_visibility)
                 row.rename_requested.connect(self._rename)
+                row.thumb_clicked.connect(self._thumb_clicked)
+                row.mask_clicked.connect(self._mask_clicked)
+                row.link_clicked.connect(self._link_clicked)
                 item.setSizeHint(row.sizeHint())
                 self.list.setItemWidget(item, row)
             self.list.setCurrentRow(self.row_to_index(doc.active))
@@ -279,6 +371,7 @@ class LayersPanel(QWidget):
             lc.SetLayerPropsCommand.allowed(doc, doc.active, lock_transparency=True))
         self.lock_all.setEnabled(not layer.is_background)
         self.delete_button.setEnabled(lc.DeleteLayerCommand.allowed(doc))
+        self.mask_button.setEnabled(mk.can_add_mask(doc))
 
     def row_widget(self, row: int) -> LayerRow:
         return self.list.itemWidget(self.list.item(row))
@@ -290,7 +383,80 @@ class LayersPanel(QWidget):
             return
         # Вибір шару не є кроком історії (як у CS5)
         self.document.active = self.row_to_index(row)
+        if self.canvas is not None and self.canvas.mask_view is not None:
+            self.canvas.set_mask_view(None)
         self._show_active()
+        self.target_changed.emit()
+
+    # --- маски -------------------------------------------------------------
+
+    def _mask_button_clicked(self) -> None:
+        """Кнопка «Додати маску шару»: з виділенням — показати виділене; Alt — навпаки."""
+        doc = self.document
+        if doc is None or not mk.can_add_mask(doc):
+            return
+        from PySide6.QtWidgets import QApplication
+
+        alt = bool(QApplication.keyboardModifiers() & Qt.AltModifier)
+        if doc.selection is None:
+            mode = mk.HIDE_ALL if alt else mk.REVEAL_ALL
+        else:
+            mode = mk.HIDE_SELECTION if alt else mk.REVEAL_SELECTION
+        self.run(mk.AddMaskCommand(mode))
+        self.target_changed.emit()
+
+    def set_target(self, index: int, on_mask: bool) -> None:
+        """Вибрати шар index і мініатюру шару (False) чи маски (True)."""
+        doc = self.document
+        layer = doc.layers[index]
+        layer.edit_mask = on_mask and layer.mask is not None
+        if self.canvas is not None and self.canvas.mask_view == "mask" and \
+                not layer.edit_mask:
+            self.canvas.set_mask_view(None)  # клік по мініатюрі шару — знову зображення
+        if index != doc.active:
+            self.select_layer(index)
+        row = self.list.currentRow()
+        if row >= 0:
+            self.row_widget(row).set_target(layer.edit_mask)
+        self.target_changed.emit()
+
+    def _thumb_clicked(self, index: int, modifiers) -> None:
+        if modifiers & Qt.ControlModifier:
+            # Ctrl+клік по мініатюрі шару — виділити непрозорі пікселі
+            doc = self.document
+            alpha = doc.layers[index].pixels[..., 3]
+            sel = mk.selection_from_mask(alpha, doc.width, doc.height)
+            self.run(SelectCommand(mk.LOAD_SELECTION_NAME, sel))
+            return
+        self.set_target(index, False)
+
+    def _mask_clicked(self, index: int, modifiers) -> None:
+        doc = self.document
+        layer = doc.layers[index]
+        ctrl = bool(modifiers & Qt.ControlModifier)
+        shift = bool(modifiers & Qt.ShiftModifier)
+        alt = bool(modifiers & Qt.AltModifier)
+        if ctrl:
+            sel = mk.selection_from_mask(mk.effective_mask(layer) if layer.mask_enabled
+                                         else layer.mask, doc.width, doc.height)
+            self.run(SelectCommand(mk.LOAD_SELECTION_NAME, sel))
+            return
+        if shift and alt:
+            self.set_target(index, True)
+            if self.canvas is not None:
+                self.canvas.set_mask_view(None if self.canvas.mask_view == "overlay"
+                                          else "overlay")
+            return
+        if shift:
+            self.run(mk.MaskPropsCommand(index, mask_enabled=not layer.mask_enabled))
+            return
+        self.set_target(index, True)
+        if alt and self.canvas is not None:
+            self.canvas.set_mask_view(None if self.canvas.mask_view == "mask" else "mask")
+
+    def _link_clicked(self, index: int) -> None:
+        layer = self.document.layers[index]
+        self.run(mk.MaskPropsCommand(index, mask_linked=not layer.mask_linked))
 
     def select_layer(self, index: int) -> None:
         self.list.setCurrentRow(self.row_to_index(index))
