@@ -12,7 +12,8 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QRectF
+from PySide6.QtGui import QImage
 
 from photonux.core import heal as hl
 from photonux.core.mask import MaskStroke, current_mask
@@ -102,16 +103,43 @@ class HealingHandler:
             return
         doc = canvas.document
         s = self.settings
-        mask = doc.selection.full_mask(doc.width, doc.height).astype(np.float32) / 255.0
+        sel = doc.selection
+        mask = sel.mask.astype(np.float32) / 255.0
         name = QCoreApplication.translate("Commands", hl.PATCH_NAME)
         from photonux.ui.main_window import busy_cursor
         with busy_cursor():
             command = hl.patch_command(doc, doc.active, mask, dx, dy, s.patch_mode,
-                                       s.patch_transparent, name=name)
+                                       s.patch_transparent, name=name, origin=(sel.x, sel.y))
         if command is not None:
             canvas.history.push(command)
         else:
             canvas.viewport().update()
+
+    def draw_patch_overlay(self, canvas, painter) -> None:
+        """Поки тягнемо латку — показати, що ляже у виділене (як у CS5)."""
+        if self._patch_start is None or self._patch_shift == (0, 0):
+            return
+        doc = canvas.document
+        sel = doc.selection
+        if sel is None:
+            return
+        dx, dy = self._patch_shift
+        h, w = sel.mask.shape
+        if self.settings.patch_mode == hl.PATCH_DESTINATION:
+            src_x, src_y, dst_x, dst_y = sel.x, sel.y, sel.x + dx, sel.y + dy
+        else:
+            src_x, src_y, dst_x, dst_y = sel.x + dx, sel.y + dy, sel.x, sel.y
+        pixels = doc.layers[doc.active].pixels
+        part = np.zeros((h, w, 4), np.uint8)
+        H, W = pixels.shape[:2]
+        x0, y0 = max(0, src_x), max(0, src_y)
+        x1, y1 = min(W, src_x + w), min(H, src_y + h)
+        if x1 <= x0 or y1 <= y0:
+            return
+        part[y0 - src_y:y1 - src_y, x0 - src_x:x1 - src_x] = pixels[y0:y1, x0:x1]
+        part[..., 3] = (part[..., 3].astype(np.uint16) * sel.mask // 255).astype(np.uint8)
+        image = QImage(part.data, w, h, w * 4, QImage.Format_RGBA8888)
+        painter.drawImage(QRectF(dst_x, dst_y, w, h), image)
 
     def patch_busy(self) -> bool:
         return self._patch_start is not None or self._lassoing
