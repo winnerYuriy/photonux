@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPixmap, QTransform
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QGraphicsItem, QGraphicsScene, QGraphicsView, QStyleOptionGraphicsItem, QWidget,
 )
@@ -81,6 +81,13 @@ class CanvasView(QGraphicsView):
         self._hand_tool = False
         self._zoom_tool = False
         self._checker = _checker_brush()
+        # Інструменти, що працюють мишею на полотні (див. ui/painting.py)
+        self.controller = None
+        self._tool_id = ""
+        self._mouse_doc: QPointF | None = None   # де курсор (для кола пензля)
+        self._pressed = False
+        self.last_paint_point: tuple[float, float] | None = None
+        self.setMouseTracking(True)
 
         self._scene = QGraphicsScene(self)
         self.setScene(self._scene)
@@ -111,6 +118,12 @@ class CanvasView(QGraphicsView):
             self.centerOn(self.document_rect().center())
         self.viewport().update()
 
+    def update_doc_rect(self, rect: tuple[int, int, int, int]) -> None:
+        """Перемалювати лише змінений прямокутник документа (x, y, ширина, висота)."""
+        x, y, w, h = rect
+        area = self.mapFromScene(QRectF(x, y, w, h)).boundingRect().adjusted(-2, -2, 2, 2)
+        self.viewport().update(area)
+
     def document_rect(self) -> QRectF:
         w, h = self.document.size()
         return QRectF(0, 0, w, h)
@@ -136,6 +149,7 @@ class CanvasView(QGraphicsView):
         self.scale(value, value)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.zoom = value
+        self._update_drag_mode()  # курсор-коло залежить від масштабу
         self.zoom_changed.emit(value)
 
     def zoom_in(self, anchor_on_mouse: bool = False) -> None:
@@ -156,9 +170,14 @@ class CanvasView(QGraphicsView):
 
     def set_tool(self, tool_id: str) -> None:
         """Повідомити полотно, який інструмент обрано."""
+        self._tool_id = tool_id
         self._hand_tool = tool_id == "hand"
         self._zoom_tool = tool_id == "zoom"
         self._update_drag_mode()
+
+    def _painting_tool(self) -> bool:
+        return (self.controller is not None and not self.hand_active()
+                and self.controller.handles(self._tool_id))
 
     def hand_active(self) -> bool:
         return self._hand_tool or self._space_held
@@ -166,7 +185,49 @@ class CanvasView(QGraphicsView):
     def _update_drag_mode(self) -> None:
         mode = QGraphicsView.ScrollHandDrag if self.hand_active() else QGraphicsView.NoDrag
         self.setDragMode(mode)
-        self.viewport().setCursor(Qt.OpenHandCursor if self.hand_active() else Qt.ArrowCursor)
+        if self.hand_active():
+            cursor = Qt.OpenHandCursor
+        elif self._painting_tool():
+            # Для пензля видно коло його розміру; для дрібного пензля і піпетки — хрестик
+            cursor = Qt.BlankCursor if self._brush_screen_size() >= 6 else Qt.CrossCursor
+        else:
+            cursor = Qt.ArrowCursor
+        self.viewport().setCursor(cursor)
+        self.viewport().update()
+
+    def _brush_screen_size(self) -> float:
+        size = self.controller.brush_size() if self.controller is not None else None
+        return 0.0 if size is None else size * self.zoom
+
+    def brush_changed(self) -> None:
+        """Розмір пензля змінився (клавіші [ ] чи панель параметрів)."""
+        self._update_drag_mode()
+
+    def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
+        """Коло розміру пензля під курсором (як «Звичайний кінчик пензля» у CS5)."""
+        if self._mouse_doc is None or not self._painting_tool():
+            return
+        size = self.controller.brush_size()
+        if size is None or size * self.zoom < 6:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        radius = size / 2
+        for color, width in ((QColor(0, 0, 0, 160), 3.0), (QColor(255, 255, 255, 220), 1.0)):
+            pen = QPen(color, width)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.drawEllipse(self._mouse_doc, radius, radius)
+        painter.restore()
+
+    def _cursor_area(self, point: QPointF | None) -> None:
+        """Перемалювати місце, де було/є коло пензля."""
+        if point is None or self.controller is None:
+            return
+        size = (self.controller.brush_size() or 0) + 4 / max(self.zoom, 1e-6)
+        r = size / 2 + 2
+        area = self.mapFromScene(QRectF(point.x() - r, point.y() - r, 2 * r, 2 * r))
+        self.viewport().update(area.boundingRect().adjusted(-3, -3, 3, 3))
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
         if event.key() == Qt.Key_Space and not event.isAutoRepeat():
@@ -183,6 +244,11 @@ class CanvasView(QGraphicsView):
         super().keyReleaseEvent(event)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
+        if self._painting_tool() and event.button() == Qt.LeftButton:
+            pos = self._scene_pos(event)
+            self._pressed = True
+            self.controller.press(self, pos.x(), pos.y(), event.modifiers())
+            return
         if self._zoom_tool and not self.hand_active() and event.button() == Qt.LeftButton:
             if event.modifiers() & Qt.AltModifier:
                 self.zoom_out(anchor_on_mouse=True)
@@ -190,6 +256,35 @@ class CanvasView(QGraphicsView):
                 self.zoom_in(anchor_on_mouse=True)
             return
         super().mousePressEvent(event)
+
+    def _scene_pos(self, event) -> QPointF:
+        """Точка документа під курсором (центр екранного пікселя, без округлення)."""
+        inverse, _ok = self.viewportTransform().inverted()
+        return inverse.map(event.position() + QPointF(0.5, 0.5))
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if self._painting_tool():
+            pos = self._scene_pos(event)
+            self._cursor_area(self._mouse_doc)
+            self._mouse_doc = pos
+            self._cursor_area(pos)
+            if self._pressed:
+                self.controller.move(self, pos.x(), pos.y(), event.modifiers())
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if self._pressed and event.button() == Qt.LeftButton:
+            self._pressed = False
+            pos = self._scene_pos(event)
+            self.controller.release(self, pos.x(), pos.y())
+            return
+        super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self._cursor_area(self._mouse_doc)
+        self._mouse_doc = None
+        super().leaveEvent(event)
 
     def wheelEvent(self, event) -> None:  # noqa: N802
         # Alt або Ctrl + коліщатко — масштаб, просто коліщатко — прокрутка

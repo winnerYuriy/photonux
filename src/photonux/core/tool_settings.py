@@ -1,0 +1,84 @@
+"""Параметри інструментів малювання (те, що на панелі параметрів).
+
+Тут немає інтерфейсу — лише значення та правила зміни клавішами,
+як у CS5: [ і ] — розмір пензля, Shift+[ і Shift+] — жорсткість,
+цифри — непрозорість інструмента.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+
+from photonux.core.brush import MAX_SIZE, BrushSettings
+from photonux.core.fill import FillSettings
+
+# Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
+SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
+
+BRUSH_TOOLS = ("brush", "pencil", "eraser")
+
+
+def next_size(size: int, bigger: bool) -> int:
+    """Наступний розмір пензля після натискання ] (bigger) або [."""
+    if bigger:
+        for limit, step in SIZE_STEPS:
+            if size < limit:
+                return min(MAX_SIZE, (size // step + 1) * step)
+        return MAX_SIZE
+    for limit, step in SIZE_STEPS:
+        if size <= limit:
+            return max(1, (size - 1) // step * step)
+    return max(1, size - 100)
+
+
+@dataclass
+class ToolSettings:
+    brush: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    pencil: BrushSettings = field(default_factory=lambda: BrushSettings(size=1, pencil=True))
+    pencil_auto_erase: bool = False
+    eraser: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    eraser_mode: str = "brush"          # "brush", "pencil" або "block"
+    fill: FillSettings = field(default_factory=FillSettings)
+    sample_size: str = "point"
+    sample_all_layers: bool = True
+
+    def settings_for(self, tool_id: str) -> BrushSettings | None:
+        """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""
+        return {"brush": self.brush, "pencil": self.pencil, "eraser": self.eraser}.get(tool_id)
+
+    def brush_for(self, tool_id: str) -> BrushSettings:
+        """Параметри для мазка з урахуванням режиму гумки."""
+        settings = self.settings_for(tool_id)
+        if tool_id == "eraser":
+            if self.eraser_mode == "block":
+                return replace(settings, block=True, pencil=False, size=16, flow=1.0)
+            if self.eraser_mode == "pencil":
+                return replace(settings, pencil=True, block=False, flow=1.0)
+            return replace(settings, pencil=False, block=False)
+        return replace(settings)
+
+    def change_size(self, tool_id: str, bigger: bool) -> bool:
+        settings = self.settings_for(tool_id)
+        if settings is None:
+            return False
+        settings.size = next_size(settings.size, bigger)
+        return True
+
+    def change_hardness(self, tool_id: str, harder: bool) -> bool:
+        settings = self.settings_for(tool_id)
+        if settings is None or settings.pencil:
+            return False
+        step = 0.25 if harder else -0.25
+        settings.hardness = min(1.0, max(0.0, round(settings.hardness + step, 2)))
+        return True
+
+    def set_opacity(self, tool_id: str, value: float) -> bool:
+        """Цифри 1–0 для малювальних інструментів. False — інструмент без непрозорості."""
+        settings = self.settings_for(tool_id)
+        if settings is not None:
+            settings.opacity = value
+            return True
+        if tool_id == "paint_bucket":
+            self.fill.opacity = value
+            return True
+        return False

@@ -35,6 +35,7 @@ def window(qtbot):
     win.ask_save_changes = lambda name: "discard"
     win.ask_jpeg_quality = lambda: 10
     win.show_error = lambda text: None
+    win.ask_color = lambda color, title: None
     qtbot.addWidget(win)
     win.show()
     win.activateWindow()

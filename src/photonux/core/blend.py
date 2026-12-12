@@ -48,6 +48,12 @@ BLEND_MODES: list[tuple[str, str]] = [
     ("luminosity", QT_TRANSLATE_NOOP("BlendModes", "Luminosity")),
 ]
 
+# Режими лише для інструментів малювання (у списку після «Розчинення»)
+PAINT_ONLY_MODES: list[tuple[str, str]] = [
+    ("behind", QT_TRANSLATE_NOOP("BlendModes", "Behind")),
+    ("clear", QT_TRANSLATE_NOOP("BlendModes", "Clear")),
+]
+
 
 def _soft_light(b: np.ndarray, s: np.ndarray) -> np.ndarray:
     d = np.where(b <= 0.25, ((16 * b - 12) * b + 4) * b, np.sqrt(b))
