@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photonux"
+version = "0.1.0"
+description = "Растровий графічний редактор для Linux"
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.12,<6.13"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-qt>=4.4"]
+
+[project.gui-scripts]
+photonux = "photonux.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+photonux = ["resources/icons/*.svg", "resources/icons/*.txt", "i18n/*.qm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"

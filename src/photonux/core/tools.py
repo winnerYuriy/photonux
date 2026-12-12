@@ -1,0 +1,132 @@
+"""Інструменти редактора та їхні гарячі клавіші.
+
+Тут немає жодного інтерфейсу: лише список інструментів, групи
+й правила вибору. Завдяки цьому логіку легко перевіряти тестами.
+
+Порядок груп і клавіші відповідають класичній панелі інструментів
+(див. docs/SHORTCUTS.md).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+from PySide6.QtCore import QT_TRANSLATE_NOOP
+
+
+@dataclass(frozen=True)
+class Tool:
+    """Один інструмент.
+
+    id    — внутрішня назва (також ім'я файлу іконки);
+    name  — назва для людини (англійською, перекладається в інтерфейсі);
+    key   — гаряча клавіша групи.
+    """
+
+    id: str
+    name: str
+    key: str
+
+
+@dataclass
+class ToolGroup:
+    """Група інструментів під однією кнопкою (як прямокутне й овальне виділення).
+
+    active — інструмент, який був обраний у групі останнім.
+    """
+
+    tools: list[Tool]
+    active: int = 0
+
+    @property
+    def key(self) -> str:
+        return self.tools[0].key
+
+    @property
+    def current(self) -> Tool:
+        return self.tools[self.active]
+
+
+# Контекст перекладу для назв інструментів.
+TR_CONTEXT = "Tools"
+
+
+def _default_groups() -> list[ToolGroup]:
+    """Інструменти першої версії у класичному порядку."""
+
+    def t(id_: str, name: str, key: str) -> Tool:
+        return Tool(id_, name, key)
+
+    return [
+        ToolGroup([t("move", QT_TRANSLATE_NOOP("Tools", "Move Tool"), "V")]),
+        ToolGroup([
+            t("rect_marquee", QT_TRANSLATE_NOOP("Tools", "Rectangular Marquee Tool"), "M"),
+            t("elliptical_marquee", QT_TRANSLATE_NOOP("Tools", "Elliptical Marquee Tool"), "M"),
+        ]),
+        ToolGroup([t("lasso", QT_TRANSLATE_NOOP("Tools", "Lasso Tool"), "L")]),
+        ToolGroup([t("crop", QT_TRANSLATE_NOOP("Tools", "Crop Tool"), "C")]),
+        ToolGroup([t("eyedropper", QT_TRANSLATE_NOOP("Tools", "Eyedropper Tool"), "I")]),
+        ToolGroup([t("brush", QT_TRANSLATE_NOOP("Tools", "Brush Tool"), "B")]),
+        ToolGroup([t("clone_stamp", QT_TRANSLATE_NOOP("Tools", "Clone Stamp Tool"), "S")]),
+        ToolGroup([t("eraser", QT_TRANSLATE_NOOP("Tools", "Eraser Tool"), "E")]),
+        ToolGroup([t("paint_bucket", QT_TRANSLATE_NOOP("Tools", "Paint Bucket Tool"), "G")]),
+        ToolGroup([t("hand", QT_TRANSLATE_NOOP("Tools", "Hand Tool"), "H")]),
+        ToolGroup([t("zoom", QT_TRANSLATE_NOOP("Tools", "Zoom Tool"), "Z")]),
+    ]
+
+
+@dataclass
+class ToolBox:
+    """Набір інструментів і поточний вибір."""
+
+    groups: list[ToolGroup] = field(default_factory=_default_groups)
+    _current_group: int = 0
+    _listeners: list[Callable[[Tool], None]] = field(default_factory=list)
+
+    @property
+    def current(self) -> Tool:
+        return self.groups[self._current_group].current
+
+    def add_listener(self, callback: Callable[[Tool], None]) -> None:
+        """Підписатися на зміну інструмента."""
+        self._listeners.append(callback)
+
+    def find(self, tool_id: str) -> tuple[int, int]:
+        """Повертає (номер групи, номер у групі) для інструмента."""
+        for g, group in enumerate(self.groups):
+            for i, tool in enumerate(group.tools):
+                if tool.id == tool_id:
+                    return g, i
+        raise KeyError(tool_id)
+
+    def select(self, tool_id: str) -> None:
+        """Обрати інструмент за його id."""
+        g, i = self.find(tool_id)
+        self._set(g, i)
+
+    def handle_key(self, key: str, shift: bool = False) -> bool:
+        """Обробити гарячу клавішу.
+
+        Клавіша без Shift обирає групу (останній використаний у ній інструмент),
+        з Shift — перемикає на наступний інструмент у групі.
+        Повертає True, якщо клавіша належить якійсь групі.
+        """
+        key = key.upper()
+        for g, group in enumerate(self.groups):
+            if group.key != key:
+                continue
+            index = group.active
+            if shift and g == self._current_group:
+                index = (group.active + 1) % len(group.tools)
+            self._set(g, index)
+            return True
+        return False
+
+    def _set(self, group_index: int, tool_index: int) -> None:
+        before = self.current
+        self._current_group = group_index
+        self.groups[group_index].active = tool_index
+        if self.current != before:
+            for callback in self._listeners:
+                callback(self.current)
