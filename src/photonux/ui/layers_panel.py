@@ -164,7 +164,8 @@ class LayerRow(QWidget):
         """Рамка навколо мініатюри, по якій зараз малюємо (шар чи маска)."""
         frame = "border: 2px solid #d8d8d8;"
         none = "border: 2px solid transparent;"
-        self.thumb.setStyleSheet(none if on_mask and self.mask_thumb else frame)
+        # Без маски рамки немає (вибір очевидний), як у CS5
+        self.thumb.setStyleSheet(frame if self.mask_thumb is not None and not on_mask else none)
         if self.mask_thumb is not None:
             self.mask_thumb.setStyleSheet(frame if on_mask else none)
 

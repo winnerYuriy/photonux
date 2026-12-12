@@ -118,7 +118,7 @@ class MasksPanel(QWidget):
         layout.addLayout(refine)
         layout.addStretch(1)
         layout.addLayout(bottom)
-        self.setMinimumSize(220, 160)
+        self.setMinimumSize(220, 215)
         self.refresh()
 
     def _button(self, name: str, tip: str) -> QToolButton:

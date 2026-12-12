@@ -6,11 +6,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt
+from PySide6.QtCore import (QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt,
+                            QTimer)
 from PySide6.QtGui import QAction, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
-    QTabWidget, QWidget,
+    QScrollArea, QTabBar, QTabWidget, QWidget,
 )
 
 from photonux import __version__
@@ -316,8 +317,13 @@ class MainWindow(QMainWindow):
         # «Пензель» (F5) і «Набори пензлів» — одна група вкладок поруч з «Історією»
         self.brush_panel = BrushPanel(self.current_brush, self.brush_presets)
         self.brush_panel.changed.connect(self._brush_changed)
+        # Палітра «Пензель» висока: у прокрутці, щоб її група не забирала місце «Масок» і «Шарів»
+        brush_scroll = QScrollArea()
+        brush_scroll.setWidget(self.brush_panel)
+        brush_scroll.setWidgetResizable(True)
+        brush_scroll.setFrameShape(QScrollArea.NoFrame)
         self.brush_dock = self._make_dock(
-            "brush_dock", self.tr("Brush"), self.brush_panel, Qt.RightDockWidgetArea)
+            "brush_dock", self.tr("Brush"), brush_scroll, Qt.RightDockWidgetArea)
         self.brush_presets_panel = BrushPresetsPanel(self.current_brush, self.brush_presets)
         self.brush_presets_panel.changed.connect(self._brush_changed)
         self.brush_presets_dock = self._make_dock(
@@ -1326,9 +1332,28 @@ class MainWindow(QMainWindow):
         state = settings.value("window/state")
         if geometry is not None:
             self.restoreGeometry(geometry)
-        if state is not None:
-            self.restoreState(state, LAYOUT_VERSION)
+        if state is None or not self.restoreState(state, LAYOUT_VERSION):
+            QTimer.singleShot(0, self._default_dock_sizes)
         self.toolbox_widget.set_columns(int(settings.value("toolbox/columns", 1)))
+
+    def _default_dock_sizes(self) -> None:
+        """Висоти груп праворуч за замовчуванням: «Шари» — найвища, «Історія»
+        з пензлями поступається «Маскам» (як у CS5)."""
+        self.resizeDocks([self.color_dock, self.history_dock, self.masks_dock, self.layers_dock],
+                         [170, 150, 220, 330], Qt.Vertical)
+        self._hide_stale_tab_bars()
+
+    def _hide_stale_tab_bars(self) -> None:
+        """Сховати зайву смугу вкладок, яку Qt інколи лишає від групи «Історія»
+        (у ній частина вкладок справжньої групи, і вона перекриває «Маски»)."""
+        bars = [b for b in self.findChildren(QTabBar)
+                if b.parent() is self and b.isVisible()]
+        tabs = {b: [b.tabText(i) for i in range(b.count())] for b in bars}
+        for bar in bars:
+            mine = tabs[bar]
+            if any(other is not bar and len(tabs[other]) > len(mine)
+                   and tabs[other][:len(mine)] == mine for other in bars):
+                bar.hide()
 
     def save_layout(self) -> None:
         settings = QSettings()
@@ -1345,6 +1370,7 @@ class MainWindow(QMainWindow):
             dock.show()
         self.options_bar.show()
         self.toolbox_widget.set_columns(1)
+        self._default_dock_sizes()
 
     def closeEvent(self, event) -> None:  # noqa: N802
         # Спершу питаємо про незбережені документи; «Скасувати» зупиняє вихід
