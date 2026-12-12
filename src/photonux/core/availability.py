@@ -17,8 +17,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from photonux.core import filters as fl
 from photonux.core import layer_commands as lc
 from photonux.core import mask as mk
+from photonux.core.fade import can_fade
 
 # Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux»
 ALWAYS = ("new_document", "open_document", "close", "show_about")
@@ -41,6 +43,7 @@ DOCUMENT = (
     "new_adjustment_layer:curves", "new_adjustment_layer:hue_saturation",
     "new_adjustment_layer:invert",
     "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
+    *(f"apply_filter:{key}" for key in fl.FILTERS),
 )
 
 # Пункти, яким потрібне виділення
@@ -56,12 +59,14 @@ class EditorState:
 
     doc — вибраний документ (None — жодного не відкрито); history — його «Історія»;
     clipboard_has_image — у буфері обміну є зображення; busy — триває вільне
-    трансформування або рамка.
+    трансформування або рамка; last_filter — у цьому сеансі вже застосовано фільтр
+    (для Ctrl+F).
     """
     doc: object = None
     history: object = None
     clipboard_has_image: bool = False
     busy: bool = False
+    last_filter: bool = False
 
 
 def action_states(state: EditorState) -> dict[str, bool]:
@@ -88,6 +93,9 @@ def action_states(state: EditorState) -> dict[str, bool]:
         "paste": state.clipboard_has_image,
         "paste_in_place": state.clipboard_has_image,
         "reselect": doc.last_selection is not None,
+        "last_filter_again": state.last_filter,
+        # «Ослабити…» — лише одразу після фільтра, корекції чи мазка (як у CS5)
+        "fade": can_fade(hist),
         # «Фон» закріплений: без виділення трансформувати нічого (у CS5 пункт сірий)
         "free_transform": not (layer.is_background and not has_sel),
     })
@@ -132,7 +140,7 @@ _LAYER = ("delete_layer", "layer_from_background", "merge_down", "merge_visible"
 
 # Інші пункти, що залежать від стану документа
 _OTHER = ("save_document", "toggle_undo", "step_backward", "step_forward", "paste",
-          "paste_in_place", "reselect", "free_transform")
+          "paste_in_place", "reselect", "free_transform", "last_filter_again", "fade")
 
 
 def undo_label(history) -> tuple[str, str]:

@@ -28,8 +28,13 @@ def isolated_settings(tmp_path):
 
 @pytest.fixture
 def window(qtbot):
+    from PySide6.QtCore import QEvent
+
     from photonux.ui.main_window import MainWindow
 
+    # Вікна попередніх тестів закрито з deleteLater(): видаляємо їх зараз, інакше
+    # це станеться посеред тесту, в першому ж очікуванні, і забере кілька секунд
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     win = MainWindow()
     # У тестах ніколи не показуємо модальні вікна: вони б зупинили тест
     win.ask_save_changes = lambda name: "discard"
