@@ -3,7 +3,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from tests.test_painting_ui import mouse, new_canvas
+from test_painting_ui import mouse, new_canvas  # тека tests — у sys.path (pytest)
 
 
 def test_docks_are_tabs_next_to_history(window):
