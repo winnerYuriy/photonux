@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux import __version__
+from photonux.core.adjust import AutoOptions
 from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
 from photonux.core.clipboard import (
@@ -117,8 +118,8 @@ MENUS = [
     (QT_TRANSLATE_NOOP("MainWindow", "&Image"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&Adjustments"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Levels..."), "Ctrl+L", None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Curves..."), "Ctrl+M", None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Levels..."), "Ctrl+L", "levels"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Curves..."), "Ctrl+M", "curves"),
             (QT_TRANSLATE_NOOP("MainWindow", "&Hue/Saturation..."), "Ctrl+U", None),
         ]),
         "-",
@@ -210,6 +211,10 @@ class MainWindow(QMainWindow):
         self.toolbox = ToolBox()
         self.colors = ColorPair()
         self.tool_settings = ToolSettings()
+        # Корекції: останні значення (Alt+Ctrl+M / Alt+Ctrl+L) і параметри «Авто»
+        self.adjust_settings: dict = {}
+        self.auto_options = AutoOptions()
+        self.adjust_dialog = None
         self.brush_presets = load_saved_presets()
         self.brush_presets.add_listener(lambda: save_presets_setting(self.brush_presets))
         self.tool_controller = ToolController(self)
@@ -465,6 +470,12 @@ class MainWindow(QMainWindow):
             action = QAction(self)
             action.setShortcut(QKeySequence(key))
             action.triggered.connect(lambda _=False, f=foreground: self.fill_with_color(f))
+            self.addAction(action)
+        # Alt+Ctrl+M / Alt+Ctrl+L — «Криві» / «Рівні» з останніми значеннями (як у CS5)
+        for key, method in (("Alt+Ctrl+M", self.curves), ("Alt+Ctrl+L", self.levels)):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(lambda _=False, m=method: m(last=True))
             self.addAction(action)
         # Вибір шару вище/нижче (Alt+] / Alt+[), як у CS5
         for key, step in (("Alt+]", 1), ("Alt+[", -1)):
@@ -879,6 +890,33 @@ class MainWindow(QMainWindow):
         if reason == "locked":
             return self.tr("Could not complete your request because the layer is locked.")
         return self.tr("Could not complete your request because the target layer is hidden.")
+
+    # --- меню «Зображення → Корекція» ---------------------------------------------
+
+    def _open_adjust(self, dialog_class, kind: str, last: bool):
+        """Відкрити діалог корекції для вибраного шару (або маски)."""
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return None
+        doc = canvas.document
+        if current_mask(doc) is None and not self._can_change_pixels(doc):
+            return None
+        previous = self.adjust_settings.get(kind) if last else None
+        dialog = dialog_class(self, canvas, previous.copy() if previous is not None else None)
+        self.adjust_dialog = dialog
+        dialog.finished.connect(lambda _r: setattr(self, "adjust_dialog", None))
+        dialog.start()
+        return dialog
+
+    def curves(self, last: bool = False):
+        """Ctrl+M — «Криві» (Alt+Ctrl+M — з останніми значеннями)."""
+        from photonux.ui.curves_dialog import CurvesDialog
+        return self._open_adjust(CurvesDialog, "curves", last)
+
+    def levels(self, last: bool = False):
+        """Ctrl+L — «Рівні» (Alt+Ctrl+L — з останніми значеннями)."""
+        from photonux.ui.levels_dialog import LevelsDialog
+        return self._open_adjust(LevelsDialog, "levels", last)
 
     def clear_selection(self) -> None:
         """Delete: очистити виділене (на «Фоні» — залити фоновим кольором, як у CS5)."""

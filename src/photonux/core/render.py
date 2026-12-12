@@ -147,6 +147,42 @@ def _same(a, b) -> bool:
     return all(x[0]() is y[0]() is not None and x[1:] == y[1:] for x, y in zip(a, b))
 
 
+class Preview:
+    """Перегляд корекції в діалозі («Перегляд»): змінює лише плитки на екрані.
+
+    func     — нові пікселі: для шару RGBA (h × w × 4), для маски — сірі (h × w);
+    target   — "layer" (вибраний шар), "mask" (його маска) або "quick" («Швидка маска»);
+    selection — виділення документа (корекція діє лише в ньому) або None.
+    """
+
+    def __init__(self, func, target: str = "layer", selection=None) -> None:
+        self.func = func
+        self.target = target
+        self.selection = selection
+        self._levels: dict[int, np.ndarray] = {}
+
+    def _selection_level(self, level: int) -> np.ndarray:
+        if level not in self._levels:
+            if level == 0:
+                self._levels[0] = self.selection.full_mask()
+            else:
+                self._levels[level] = downsample_mask(self._selection_level(level - 1))
+        return self._levels[level]
+
+    def apply(self, data: np.ndarray, level: int, x0: int, y0: int) -> np.ndarray:
+        """Пікселі плитки після корекції (з урахуванням виділення)."""
+        after = self.func(data)
+        if self.selection is None:
+            return after
+        h, w = data.shape[:2]
+        alpha = self._selection_level(level)[y0:y0 + h, x0:x0 + w] * np.float32(1 / 255)
+        if not alpha.any():
+            return data
+        a = alpha[..., None] if data.ndim == 3 else alpha
+        mixed = data + (after.astype(np.float32) - data) * a
+        return np.clip(np.rint(mixed), 0, 255).astype(np.uint8)
+
+
 class TileRenderer:
     """Плитки зведеного зображення документа для екрана."""
 
@@ -159,6 +195,8 @@ class TileRenderer:
         self.mask_view: str | None = None
         self.overlay_color = (255, 0, 0)
         self.overlay_opacity = 0.5
+        # Перегляд корекції (діалоги «Криві», «Рівні»…): плитки не кешуються
+        self.preview: Preview | None = None
 
     def level_size(self, level: int) -> tuple[int, int]:
         s = 2 ** level
@@ -213,13 +251,23 @@ class TileRenderer:
         view = self._mask_view_layer()
         if view is not None and self.mask_view == "overlay":
             mask = view.mask if level == 0 else _raw_mask_level(view, level)
-            result = overlay_tile(result, mask[y0:y1, x0:x1], self.overlay_color,
-                                  self.overlay_opacity)
+            result = overlay_tile(result, self._previewed(mask[y0:y1, x0:x1], "mask", level,
+                                                          x0, y0),
+                                  self.overlay_color, self.overlay_opacity)
         quick = getattr(self.doc, "quick_mask", None)
         if quick is not None:
             mask = quick.mask if level == 0 else _raw_mask_level(quick, level)
-            result = overlay_tile(result, mask[y0:y1, x0:x1], quick.color, quick.opacity)
+            result = overlay_tile(result, self._previewed(mask[y0:y1, x0:x1], "quick", level,
+                                                          x0, y0),
+                                  quick.color, quick.opacity)
         return result
+
+    def _previewed(self, data: np.ndarray, target: str, level: int, x0: int,
+                   y0: int) -> np.ndarray:
+        """Пікселі з переглядом корекції, якщо вона діє саме на target."""
+        if self.preview is None or self.preview.target != target:
+            return data
+        return self.preview.apply(data, level, x0, y0)
 
     def _composite_tile(self, level: int, tx: int, ty: int) -> np.ndarray:
         self.sync()
@@ -232,14 +280,16 @@ class TileRenderer:
         view = self._mask_view_layer()
         if view is not None and self.mask_view == "mask":
             # Сама маска — без кешу плиток: це просто сірі пікселі
-            return _gray_tile(view.mask if level == 0 else _raw_mask_level(view, level),
-                              x0, y0, x1, y1)
+            raw = view.mask if level == 0 else _raw_mask_level(view, level)
+            gray = self._previewed(raw[y0:y1, x0:x1], "mask", level, x0, y0)
+            return _gray_tile(gray, 0, 0, x1 - x0, y1 - y0)
         keys = [_key(layer) for layer in layers]
         cache_key = (level, tx, ty, doc.width, doc.height)
         entry = self._tiles.get(cache_key)
+        preview = self.preview is not None and self.preview.target in ("layer", "mask")
         if entry is not None:
             self._tiles.move_to_end(cache_key)
-            if entry["active"] == active and _same(entry["keys"], keys):
+            if entry["active"] == active and _same(entry["keys"], keys) and not preview:
                 return entry["tile"]
 
         def sources(subset):
@@ -247,9 +297,15 @@ class TileRenderer:
             for layer in subset:
                 if not (layer.visible and layer.opacity > 0):
                     continue
+                pixels = _level_pixels(layer, level)[y0:y1, x0:x1]
                 mask = _level_mask(layer, level)
-                out.append((_level_pixels(layer, level)[y0:y1, x0:x1], layer.opacity,
-                            layer.blend_mode, None if mask is None else mask[y0:y1, x0:x1]))
+                mask = None if mask is None else mask[y0:y1, x0:x1]
+                if preview and layer is layers[active]:
+                    if self.preview.target == "layer":
+                        pixels = self.preview.apply(pixels, level, x0, y0)
+                    elif mask is not None:
+                        mask = self.preview.apply(mask, level, x0, y0)
+                out.append((pixels, layer.opacity, layer.blend_mode, mask))
             return out
 
         below_keys = keys[:active]
@@ -264,6 +320,15 @@ class TileRenderer:
             result = below
         else:
             result = blend_stack(above_src, below, (y1 - y0, x1 - x0))
+        if preview:
+            if entry is None or entry["below"] is not below:
+                # Нижні шари кешуємо й під час перегляду: вони не змінюються
+                self._tiles[cache_key] = {"active": active, "keys": None,
+                                          "below_keys": below_keys, "below": below,
+                                          "tile": None}
+                while len(self._tiles) > MAX_TILES:
+                    self._tiles.popitem(last=False)
+            return result
         self._tiles[cache_key] = {"active": active, "keys": keys, "below_keys": below_keys,
                                   "below": below, "tile": result}
         while len(self._tiles) > MAX_TILES:
