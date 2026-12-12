@@ -10,8 +10,9 @@
 «Тонування»: усі пікселі отримують один колірний тон і насиченість,
 світлота лишається своя.
 
-Колір рахується в моделі HSL (колірний тон, насиченість, світлота).
-Яскравість +100 дає біле, −100 — чорне, як у CS5.
+Колір рахується в моделях HSL і HSV так, як у програми-еталона
+(формули — з psd-tools, MIT; див. THIRD_PARTY.md). Яскравість +100 дає
+біле, −100 — чорне, як у CS5.
 """
 
 from __future__ import annotations
@@ -181,12 +182,6 @@ def hsl_to_rgb(hue: np.ndarray, sat: np.ndarray, light: np.ndarray) -> np.ndarra
     return out
 
 
-def _lighten(rgb: np.ndarray, amount: np.ndarray) -> np.ndarray:
-    """Яскравість: + до білого, − до чорного (amount −1…1)."""
-    a = amount[..., None]
-    return np.where(a > 0, rgb + (1 - rgb) * a, rgb * (1 + a))
-
-
 CHUNK = 256   # рядків за раз: менше пам'яті на великих фото
 
 
@@ -211,31 +206,119 @@ def apply(pixels: np.ndarray, settings: HueSaturation) -> np.ndarray:
     return out
 
 
+# --- обчислення як у програми-еталона -------------------------------------------------
+# Формули й таблицю SATURATION_GRID перенесено з psd-tools (MIT, © Kota Yamaguchi),
+# де їх підібрано за результатами програми-еталона; див. THIRD_PARTY.md.
+
+# Як поєднуються насиченості двох діапазонів (x — уже набране, y — внесок нового):
+# значення f(x, y) на сітці −1, −0.9, …, 1 по обох осях.
+SATURATION_GRID = np.array([
+    [100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100],
+    [100, 94, 92, 91, 91, 90, 90, 90, 90, 90, 90, 89, 89, 89, 89, 89, 89, 89, 88, 88, 88],
+    [100, 92, 89, 86, 84, 83, 82, 81, 81, 80, 80, 79, 79, 78, 78, 77, 77, 76, 76, 75, 74],
+    [100, 91, 86, 82, 79, 77, 74, 73, 71, 70, 70, 68, 67, 66, 65, 64, 62, 61, 59, 58, 56],
+    [100, 91, 84, 79, 75, 71, 68, 65, 63, 61, 60, 58, 56, 54, 52, 49, 47, 44, 41, 36, 32],
+    [100, 90, 83, 77, 71, 66, 62, 59, 55, 52, 50, 47, 44, 41, 37, 33, 28, 22, 17,  9, -1],
+    [100, 90, 82, 74, 68, 62, 57, 52, 47, 43, 40, 36, 31, 26, 21, 13,  5, -5,-15,-25,-35],
+    [100, 90, 81, 73, 65, 59, 52, 46, 39, 35, 30, 24, 19, 11,  2, -8,-18,-28,-38,-48,-58],
+    [100, 90, 81, 71, 63, 55, 47, 39, 33, 26, 20, 13,  4, -6,-16,-26,-36,-46,-56,-66,-76],
+    [100, 90, 80, 70, 61, 52, 43, 35, 26, 17, 10,  1, -9,-19,-29,-39,-49,-59,-69,-79,-89],
+    [100, 90, 80, 70, 60, 50, 40, 30, 20, 10,  0,-10,-20,-30,-40,-49,-60,-70,-80,-90,-100],
+    [100, 89, 79, 68, 58, 47, 36, 24, 13,  1,-10,-19,-30,-40,-50,-60,-70,-79,-89,-99,-100],
+    [100, 89, 79, 67, 56, 44, 31, 19,  4, -9,-20,-30,-40,-50,-60,-70,-79,-90,-99,-100,-100],
+    [100, 89, 78, 66, 54, 41, 26, 11, -6,-19,-30,-40,-50,-59,-70,-79,-89,-99,-100,-100,-100],
+    [100, 89, 78, 65, 52, 37, 21,  2,-16,-29,-40,-50,-60,-70,-79,-90,-99,-100,-100,-100,-100],
+    [100, 89, 77, 64, 49, 33, 13, -8,-26,-39,-49,-60,-70,-79,-90,-99,-100,-100,-100,-100,-100],
+    [100, 89, 77, 62, 47, 28,  5,-18,-36,-49,-60,-70,-79,-89,-99,-100,-100,-100,-100,-100,-100],
+    [100, 89, 76, 61, 44, 22, -5,-28,-46,-59,-70,-79,-90,-99,-100,-100,-100,-100,-100,-100,-100],
+    [100, 88, 76, 59, 41, 17,-15,-38,-56,-69,-80,-89,-99,-100,-100,-100,-100,-100,-100,-100,-100],
+    [100, 88, 75, 58, 36,  9,-25,-48,-66,-79,-90,-99,-100,-100,-100,-100,-100,-100,-100,-100,-100],
+    [100, 88, 74, 56, 32, -1,-35,-58,-76,-89,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100,-100],
+], dtype=np.float32)[::-1, ::-1] / 100
+
+
+def _grid_lookup(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Білінійна інтерполяція SATURATION_GRID у точках (x, y), обидві −1…1."""
+    fx = (np.clip(x, -1, 1) + 1) * 10
+    fy = (np.clip(y, -1, 1) + 1) * 10
+    ix = np.minimum(fx.astype(np.int32), 19)
+    iy = np.minimum(fy.astype(np.int32), 19)
+    tx, ty = fx - ix, fy - iy
+    g = SATURATION_GRID
+    top = g[ix, iy] * (1 - ty) + g[ix, iy + 1] * ty
+    bottom = g[ix + 1, iy] * (1 - ty) + g[ix + 1, iy + 1] * ty
+    return (top * (1 - tx) + bottom * tx).astype(np.float32)
+
+
+def _lightness(values: np.ndarray, amount: float) -> np.ndarray:
+    """Яскравість: + до білого, − до чорного (amount −1…1)."""
+    if amount > 0:
+        return np.clip(values * (1 - amount) + amount, 0, 1)
+    if amount < 0:
+        return np.clip(values * (1 + amount), 0, 1)
+    return values
+
+
+def _saturate(sat: np.ndarray, amount) -> np.ndarray:
+    out = np.where(amount > 0, sat / (1 - amount + np.float32(0.01)), sat * (1 + amount))
+    return np.clip(out, 0, 1)
+
+
+def _hsl_to_hsv(sat, light):
+    value = light + sat * np.minimum(light, 1 - light)
+    sv = np.where(value > 1e-9, 2 * (1 - light / np.where(value > 1e-9, value, 1)), 0)
+    return sv.astype(np.float32), value.astype(np.float32)
+
+
+def _hsv_to_hsl(sv, value):
+    light = value * (1 - sv * 0.5)
+    denom = np.minimum(light, 1 - light)
+    sat = np.where(denom > 1e-9, (value - light) / np.where(denom > 1e-9, denom, 1), 0)
+    return sat.astype(np.float32), light.astype(np.float32)
+
+
+def _range_values(hue: np.ndarray, s: HueSaturation):
+    """Зсув тону (градуси), насиченості й яскравості від шести діапазонів (порядок важливий)."""
+    dh = np.zeros_like(hue)
+    ds = np.zeros_like(hue)
+    dl = np.zeros_like(hue)
+    for r in s.ranges:
+        if r.is_identity():
+            continue
+        w = r.range.weights(hue)
+        sat = r.saturation / 100
+        dh += r.hue * w
+        dl = np.clip(dl + (r.lightness / 100) * w, -1, 1)
+        if sat > 0:
+            contribution = sat * (1 - np.power(1 - w, 1.5 / (1 - sat ** 4 + 0.05)))
+        else:
+            contribution = sat * w
+        ds = _grid_lookup(ds, contribution)
+    return dh, ds, dl
+
+
 def _apply_rgb(rgb8: np.ndarray, s: HueSaturation) -> np.ndarray:
     rgb = rgb8.astype(np.float32) * np.float32(1 / 255)
-    hue, sat, light = rgb_to_hsl(rgb)
     if s.colorize:
-        new = hsl_to_rgb(np.full_like(hue, s.colorize_hue), np.full_like(sat,
-                         s.colorize_saturation / 100), light)
-        if s.colorize_lightness:
-            new = _lighten(new, np.full_like(hue, s.colorize_lightness / 100))
+        _, _, light = rgb_to_hsl(rgb)
+        light = _lightness(light, s.colorize_lightness / 100)
+        hue = np.full_like(light, s.colorize_hue % 360)
+        new = hsl_to_rgb(hue, np.full_like(light, s.colorize_saturation / 100), light)
     else:
-        dh = np.full_like(hue, s.master.hue)
-        ds = np.full_like(hue, s.master.saturation / 100)
-        dl = np.full_like(hue, s.master.lightness / 100)
-        for r in s.ranges:
-            if r.is_identity():
-                continue
-            w = r.range.weights(hue) * (sat > 0)   # сірі пікселі не належать жодному кольору
-            dh += w * r.hue
-            ds += w * (r.saturation / 100)
-            dl += w * (r.lightness / 100)
-        ds = np.clip(ds, -1, 1)
-        dl = np.clip(dl, -1, 1)
-        new_sat = np.clip(sat * (1 + ds), 0, 1)
-        new = hsl_to_rgb(hue + dh, new_sat, light)
-        if dl.any():
-            new = _lighten(new, dl)
+        # Яскравість «Усі» — ще до переходу в HSL
+        rgb = _lightness(rgb, s.master.lightness / 100)
+        hue, sat, light = rgb_to_hsl(rgb)
+        dh, ds, dl = _range_values(hue, s)
+        # Яскравість діапазонів — у моделі HSV
+        sv, value = _hsl_to_hsv(sat, light)
+        value = np.where(dl >= 0, value, np.clip(value * (1 + dl * sv), 0, 1))
+        div = 1 / (sv + np.float32(1e-3))
+        sv = np.clip(np.where(dl >= 0, sv * (1 - dl),
+                              1 + (div - 1) / (np.abs(dl) - div + np.float32(1e-3))), 0, 1)
+        sat, light = _hsv_to_hsl(sv, value)
+        # Тон і насиченість — у HSL: спершу «Усі», потім діапазони
+        sat = _saturate(_saturate(sat, s.master.saturation / 100), ds)
+        new = hsl_to_rgb(hue + dh + s.master.hue, sat, light)
     return np.clip(np.rint(new * 255), 0, 255).astype(np.uint8)
 
 

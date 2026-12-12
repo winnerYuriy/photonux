@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from photonux import __version__
 from photonux.core import adjust as aj
+from photonux.core.availability import EditorState, action_states, undo_label
 from photonux.core import adjust_layer as al
 from photonux.core.adjust import AutoOptions
 from photonux.core.colors import ColorPair
@@ -73,6 +74,11 @@ MASK_ENABLE = QT_TRANSLATE_NOOP("MainWindow", "Ena&ble")
 MASK_DISABLE = QT_TRANSLATE_NOOP("MainWindow", "Disa&ble")
 MASK_LINK = QT_TRANSLATE_NOOP("MainWindow", "&Link")
 MASK_UNLINK = QT_TRANSLATE_NOOP("MainWindow", "Unlin&k")
+
+# «Редагування → Скасувати» показує, що зробить Ctrl+Z (як у CS5)
+UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Undo %1")
+REDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Redo %1")
+CANT_UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Can't &Undo")
 
 TR = "MainWindow"
 CLIPBOARD_ORIGIN = "application/x-photonux-origin"   # звідки скопійовано (для «Вставити на місце»)
@@ -479,16 +485,22 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.size_label)
 
     def _build_menus(self) -> None:
+        self._menus: list[QMenu] = []   # меню, чиї пункти вмикаються за станом
         for title, items in MENUS:
             menu = self.menuBar().addMenu(tr(title))
             if items is None:
                 self._fill_window_menu(menu)
             else:
                 self._fill_menu(menu, items)
+                self._menus.append(menu)
+                # Перед показом меню ще раз звірити стан (на випадок, якщо щось
+                # змінилося без сигналу, наприклад буфер обміну іншої програми)
+                menu.aboutToShow.connect(self.update_actions)
             if title == "&Layer":
                 self.layer_menu = menu
-                menu.aboutToShow.connect(self._update_layer_menu)
-                menu.aboutToHide.connect(self._enable_layer_menu)
+        # Вставити можна лише зображення з буфера: стежимо за його змінами
+        QApplication.clipboard().dataChanged.connect(self.update_actions)
+        self.update_actions()
 
     def _fill_menu(self, menu: QMenu, items: list) -> None:
         for item in items:
@@ -963,6 +975,7 @@ class MainWindow(QMainWindow):
             self.history_panel.refresh()
             self.layers_panel.refresh()
             self._mask_target_changed()
+            self.update_actions()
 
     def _current_tab_changed(self) -> None:
         canvas = self.current_canvas()
@@ -972,6 +985,7 @@ class MainWindow(QMainWindow):
         self.adjustments_panel.set_canvas(canvas)
         self._mask_target_changed()
         self._update_status()
+        self.update_actions()
 
     # --- меню «Виділення» і заливка виділення --------------------------
 
@@ -1543,52 +1557,56 @@ class MainWindow(QMainWindow):
                 and lc.SetLayerPropsCommand.allowed(doc, doc.active, opacity=value)):
             self._run(lc.SetLayerPropsCommand(doc.active, opacity=value))
 
-    def _update_layer_menu(self) -> None:
-        """Перед показом меню «Шар» вимкнути пункти, недоступні зараз."""
-        doc = self._document()
-        checks = {
-            "new_layer": doc is not None,
-            "layer_via_copy": doc is not None,
-            "duplicate_layer": doc is not None,
-            "delete_layer": doc is not None and lc.DeleteLayerCommand.allowed(doc),
-            "layer_from_background": doc is not None and lc.BackgroundToLayerCommand.allowed(doc),
-            "merge_down": doc is not None and lc.MergeDownCommand.allowed(doc),
-            "merge_visible": doc is not None and lc.MergeVisibleCommand.allowed(doc),
-            "flatten_image": doc is not None and len(doc.layers) > 1,
-            "layer_content_options": doc is not None and doc.layers[doc.active].is_adjustment,
-        }
-        can_add = doc is not None and mk.can_add_mask(doc)
-        has_sel = doc is not None and doc.selection is not None
+    def _clipboard_has_image(self) -> bool:
+        mime = QApplication.clipboard().mimeData()
+        return mime is not None and mime.hasImage()
+
+    def update_actions(self) -> None:
+        """Увімкнути чи вимкнути пункти меню за поточним станом, як у CS5
+        (правила — у photonux.core.availability). Сірі пункти не реагують і на
+        гарячі клавіші."""
+        if not hasattr(self, "menu_actions") or "toggle_undo" not in self.menu_actions:
+            return  # меню ще будується
+        canvas = self.current_canvas()
+        doc = canvas.document if canvas is not None else None
+        history = canvas.history if canvas is not None else None
+        controller = self.tool_controller
+        busy = controller.transforming.active() or controller.cropping.active()
+        states = action_states(EditorState(doc, history, self._clipboard_has_image(), busy))
+        for name, action in self.menu_actions.items():
+            action.setEnabled(states.get(name, True))
+        self._update_undo_text(history)
+        self._update_mask_texts(doc)
+        for menu in self._menus:
+            self._update_submenus(menu)
+
+    def _update_undo_text(self, history) -> None:
+        kind, name = undo_label(history)
+        step = QCoreApplication.translate("Commands", name)
+        text = {"undo": tr(UNDO_TEXT), "redo": tr(REDO_TEXT)}.get(kind, tr(CANT_UNDO_TEXT))
+        self.menu_actions["toggle_undo"].setText(text.replace("%1", step))
+
+    def _update_mask_texts(self, doc) -> None:
+        """Як у CS5: пункти маски показують, що станеться («Вимкнути» / «Увімкнути»)."""
         layer = doc.layers[doc.active] if doc is not None else None
         has_mask = layer is not None and layer.mask is not None
-        checks.update({
-            "mask_reveal_all": can_add, "mask_hide_all": can_add,
-            "mask_reveal_selection": can_add and has_sel,
-            "mask_hide_selection": can_add and has_sel,
-            "mask_delete": has_mask,
-            "mask_apply": doc is not None and has_mask and mk.ApplyMaskCommand.allowed(doc),
-            "mask_toggle_enabled": has_mask, "mask_toggle_linked": has_mask,
-        })
-        # Як у CS5: пункт показує, що станеться («Вимкнути» / «Увімкнути»)
         self.menu_actions["mask_toggle_enabled"].setText(
             tr(MASK_ENABLE) if has_mask and not layer.mask_enabled else tr(MASK_DISABLE))
         self.menu_actions["mask_toggle_linked"].setText(
             tr(MASK_LINK) if has_mask and not layer.mask_linked else tr(MASK_UNLINK))
-        for name in ("bring_to_front", "bring_forward", "send_backward", "send_to_back"):
-            checks[name] = doc is not None and not doc.layers[doc.active].is_background
-        for name, enabled in checks.items():
-            self.menu_actions[name].setEnabled(enabled)
 
-    def _enable_layer_menu(self) -> None:
-        """Після закриття меню — знову ввімкнути пункти, щоб працювали гарячі клавіші
-        (метод сам перевіряє, чи дія можлива)."""
-        for name in ("new_layer", "layer_via_copy", "duplicate_layer", "delete_layer",
-                     "layer_from_background", "merge_down", "merge_visible", "flatten_image",
-                     "bring_to_front", "bring_forward", "send_backward", "send_to_back",
-                     "mask_reveal_all", "mask_hide_all", "mask_reveal_selection",
-                     "mask_hide_selection", "mask_delete", "mask_apply",
-                     "mask_toggle_enabled", "mask_toggle_linked", "layer_content_options"):
-            self.menu_actions[name].setEnabled(True)
+    def _update_submenus(self, menu: QMenu) -> bool:
+        """Підменю, у якому всі пункти сірі, теж сіре (як «Експорт» у CS5).
+        Повертає, чи є в меню хоч один активний пункт."""
+        any_enabled = False
+        for action in menu.actions():
+            if action.isSeparator():
+                continue
+            sub = action.menu()
+            if sub is not None and sub is not self.recent_menu:
+                action.setEnabled(self._update_submenus(sub))
+            any_enabled = any_enabled or action.isEnabled()
+        return any_enabled
 
     def _update_tab_title(self, canvas: CanvasView) -> None:
         index = self.tabs.indexOf(canvas)
