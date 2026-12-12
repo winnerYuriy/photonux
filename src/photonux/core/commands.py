@@ -92,7 +92,9 @@ class PatchCommand(Command):
 
     def _put(self, doc: Document, data: np.ndarray) -> None:
         h, w = data.shape[:2]
-        doc.layers[self.layer].pixels[self.y:self.y + h, self.x:self.x + w] = data
+        layer = doc.layers[self.layer]
+        layer.pixels[self.y:self.y + h, self.x:self.x + w] = data
+        layer.touch()
 
     def do(self, doc: Document) -> None:
         self._put(doc, self.after)
