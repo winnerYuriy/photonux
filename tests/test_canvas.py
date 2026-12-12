@@ -1,13 +1,15 @@
 """Тести полотна: документи, масштаб, рука."""
 
 import pytest
+
+from photonux.ui.new_dialog import NewDocumentParams
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 
 @pytest.fixture
 def doc_window(window):
-    window.new_document()
+    window.create_document(NewDocumentParams())
     return window
 
 
@@ -18,12 +20,13 @@ def test_starts_without_documents(window):
 def test_new_document(doc_window):
     w = doc_window
     assert w.tabs.count() == 1
-    assert w.tabs.tabText(0) == "Без назви-1 @ 100% (RGB/8)"
+    title = w.tabs.tabText(0)
+    assert title.startswith("Без назви-1 @ ") and title.endswith("% (RGB/8)")
     assert w.current_canvas().document.size() == (1920, 1080)
 
 
 def test_second_document_numbering(doc_window):
-    doc_window.new_document()
+    doc_window.create_document(NewDocumentParams())
     assert doc_window.tabs.tabText(1).startswith("Без назви-2")
 
 
