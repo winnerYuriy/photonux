@@ -146,6 +146,14 @@ def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.
     Маска — шматок маски шару (uint8, висота × ширина) або None: прозорість шару
     множиться на маску / 255."""
     h, w = shape
+    if base is None and len(sources) == 1:
+        pixels, opacity = sources[0][:2]
+        mask = sources[0][3] if len(sources[0]) > 3 else None
+        if opacity >= 1.0 and mask is None:
+            # Один шар над прозорим тлом: зведення — самі пікселі (режим тут не діє)
+            out = pixels.copy()
+            out[out[..., 3] == 0] = 0
+            return out
     if base is None:
         rgb = np.zeros((h, w, 3), np.float32)
         alpha = np.zeros((h, w, 1), np.float32)
