@@ -1,0 +1,152 @@
+"""Тести відкриття й збереження файлів."""
+
+import json
+import zipfile
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from photonux.core.document import Background, Document
+from photonux.io import images, pnx
+
+
+def gradient(w=40, h=30):
+    y, x = np.mgrid[0:h, 0:w]
+    rgba = np.zeros((h, w, 4), np.uint8)
+    rgba[..., 0] = x * 6
+    rgba[..., 1] = y * 8
+    rgba[..., 2] = 100
+    rgba[..., 3] = 255
+    return rgba
+
+
+def test_png_roundtrip_with_alpha(tmp_path):
+    rgba = gradient()
+    rgba[0, 0, 3] = 0
+    doc = Document.from_pixels("a", rgba, resolution=300)
+    path = tmp_path / "a.png"
+    images.save(doc, path)
+    loaded = images.load(path)
+    assert (loaded.layers[0].pixels == rgba).all()
+    assert loaded.resolution == pytest.approx(300, abs=0.5)
+    assert loaded.name == "a.png"
+    assert loaded.path == path
+
+
+def test_jpg_roundtrip_close(tmp_path):
+    doc = Document.from_pixels("a", gradient())
+    path = tmp_path / "a.jpg"
+    images.save(doc, path, jpeg_quality=12)
+    loaded = images.load(path)
+    diff = np.abs(loaded.layers[0].pixels.astype(int) - gradient().astype(int))
+    assert diff.mean() < 3
+
+
+def test_jpg_quality_affects_size(tmp_path):
+    rng = np.random.default_rng(1)
+    noisy = rng.integers(0, 255, (200, 200, 4), dtype=np.uint8)
+    noisy[..., 3] = 255
+    doc = Document.from_pixels("a", noisy)
+    low, high = tmp_path / "low.jpg", tmp_path / "high.jpg"
+    images.save(doc, low, jpeg_quality=0)
+    images.save(doc, high, jpeg_quality=12)
+    assert low.stat().st_size < high.stat().st_size
+
+
+def test_jpg_transparent_becomes_white(tmp_path):
+    doc = Document.new("a", 4, 4, Background.TRANSPARENT)
+    path = tmp_path / "t.jpg"
+    images.save(doc, path)
+    assert (images.load(path).layers[0].pixels[..., :3] > 250).all()
+
+
+def test_exif_orientation_applied_and_exif_kept(tmp_path):
+    # Фото «з телефону»: збережене лежачи 4×2, а EXIF каже повернути на 90°
+    src = Image.new("RGB", (4, 2), (255, 255, 255))
+    src.putpixel((0, 0), (255, 0, 0))
+    exif = Image.Exif()
+    exif[0x0112] = 6        # Orientation: повернути на 90° за годинниковою
+    exif[0x0110] = "TestCam"  # модель камери
+    path = tmp_path / "phone.jpg"
+    src.save(path, quality=100, exif=exif)
+
+    doc = images.load(path)
+    assert doc.size() == (2, 4)  # тепер стоїть вертикально
+
+    out = tmp_path / "out.jpg"
+    images.save(doc, out)
+    saved = Image.open(out).getexif()
+    assert saved.get(0x0110) == "TestCam"     # дані камери збережено
+    assert saved.get(0x0112, 1) == 1           # орієнтацію вже застосовано
+
+
+def test_flattens_layers_but_keeps_document(tmp_path):
+    doc = Document.new("a", 2, 2, Background.WHITE)
+    doc.add_layer("Шар 1", np.full((2, 2, 4), (0, 0, 0, 255), np.uint8))
+    images.save(doc, tmp_path / "f.png")
+    assert len(doc.layers) == 2
+    assert (images.load(tmp_path / "f.png").layers[0].pixels[..., :3] == 0).all()
+
+
+def test_pnx_roundtrip(tmp_path):
+    doc = Document.new("a", 5, 4, Background.WHITE, resolution=240)
+    layer = doc.add_layer("Шар 1", gradient(5, 4))
+    layer.opacity = 0.5
+    layer.visible = False
+    doc.exif = b"Exif\x00\x00test"
+    path = tmp_path / "a.pnx"
+    pnx.save(doc, path)
+
+    loaded = pnx.load(path)
+    assert loaded.size() == (5, 4)
+    assert loaded.resolution == 240
+    assert [l.name for l in loaded.layers] == [doc.layers[0].name, "Шар 1"]
+    assert loaded.layers[1].opacity == 0.5
+    assert loaded.layers[1].visible is False
+    assert (loaded.layers[1].pixels == layer.pixels).all()
+    assert loaded.exif == doc.exif
+    assert loaded.name == "a.pnx"
+
+
+def test_pnx_is_readable_zip(tmp_path):
+    doc = Document.new("a", 2, 2)
+    path = tmp_path / "a.pnx"
+    pnx.save(doc, path)
+    with zipfile.ZipFile(path) as z:
+        meta = json.loads(z.read("document.json"))
+    assert meta["format"] == "photonux"
+    assert meta["version"] == pnx.FORMAT_VERSION
+
+
+def test_pnx_minimal_old_file_gets_defaults(tmp_path):
+    """Файл версії 1 без необов'язкових полів відкривається з типовими значеннями."""
+    path = tmp_path / "old.pnx"
+    png = tmp_path / "l.png"
+    Image.new("RGBA", (3, 2), (1, 2, 3, 255)).save(png)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("document.json", json.dumps({
+            "format": "photonux", "version": 1, "width": 3, "height": 2,
+            "layers": [{"name": "Фон", "file": "layers/0.png"}],
+        }))
+        z.write(png, "layers/0.png")
+    doc = pnx.load(path)
+    assert doc.resolution == 72
+    assert doc.layers[0].opacity == 1.0 and doc.layers[0].visible
+
+
+def test_pnx_newer_version_refused(tmp_path):
+    path = tmp_path / "new.pnx"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("document.json", json.dumps({"format": "photonux", "version": 999}))
+    with pytest.raises(pnx.FormatError):
+        pnx.load(path)
+
+
+def test_open_any_dispatches(tmp_path):
+    doc = Document.new("a", 2, 2)
+    pnx.save(doc, tmp_path / "a.pnx")
+    images.save(doc, tmp_path / "a.png")
+    from photonux.io import open_file
+    assert open_file(tmp_path / "a.pnx").name == "a.pnx"
+    assert open_file(tmp_path / "a.png").name == "a.png"

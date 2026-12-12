@@ -31,6 +31,10 @@ def window(qtbot):
     from photonux.ui.main_window import MainWindow
 
     win = MainWindow()
+    # У тестах ніколи не показуємо модальні вікна: вони б зупинили тест
+    win.ask_save_changes = lambda name: "discard"
+    win.ask_jpeg_quality = lambda: 10
+    win.show_error = lambda text: None
     qtbot.addWidget(win)
     win.show()
     win.activateWindow()

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QWidget
+import numpy as np
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPixmap
+from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsScene, QGraphicsView, QWidget
 
 from photonux.core import zoom as zoom_steps
 from photonux.core.document import Document
+from photonux.core.history import History
 from photonux.ui import theme
 
 # Скільки «порожнього місця» навколо документа можна прокрутити (у частках розміру)
@@ -25,30 +27,40 @@ def _checker_brush(cell: int = 8) -> QBrush:
     return QBrush(pm)
 
 
+def rgba_to_pixmap(rgba: np.ndarray) -> QPixmap:
+    """Масив NumPy (висота × ширина × 4) → картинка Qt для показу."""
+    rgba = np.ascontiguousarray(rgba)
+    h, w = rgba.shape[:2]
+    image = QImage(rgba.data, w, h, w * 4, QImage.Format_RGBA8888)
+    return QPixmap.fromImage(image)  # fromImage копіює дані, тож масив можна звільняти
+
+
 class CanvasView(QGraphicsView):
-    """Показує один документ.
+    """Показує один документ і зберігає його історію.
 
     zoom — поточний масштаб (1.0 = 100%).
     """
 
     zoom_changed = Signal(float)
 
-    def __init__(self, document: Document, parent: QWidget | None = None) -> None:
+    def __init__(self, document: Document, history: History,
+                 parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.document = document
+        self.history = history
         self.zoom = 1.0
         self._space_held = False
         self._hand_tool = False
         self._zoom_tool = False
-
-        w, h = document.size()
-        mx, my = w * PASTEBOARD_MARGIN, h * PASTEBOARD_MARGIN
-        self._scene = QGraphicsScene(-mx, -my, w + 2 * mx, h + 2 * my, self)
-        self.setScene(self._scene)
-
-        # Поки пікселів немає — біле полотно (етап 2 замінить на справжнє зображення)
         self._checker = _checker_brush()
-        self._scene.addRect(self.document_rect(), Qt.NoPen, QBrush(QColor("#ffffff")))
+
+        self._scene = QGraphicsScene(self)
+        self.setScene(self._scene)
+        self.pixmap_item = QGraphicsPixmapItem()
+        self.pixmap_item.setTransformationMode(Qt.FastTransformation)
+        self._scene.addItem(self.pixmap_item)
+        self._shown_size: tuple[int, int] | None = None
+        self.refresh()
 
         self.setBackgroundBrush(QColor(theme.PASTEBOARD))
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
@@ -56,6 +68,18 @@ class CanvasView(QGraphicsView):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setFrameShape(QGraphicsView.NoFrame)
         self.centerOn(self.document_rect().center())
+
+    def refresh(self) -> None:
+        """Перемалювати документ (після зміни пікселів або розміру)."""
+        self.pixmap_item.setPixmap(rgba_to_pixmap(self.document.composite()))
+        size = self.document.size()
+        if size != self._shown_size:
+            w, h = size
+            mx, my = w * PASTEBOARD_MARGIN, h * PASTEBOARD_MARGIN
+            self._scene.setSceneRect(-mx, -my, w + 2 * mx, h + 2 * my)
+            self._shown_size = size
+            self.centerOn(self.document_rect().center())
+        self.viewport().update()
 
     def document_rect(self) -> QRectF:
         w, h = self.document.size()
@@ -80,6 +104,9 @@ class CanvasView(QGraphicsView):
         self.scale(value, value)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.zoom = value
+        # Зменшене фото — згладжуємо, збільшене — показуємо чіткі пікселі
+        self.pixmap_item.setTransformationMode(
+            Qt.SmoothTransformation if value < 1.0 else Qt.FastTransformation)
         self.zoom_changed.emit(value)
 
     def zoom_in(self, anchor_on_mouse: bool = False) -> None:
