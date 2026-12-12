@@ -32,6 +32,11 @@ HOST_LIBRARIES = {
     "libfontconfig", "libfreetype", "libharfbuzz", "libfribidi", "libgbm", "libdrm",
     "libGL", "libEGL", "libGLX", "libGLdispatch", "libOpenGL", "libwayland-client",
     "libstdc++", "libgcc_s", "libz", "libexpat", "libuuid", "libcom_err", "libgpg-error",
+    # Друк (CUPS) і все, що тягне libcups: мають бути тієї ж версії, що й служба друку
+    # системи. Якщо CUPS не встановлено, принтерів просто немає, а «Друк у PDF» працює.
+    "libcups", "libgssapi_krb5", "libkrb5", "libk5crypto", "libkrb5support",
+    "libavahi-common", "libavahi-client", "libgnutls", "libnettle", "libhogweed", "libgmp",
+    "libp11-kit", "libtasn1", "libidn2", "libunistring", "libkeyutils",
 }
 
 # Приватні копії бібліотек усередині колес Python мають хеш в імені
