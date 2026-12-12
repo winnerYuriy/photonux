@@ -27,7 +27,8 @@ from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, Tag
 
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
 from photonux.core.document import Document
-from photonux.core.layer import Layer, background_name
+from photonux.core.layer import Layer, background_name, empty_pixels
+from photonux.io import psd_adjust
 
 EXTENSION = ".psd"
 
@@ -43,7 +44,8 @@ NOTE_GROUP_PROPS = QT_TRANSLATE_NOOP(
 NOTE_TEXT = QT_TRANSLATE_NOOP("PsdImport", "Text layers were rasterized.")
 NOTE_SMART = QT_TRANSLATE_NOOP("PsdImport", "Smart objects were rasterized.")
 NOTE_SHAPES = QT_TRANSLATE_NOOP("PsdImport", "Shape and fill layers were rasterized.")
-NOTE_ADJUSTMENTS = QT_TRANSLATE_NOOP("PsdImport", "Adjustment layers were skipped.")
+NOTE_ADJUSTMENTS = QT_TRANSLATE_NOOP(
+    "PsdImport", "Adjustment layers that Photonux does not support yet were skipped.")
 NOTE_EFFECTS = QT_TRANSLATE_NOOP("PsdImport", "Layer styles are not shown.")
 NOTE_VECTOR_MASKS = QT_TRANSLATE_NOOP("PsdImport", "Vector masks are not shown.")
 NOTE_CLIPPING = QT_TRANSLATE_NOOP("PsdImport", "Clipping masks are not applied.")
@@ -69,7 +71,7 @@ def classify(kind: type) -> tuple[str, str | None]:
     if issubclass(kind, (ShapeLayer, FillLayer, adjustments.SolidColorFill)):
         return "raster", NOTE_SHAPES
     if issubclass(kind, AdjustmentLayer):
-        return "skip", NOTE_ADJUSTMENTS
+        return "adjustment", None
     if issubclass(kind, PixelLayer):
         return "pixels", None
     return "skip", NOTE_EMPTY
@@ -108,9 +110,11 @@ def load(path: Path) -> Document:
         if any(_group_changes_look(g) for g in psd.descendants() if g.is_group()):
             notes.append(NOTE_GROUP_PROPS)
 
+    # Корекції з CMYK чи відтінків сірого мають інші канали — їх не переносимо
+    rgb = psd.color_mode == ColorMode.RGB
     for record in leaves:
         try:
-            layer = _convert(record, width, height, notes)
+            layer = _convert(record, width, height, notes, rgb)
         except Exception:  # один зіпсований шар не повинен ламати весь файл
             layer = None
             notes.append(NOTE_EMPTY)
@@ -140,16 +144,27 @@ def load(path: Path) -> Document:
 
 # --- перенесення одного шару ---------------------------------------------------------
 
-def _convert(record, width: int, height: int, notes: list[str]) -> Layer | None:
+def _convert(record, width: int, height: int, notes: list[str],
+             rgb: bool = True) -> Layer | None:
     action, note = classify(type(record))
     if note:
         notes.append(note)
     if action == "skip":
         return None
+    adjustment = None
+    if action == "adjustment":
+        # Коригувальний шар (етап 8б): параметри з блоку шару; невідомі види — пропускаємо
+        adjustment = psd_adjust.read(record.tagged_blocks) if rgb else None
+        if adjustment is None:
+            notes.append(NOTE_ADJUSTMENTS)
+            return None
 
-    pixels = np.zeros((height, width, 4), np.uint8)
+    if adjustment is not None:
+        pixels = empty_pixels(width, height)
+    else:
+        pixels = np.zeros((height, width, 4), np.uint8)
     left, top, right, bottom = record.bbox
-    image = record.topil() if record.has_pixels() else None
+    image = record.topil() if record.has_pixels() and adjustment is None else None
     if image is None and action == "raster":
         image = record.composite()
         if image is not None:
@@ -183,6 +198,10 @@ def _convert(record, width: int, height: int, notes: list[str]) -> Layer | None:
         lock_all=bool(locks and locks.complete),
     )
     _convert_mask(record, layer, width, height)
+    if adjustment is not None:
+        layer.adjustment = adjustment
+        layer.edit_mask = layer.mask is not None
+        layer.lock_transparency = False   # у коригувального шару пікселів немає
 
     if record.has_effects() and any(effect.enabled for effect in record.effects):
         notes.append(NOTE_EFFECTS)
@@ -385,6 +404,8 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
         pixels = layer.pixels
         if background:
             top, left, bottom, right = 0, 0, doc.height, doc.width
+        elif layer.is_adjustment:
+            top, left, bottom, right = 0, 0, 0, 0             # як у CS5: без пікселів
         else:
             top, left, bottom, right = _bbox(pixels[..., 3])
         crop = pixels[top:bottom, left:right]
@@ -424,6 +445,9 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
         extra = struct.pack(">I", len(mask_block)) + mask_block
         extra += struct.pack(">I", 0)                         # діапазони накладання
         extra += _pascal(layer.name)
+        if layer.is_adjustment:
+            for key, data in psd_adjust.blocks(layer.adjustment):
+                extra += _tagged(key, data)
         extra += _tagged(b"luni", _unicode(layer.name))
         extra += _tagged(b"lyid", struct.pack(">I", index + 1))
         extra += _tagged(b"lspf", struct.pack(">I", locks))
