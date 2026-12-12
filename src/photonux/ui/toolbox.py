@@ -27,6 +27,9 @@ class ColorSwatches(QWidget):
 
     SIZE = QSize(48, 48)
 
+    # Клік по квадрату кольору: True — основний, False — фоновий
+    pick_requested = Signal(bool)
+
     def __init__(self, colors: ColorPair, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.colors = colors
@@ -56,6 +59,10 @@ class ColorSwatches(QWidget):
             self.colors.swap()
         elif self.RESET.contains(pos):
             self.colors.reset()
+        elif self.FG.contains(pos):
+            self.pick_requested.emit(True)
+        elif self.BG.contains(pos):
+            self.pick_requested.emit(False)
 
 
 class ToolboxWidget(QWidget):

@@ -98,3 +98,22 @@ def test_eyedropper_ignores_transparent_and_outside():
     doc = Document.new("A", 4, 4, Background.TRANSPARENT)
     assert sample_color(doc, 1, 1, "point", all_layers=True) is None
     assert sample_color(doc, 10, 1, "point", all_layers=True) is None
+
+
+def test_large_area_fast_path_matches_full_calculation():
+    from photonux.core.paint import _apply, apply_color
+    rng = np.random.default_rng(5)
+    original = rng.integers(0, 256, (300, 300, 4), dtype=np.uint8)
+    alpha = np.where(rng.random((300, 300)) < 0.5, 1.0, rng.random((300, 300))).astype(np.float32)
+    alpha[:10] = 0
+    color = np.array([0.2, 0.4, 0.9], np.float32)
+    for mode in ("normal", "multiply", "behind"):
+        for keep in (False, True):
+            fast = np.empty_like(original)
+            slow = np.empty_like(original)
+            apply_color(original, fast, alpha, color, mode, keep)
+            _apply(original, slow, alpha, color, mode, keep, False)
+            # колір повністю прозорих пікселів не видно — порівнюємо видиме
+            visible = slow[..., 3] > 0
+            assert (fast[..., 3] == slow[..., 3]).all()
+            assert np.abs(fast[visible].astype(int) - slow[visible]).max() <= 1

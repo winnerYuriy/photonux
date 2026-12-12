@@ -1,0 +1,351 @@
+"""Діалог «Вибір кольору», як у CS5.
+
+Велике поле кольорів, вертикальна смуга, новий і поточний колір, поля
+H, S, B, R, G, B, L, a, b і HEX. Перемикач біля поля вибирає, яку
+складову показує смуга (за замовчуванням — відтінок H), а поле показує
+дві інші складові тієї самої моделі.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import (
+    QCheckBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QRadioButton, QSpinBox, QVBoxLayout, QWidget,
+)
+
+from photonux.core.color_models import (
+    hex_to_rgb, hsb_to_rgb, lab_to_rgb, rgb_to_hex, rgb_to_hsb, rgb_to_lab,
+)
+
+FIELD = 256
+
+# Складові: ключ → (модель, номер у моделі, мінімум, максимум)
+COMPONENTS = {
+    "h": ("hsb", 0, 0, 360), "s": ("hsb", 1, 0, 100), "v": ("hsb", 2, 0, 100),
+    "r": ("rgb", 0, 0, 255), "g": ("rgb", 1, 0, 255), "b": ("rgb", 2, 0, 255),
+    "L": ("lab", 0, 0, 100), "a": ("lab", 1, -128, 127), "lb": ("lab", 2, -128, 127),
+}
+# Яка складова йде по горизонталі й вертикалі поля для кожного режиму (як у CS5)
+FIELD_AXES = {
+    "h": ("s", "v"), "s": ("h", "v"), "v": ("h", "s"),
+    "r": ("b", "g"), "g": ("b", "r"), "b": ("r", "g"),
+    "L": ("a", "lb"), "a": ("lb", "L"), "lb": ("a", "L"),
+}
+TO_RGB = {"hsb": hsb_to_rgb, "rgb": lambda c: c, "lab": lab_to_rgb}
+
+
+class ColorState:
+    """Колір у трьох моделях одночасно (щоб не губити відтінок у сірих кольорах)."""
+
+    def __init__(self, rgb) -> None:
+        self.set_rgb(rgb)
+
+    def set_rgb(self, rgb, keep_hue: bool = False) -> None:
+        self.rgb = [float(c) for c in rgb]
+        hsb = list(rgb_to_hsb(self.rgb))
+        if keep_hue and hsb[1] == 0:
+            hsb[0] = self.hsb[0]
+        self.hsb = hsb
+        self.lab = list(rgb_to_lab(self.rgb))
+
+    def model(self, name: str) -> list[float]:
+        return {"hsb": self.hsb, "rgb": self.rgb, "lab": self.lab}[name]
+
+    def get(self, key: str) -> float:
+        model, i, _lo, _hi = COMPONENTS[key]
+        return self.model(model)[i]
+
+    def set(self, **values) -> None:
+        """Змінити складові однієї моделі й перерахувати інші."""
+        models = {COMPONENTS[k][0] for k in values}
+        assert len(models) == 1
+        model = models.pop()
+        comps = list(self.model(model))
+        for key, value in values.items():
+            _m, i, lo, hi = COMPONENTS[key]
+            comps[i] = min(hi, max(lo, value))
+        rgb = [min(255.0, max(0.0, c)) for c in TO_RGB[model](tuple(comps))]
+        if model == "hsb":
+            self.rgb = rgb
+            self.hsb = comps
+            self.lab = list(rgb_to_lab(rgb))
+        elif model == "lab":
+            self.set_rgb(rgb, keep_hue=True)
+            self.lab = comps
+        else:
+            self.set_rgb(rgb, keep_hue=True)
+
+    def rgb8(self) -> tuple[int, int, int]:
+        return tuple(int(round(c)) for c in self.rgb)
+
+
+def _image(rgb: tuple) -> QImage:
+    r, g, b = (np.clip(np.rint(c), 0, 255).astype(np.uint8) for c in rgb)
+    arr = np.ascontiguousarray(np.stack([r, g, b, np.full_like(r, 255)], -1))
+    h, w = arr.shape[:2]
+    return QImage(arr.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+
+
+def field_image(mode: str, state: ColorState, size: int = FIELD) -> QImage:
+    """Поле: дві інші складові моделі по осях, третя — як у стані."""
+    x_key, y_key = FIELD_AXES[mode]
+    model = COMPONENTS[mode][0]
+    comps = [np.full((size, size), v, np.float64) for v in state.model(model)]
+    _m, xi, xlo, xhi = COMPONENTS[x_key]
+    _m, yi, ylo, yhi = COMPONENTS[y_key]
+    comps[xi] = np.broadcast_to(np.linspace(xlo, xhi, size)[None, :], (size, size))
+    comps[yi] = np.broadcast_to(np.linspace(yhi, ylo, size)[:, None], (size, size))
+    return _image(TO_RGB[model](tuple(comps)))
+
+
+def strip_image(mode: str, state: ColorState, height: int = FIELD, width: int = 20) -> QImage:
+    """Смуга: складова режиму згори (максимум) донизу (мінімум)."""
+    model, i, lo, hi = COMPONENTS[mode]
+    values = list(state.model(model))
+    if mode == "h":
+        values[1], values[2] = 100.0, 100.0  # смуга відтінків — завжди насичена, як у CS5
+    comps = [np.full((height, width), v, np.float64) for v in values]
+    comps[i] = np.broadcast_to(np.linspace(hi, lo, height)[:, None], (height, width))
+    return _image(TO_RGB[model](tuple(comps)))
+
+
+class ColorField(QWidget):
+    """Велике поле: клік чи перетягування задає дві складові."""
+
+    picked = Signal(float, float)  # частки 0..1 по x і y (y=0 — угорі)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(FIELD + 2, FIELD + 2)
+        self.image: QImage | None = None
+        self.marker = (0.0, 0.0)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        if self.image is not None:
+            p.drawImage(1, 1, self.image)
+        p.setPen(QColor("#111111"))
+        p.drawRect(0, 0, FIELD + 1, FIELD + 1)
+        p.setRenderHint(QPainter.Antialiasing)
+        x, y = 1 + self.marker[0] * (FIELD - 1), 1 + self.marker[1] * (FIELD - 1)
+        p.setPen(QPen(QColor("#000000"), 1))
+        p.drawEllipse(QPointF(x, y), 6, 6)
+        p.setPen(QPen(QColor("#ffffff"), 1))
+        p.drawEllipse(QPointF(x, y), 5, 5)
+
+    def _pick(self, event) -> None:
+        pos = event.position()
+        fx = min(1.0, max(0.0, (pos.x() - 1) / (FIELD - 1)))
+        fy = min(1.0, max(0.0, (pos.y() - 1) / (FIELD - 1)))
+        self.picked.emit(fx, fy)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        self._pick(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if event.buttons() & Qt.LeftButton:
+            self._pick(event)
+
+
+class ColorStrip(QWidget):
+    """Вертикальна смуга зі стрілками з боків."""
+
+    picked = Signal(float)  # частка 0..1 (0 — угорі)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(36, FIELD + 2)
+        self.image: QImage | None = None
+        self.marker = 0.0
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        if self.image is not None:
+            p.drawImage(8, 1, self.image)
+        p.setPen(QColor("#111111"))
+        p.drawRect(7, 0, 21, FIELD + 1)
+        y = 1 + self.marker * (FIELD - 1)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor("#d4d4d4"))
+        p.setPen(Qt.NoPen)
+        p.drawPolygon(QPolygonF([QPointF(0, y - 5), QPointF(6, y), QPointF(0, y + 5)]))
+        p.drawPolygon(QPolygonF([QPointF(36, y - 5), QPointF(30, y), QPointF(36, y + 5)]))
+
+    def _pick(self, event) -> None:
+        self.picked.emit(min(1.0, max(0.0, (event.position().y() - 1) / (FIELD - 1))))
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        self._pick(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if event.buttons() & Qt.LeftButton:
+            self._pick(event)
+
+
+class Swatches(QWidget):
+    """«Новий» колір згори, «поточний» знизу."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(64, 68)
+        self.new = QColor()
+        self.current = QColor()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.fillRect(QRectF(0, 0, 64, 34), self.new)
+        p.fillRect(QRectF(0, 34, 64, 34), self.current)
+        p.setPen(QColor("#111111"))
+        p.drawRect(0, 0, 63, 67)
+
+
+class ColorPickerDialog(QDialog):
+    def __init__(self, color: tuple[int, int, int], title: str, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.state = ColorState(color)
+        self.mode = "h"
+        self._updating = False
+
+        self.field = ColorField(self)
+        self.field.picked.connect(self._field_picked)
+        self.strip = ColorStrip(self)
+        self.strip.picked.connect(self._strip_picked)
+        self.swatches = Swatches(self)
+        self.swatches.current = QColor(*color)
+
+        labels = {"h": "H:", "s": "S:", "v": "B:", "r": "R:", "g": "G:", "b": "B:",
+                  "L": "L:", "a": "a:", "lb": "b:"}
+        units = {"h": "°", "s": "%", "v": "%", "r": "", "g": "", "b": "", "L": "",
+                 "a": "", "lb": ""}
+        self.radios: dict[str, QRadioButton] = {}
+        self.spins: dict[str, QSpinBox] = {}
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(4)
+        positions = {"h": (0, 0), "s": (1, 0), "v": (2, 0), "r": (4, 0), "g": (5, 0),
+                     "b": (6, 0), "L": (0, 3), "a": (1, 3), "lb": (2, 3)}
+        for key, (row, col) in positions.items():
+            radio = QRadioButton(labels[key], self)
+            radio.toggled.connect(lambda on, k=key: on and self._set_mode(k))
+            spin = QSpinBox(self)
+            _m, _i, lo, hi = COMPONENTS[key]
+            spin.setRange(lo, hi)
+            spin.setSuffix(units[key])
+            spin.setKeyboardTracking(False)
+            spin.setButtonSymbols(QSpinBox.NoButtons)
+            spin.setFixedWidth(52)
+            spin.valueChanged.connect(lambda v, k=key: self._typed(k, v))
+            grid.addWidget(radio, row, col)
+            grid.addWidget(spin, row, col + 1)
+            self.radios[key] = radio
+            self.spins[key] = spin
+        grid.setColumnMinimumWidth(2, 16)
+        self.hex = QLineEdit(self)
+        self.hex.setFixedWidth(70)
+        self.hex.setMaxLength(7)
+        self.hex.editingFinished.connect(self._hex_typed)
+        grid.addWidget(QLabel("#", self), 6, 3, Qt.AlignRight)
+        grid.addWidget(self.hex, 6, 4)
+
+        self.web_only = QCheckBox(self.tr("Only Web Colors"), self)
+        self.web_only.toggled.connect(lambda _on: self._snap_web())
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel,
+                                   Qt.Vertical, self)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        swatch_box = QVBoxLayout()
+        swatch_box.addWidget(QLabel(self.tr("new"), self), 0, Qt.AlignHCenter)
+        swatch_box.addWidget(self.swatches, 0, Qt.AlignHCenter)
+        swatch_box.addWidget(QLabel(self.tr("current"), self), 0, Qt.AlignHCenter)
+        swatch_box.addStretch(1)
+        right = QVBoxLayout()
+        top_right = QHBoxLayout()
+        top_right.addLayout(swatch_box)
+        top_right.addStretch(1)
+        top_right.addWidget(buttons, 0, Qt.AlignTop)
+        right.addLayout(top_right)
+        right.addLayout(grid)
+        left = QVBoxLayout()
+        field_row = QHBoxLayout()
+        field_row.addWidget(self.field)
+        field_row.addWidget(self.strip)
+        left.addLayout(field_row)
+        left.addWidget(self.web_only)
+        layout = QHBoxLayout(self)
+        layout.addLayout(left)
+        layout.addSpacing(8)
+        layout.addLayout(right)
+
+        self.radios["h"].setChecked(True)
+        self.refresh()
+
+    # --- доступ -----------------------------------------------------------
+
+    def color(self) -> tuple[int, int, int]:
+        return self.state.rgb8()
+
+    # --- зміни --------------------------------------------------------------
+
+    def _set_mode(self, mode: str) -> None:
+        self.mode = mode
+        self.refresh()
+
+    def _field_picked(self, fx: float, fy: float) -> None:
+        x_key, y_key = FIELD_AXES[self.mode]
+        _m, _i, xlo, xhi = COMPONENTS[x_key]
+        _m, _i, ylo, yhi = COMPONENTS[y_key]
+        self.state.set(**{x_key: xlo + fx * (xhi - xlo), y_key: yhi - fy * (yhi - ylo)})
+        self._after_change()
+
+    def _strip_picked(self, f: float) -> None:
+        _m, _i, lo, hi = COMPONENTS[self.mode]
+        self.state.set(**{self.mode: hi - f * (hi - lo)})
+        self._after_change()
+
+    def _typed(self, key: str, value: int) -> None:
+        if not self._updating:
+            self.state.set(**{key: float(value)})
+            self._after_change()
+
+    def _hex_typed(self) -> None:
+        rgb = hex_to_rgb(self.hex.text())
+        if rgb is not None:
+            self.state.set_rgb(rgb)
+        self._after_change()
+
+    def _snap_web(self) -> None:
+        if self.web_only.isChecked():
+            self.state.set_rgb([round(c / 51) * 51 for c in self.state.rgb], keep_hue=True)
+        self.refresh()
+
+    def _after_change(self) -> None:
+        if self.web_only.isChecked():
+            self.state.set_rgb([round(c / 51) * 51 for c in self.state.rgb], keep_hue=True)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self._updating = True
+        for key, spin in self.spins.items():
+            spin.blockSignals(True)
+            spin.setValue(int(round(self.state.get(key))))
+            spin.blockSignals(False)
+        self.hex.setText(rgb_to_hex(self.state.rgb8()))
+        self.field.image = field_image(self.mode, self.state)
+        self.strip.image = strip_image(self.mode, self.state)
+        x_key, y_key = FIELD_AXES[self.mode]
+        _m, _i, xlo, xhi = COMPONENTS[x_key]
+        _m, _i, ylo, yhi = COMPONENTS[y_key]
+        self.field.marker = ((self.state.get(x_key) - xlo) / (xhi - xlo),
+                             (yhi - self.state.get(y_key)) / (yhi - ylo))
+        _m, _i, lo, hi = COMPONENTS[self.mode]
+        self.strip.marker = (hi - self.state.get(self.mode)) / (hi - lo)
+        self.swatches.new = QColor(*self.state.rgb8())
+        self.field.update()
+        self.strip.update()
+        self.swatches.update()
+        self._updating = False

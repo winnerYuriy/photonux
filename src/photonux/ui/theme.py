@@ -41,7 +41,6 @@ QMenuBar::item:selected {{ background: {HIGHLIGHT}; }}
 QMenu {{ background: #353535; color: {TEXT}; border: 1px solid {BORDER}; }}
 QMenu::item:selected {{ background: {HIGHLIGHT}; }}
 QMenu::item:disabled {{ color: #6a6a6a; }}
-QLabel#placeholder {{ color: {TEXT_DIM}; }}
 """
 
 
