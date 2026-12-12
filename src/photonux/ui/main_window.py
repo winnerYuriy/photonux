@@ -9,6 +9,7 @@ import numpy as np
 from PySide6.QtCore import (QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt,
                             QTimer)
 from PySide6.QtGui import QAction, QImage, QKeySequence
+from PySide6.QtPrintSupport import QPrinter
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
     QScrollArea, QTabBar, QTabWidget, QWidget,
@@ -30,6 +31,7 @@ from photonux.core.fill import fill_selection
 from photonux.core.quick_mask import (CHANNEL_NAME as QUICK_MASK_CHANNEL,
                                       EnterQuickMaskCommand, ExitQuickMaskCommand)
 from photonux.core import mask as mk
+from photonux.core import print_layout as pl
 from photonux.core.mask import (current_mask, editing_mask, gray_color, gray_to_rgba,
                                 paste_into_mask, patch_for, proxy_for)
 from photonux.core.selection import SelectCommand, Selection
@@ -48,6 +50,9 @@ from photonux.ui.color_picker import ColorPickerDialog
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
+from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printer, render,
+                                      placement as print_placement,
+                                      settings_for as print_settings_for)
 from photonux.ui.adjustments_panel import AdjustmentsPanel
 from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.clone_source_panel import CloneSourcePanel
@@ -107,6 +112,10 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Close"), "Ctrl+W", "close_document"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Save"), "Ctrl+S", "save_document"),
         (QT_TRANSLATE_NOOP("MainWindow", "Save &As..."), "Shift+Ctrl+S", "save_document_as"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Print..."), "Ctrl+P", "print_document"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Print One Cop&y"), "Alt+Shift+Ctrl+P",
+         "print_one_copy"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "E&xit"), "Ctrl+Q", "close"),
     ]),
@@ -742,6 +751,59 @@ class MainWindow(QMainWindow):
             if path is None:
                 return False
         return self._save(canvas, Path(path))
+
+    # --- друк -------------------------------------------------------------
+
+    def print_document(self) -> None:
+        """Файл → Друк… (Ctrl+P): вікно «Друк» з переглядом аркуша, як у CS5."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        document = canvas.document
+        dialog = PrintDialog(document, print_settings_for(document), self)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        # «Готово» і «Друк» запам'ятовують налаштування, «Скасувати» — ні
+        document.print_settings = dialog.settings
+        if dialog.action == "print":
+            self._print(document, dialog.settings)
+
+    def print_one_copy(self) -> None:
+        """Файл → Друк однієї копії (Alt+Shift+Ctrl+P): одразу, з останніми налаштуваннями."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        settings = pl.PrintSettings(**vars(print_settings_for(canvas.document)))
+        settings.copies = 1
+        self._print(canvas.document, settings)
+
+    def _print(self, document: Document, settings) -> bool:
+        printer = make_printer(settings)
+        if printer.outputFormat() == QPrinter.PdfFormat:
+            path = self._ask_pdf_path(document)
+            if path is None:
+                return False
+            printer.setOutputFileName(str(path))
+        if not print_placement(printer, document, settings).fits and not clipping_warning(self):
+            return False
+        with busy_cursor():
+            ok = render(printer, document, settings)
+        if not ok:
+            self.show_error(self.tr("Could not print “%1”.").replace("%1", document.name))
+        return ok
+
+    def _ask_pdf_path(self, document: Document) -> Path | None:
+        """Куди зберегти PDF при «Друк у PDF»."""
+        start_dir = Path(QSettings().value("files/last_dir", str(Path.home())))
+        if document.path is not None:
+            start_dir = document.path.parent
+        path, _ = QFileDialog.getSaveFileName(
+            self, self.tr("Print to PDF"), str(start_dir / (Path(document.name).stem + ".pdf")),
+            self.tr("PDF (*.pdf)"))
+        if not path:
+            return None
+        path = Path(path)
+        return path if path.suffix.lower() == ".pdf" else path.with_suffix(".pdf")
 
     def _ask_save_path(self, document: Document) -> Path | None:
         filters = {

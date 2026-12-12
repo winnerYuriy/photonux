@@ -28,6 +28,21 @@ def install_translator(app: QApplication, language: str = DEFAULT_LANGUAGE) -> N
         app.installTranslator(qt_base)
 
 
+def smoke_print(window, pdf: Path) -> None:
+    """Надрукувати новий документ у PDF без діалогів (для перевірки збірки)."""
+    from PySide6.QtPrintSupport import QPrinterInfo
+
+    from photonux.core import print_layout as pl
+    from photonux.ui.new_dialog import NewDocumentParams
+
+    print("Принтери:", QPrinterInfo.availablePrinterNames(), flush=True)
+    canvas = window.create_document(NewDocumentParams())
+    canvas.document.print_settings = pl.PrintSettings(printer=pl.PDF_PRINTER,
+                                                         fit_media=True)
+    window._ask_pdf_path = lambda document: pdf
+    window.print_one_copy()
+
+
 def main() -> int:
     from photonux import __version__
 
@@ -61,6 +76,10 @@ def main() -> int:
     if os.environ.get("PHOTONUX_SMOKE_TEST") == "1":
         # Швидка перевірка, що програма запускається (використовується при збірці AppImage)
         def finish() -> None:
+            pdf = os.environ.get("PHOTONUX_SMOKE_PDF")
+            if pdf:
+                # Перевірка друку в зібраній програмі: модуль друку Qt і «Друк у PDF»
+                smoke_print(window, Path(pdf))
             print("Photonux smoke test OK", flush=True)
             app.quit()
 
