@@ -289,6 +289,66 @@ class BrushOptions(ToolOptions):
             _set_check(self.airbrush, brush.airbrush)
 
 
+class CloneOptions(ToolOptions):
+    """Штамп, як у CS5: пензель, кнопка палітри «Джерело клонування», режим,
+    непрозорість, натиск, аерограф, «Вирівн.», «Зразок»."""
+
+    brush_panel_requested = Signal()
+    clone_source_requested = Signal()
+
+    def build(self) -> None:
+        brush = self.settings.clone_stamp
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self.brush_button = QToolButton(self)
+        self.brush_button.setIcon(icon("brush_panel"))
+        self.brush_button.setAutoRaise(True)
+        self.brush_button.setToolTip(self.tr("Toggle the Brush panel"))
+        self.brush_button.clicked.connect(self.brush_panel_requested.emit)
+        self.row.addWidget(self.brush_button)
+        self.source_button = QToolButton(self)
+        self.source_button.setIcon(icon("clone_source"))
+        self.source_button.setAutoRaise(True)
+        self.source_button.setToolTip(self.tr("Toggle the Clone Source panel"))
+        self.source_button.clicked.connect(self.clone_source_requested.emit)
+        self.row.addWidget(self.source_button)
+        self._label(self.tr("Mode:"))
+        self.mode = blend_combo(self)
+        self.mode.activated.connect(lambda i: setattr(brush, "mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self.opacity = SliderPopupField(self.tr("Opacity:"), 1, 100, "%", self)
+        self.opacity.value_changed.connect(lambda v: setattr(brush, "opacity", v / 100))
+        self.row.addWidget(self.opacity)
+        self.flow = SliderPopupField(self.tr("Flow:"), 1, 100, "%", self)
+        self.flow.value_changed.connect(lambda v: setattr(brush, "flow", v / 100))
+        self.row.addWidget(self.flow)
+        self.airbrush = airbrush_button(self, brush)
+        self.row.addWidget(self.airbrush)
+        self.aligned = QCheckBox(self.tr("Aligned"), self)
+        self.aligned.toggled.connect(lambda on: setattr(self.settings, "clone_aligned", on))
+        self.row.addWidget(self.aligned)
+        self._label(self.tr("Sample:"))
+        self.sample = QComboBox(self)
+        self.sample.addItem(self.tr("Current Layer"), "current")
+        self.sample.addItem(self.tr("Current & Below"), "current_below")
+        self.sample.addItem(self.tr("All Layers"), "all")
+        self.sample.activated.connect(
+            lambda i: setattr(self.settings, "clone_sample", self.sample.itemData(i)))
+        self.row.addWidget(self.sample)
+
+    def refresh(self) -> None:
+        brush = self.settings.clone_stamp
+        self.picker.refresh()
+        _set_combo(self.mode, brush.mode)
+        self.opacity.set_value(round(brush.opacity * 100))
+        self.flow.set_value(round(brush.flow * 100))
+        _set_check(self.airbrush, brush.airbrush)
+        _set_check(self.aligned, self.settings.clone_aligned)
+        _set_combo(self.sample, self.settings.clone_sample)
+
+
 class EraserOptions(ToolOptions):
     """Гумка: пензель, режим (Пензель / Олівець / Блок), непрозорість, натиск."""
 
@@ -735,6 +795,7 @@ OPTIONS_CLASSES = {
     "polygonal_lasso": SelectionOptions,
     "brush": BrushOptions,
     "pencil": BrushOptions,
+    "clone_stamp": CloneOptions,
     "eraser": EraserOptions,
     "paint_bucket": FillOptions,
     "eyedropper": EyedropperOptions,

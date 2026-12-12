@@ -355,6 +355,8 @@ class CanvasView(QGraphicsView):
             self._cursor_area(self._mouse_doc)
             self._mouse_doc = pos
             self._cursor_area(pos)
+            if self.controller.needs_full_repaint():
+                self.viewport().update()
             self.controller.move(self, pos.x(), pos.y(), event.modifiers(), self._pressed)
             return
         super().mouseMoveEvent(event)

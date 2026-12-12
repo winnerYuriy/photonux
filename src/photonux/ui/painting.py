@@ -16,6 +16,7 @@ from photonux.core.mask_tools import move_blocked, new_mover
 from photonux.core.move import auto_select_layer
 from photonux.core.selection import SelectCommand, snap_45
 from photonux.core.sample import sample_color
+from photonux.ui.cloning import CloneHandler
 from photonux.ui.cropping import CropHandler
 from photonux.ui.selecting import SELECTION_TOOLS, SelectionHandler
 from photonux.ui.transforming import TransformHandler
@@ -25,6 +26,7 @@ STEP_NAMES = {
     "brush": QT_TRANSLATE_NOOP("Commands", "Brush Tool"),
     "pencil": QT_TRANSLATE_NOOP("Commands", "Pencil"),
     "eraser": QT_TRANSLATE_NOOP("Commands", "Eraser"),
+    "clone_stamp": QT_TRANSLATE_NOOP("Commands", "Clone Stamp"),
     "paint_bucket": QT_TRANSLATE_NOOP("Commands", "Paint Bucket"),
 }
 
@@ -32,9 +34,9 @@ LOCKED_MESSAGE = QT_TRANSLATE_NOOP("Painting", "Could not use the %1 because the
 HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
                                    "Could not use the %1 because the target layer is hidden.")
 
-BRUSH_TOOLS = ("brush", "pencil", "eraser")
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
-TEMP_MOVE_TOOLS = ("brush", "pencil", "eraser", "paint_bucket", "eyedropper",
+TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso")
 ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
@@ -56,6 +58,7 @@ class ToolController:
         self.selecting = SelectionHandler(window)
         self.cropping = CropHandler(window)
         self.transforming = TransformHandler(window)
+        self.cloning = CloneHandler(window)
         self.mover = None          # тягнемо інструментом «Переміщення»
         self._move_start: tuple[float, float] | None = None
         # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
@@ -100,6 +103,10 @@ class ToolController:
             self.selecting.press(canvas, tool, x, y, modifiers)
             return
         alt = bool(modifiers & Qt.AltModifier)
+        if tool == "clone_stamp" and alt:
+            # Alt+клік штампом — точка джерела (а не піпетка)
+            self.cloning.set_source(canvas, x, y)
+            return
         if tool == "eyedropper" or (alt and tool in PAINT_TOOLS):
             # Alt з пензлем чи заливкою — тимчасова піпетка (як у CS5).
             # Піпеткою Alt+клік бере фоновий колір.
@@ -256,6 +263,12 @@ class ToolController:
             self.cropping.draw_overlay(canvas, painter)
         if self.tool_id in SELECTION_TOOLS:
             self.selecting.draw_overlay(canvas, painter, self.tool_id, modifiers)
+        if self.tool_id == "clone_stamp":
+            self.cloning.draw_overlay(canvas, painter, self.stroke)
+
+    def needs_full_repaint(self) -> bool:
+        """Рух миші змінює не лише коло пензля (накладання й хрестик штампа)."""
+        return self.tool_id == "clone_stamp" and self.cloning.source.is_set
 
     def tool_changed(self) -> None:
         """Інший інструмент — незавершена побудова скасовується, трансформування
@@ -300,12 +313,24 @@ class ToolController:
                     under, target = tuple(layer.pixels[iy, ix, :3]), tuple(color)
                 if under == target:
                     color = colors.background
+        if tool == "clone_stamp":
+            last = getattr(canvas, "last_paint_point", None)
+            start = last if (shift and last is not None) else (x, y)
+            self.stroke = self.cloning.new_stroke(canvas, *start)
+            if self.stroke is None:
+                return
+            self._continue_stroke(canvas, tool, x, y, shift)
+            return
         # По масці малюємо тим самим пензлем, але відтінками сірого
         stroke_class = MaskStroke if current_mask(doc) is not None else Stroke
         self.stroke = stroke_class(doc, doc.active, color,
                                    self.window.tool_settings.brush_for(tool),
                                    erase=(tool == "eraser"), background_color=colors.background,
                                    selection=doc.selection)
+        self._continue_stroke(canvas, tool, x, y, shift)
+
+    def _continue_stroke(self, canvas, tool: str, x: float, y: float, shift: bool) -> None:
+        """Перші відбитки нового мазка (Shift+клік — лінія від попередньої точки)."""
         self.stroke_tool = tool
         last = getattr(canvas, "last_paint_point", None)
         if shift and last is not None:

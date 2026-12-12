@@ -44,6 +44,7 @@ from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.layers_panel import LayersPanel
+from photonux.ui.clone_source_panel import CloneSourcePanel
 from photonux.ui.masks_panel import MasksPanel
 from photonux.ui.quick_mask_dialog import QuickMaskDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
@@ -57,7 +58,8 @@ PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
-LAYOUT_VERSION = 3  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»
+LAYOUT_VERSION = 4  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»;
+# 4 — «Джерело клонування»
 
 MAX_RECENT_FILES = 10
 
@@ -256,6 +258,9 @@ class MainWindow(QMainWindow):
         transform.commit_requested.connect(lambda: self.tool_controller.transforming.commit())
         transform.cancel_requested.connect(lambda: self.tool_controller.transforming.cancel())
         transform.edited.connect(self._update_canvas_overlay)
+        clone = self.options_bar.panels["clone_stamp"]
+        clone.brush_panel_requested.connect(lambda: self.toggle_brush_panel())
+        clone.clone_source_requested.connect(lambda: self.toggle_clone_panel())
         crop.commit_requested.connect(lambda: self._crop_action(commit=True))
         crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
         self.addToolBar(Qt.TopToolBarArea, self.options_bar)
@@ -329,8 +334,14 @@ class MainWindow(QMainWindow):
         self.brush_presets_dock = self._make_dock(
             "brush_presets_dock", self.tr("Brush Presets"), self.brush_presets_panel,
             Qt.RightDockWidgetArea)
+        # «Джерело клонування» — вкладка тієї ж групи (як у CS5 поруч з «Пензлем»)
+        self.clone_panel = CloneSourcePanel(self.tool_settings)
+        self.clone_panel.changed.connect(self._update_canvas_overlay)
+        self.clone_dock = self._make_dock(
+            "clone_dock", self.tr("Clone Source"), self.clone_panel, Qt.RightDockWidgetArea)
         self.tabifyDockWidget(self.history_dock, self.brush_dock)
         self.tabifyDockWidget(self.history_dock, self.brush_presets_dock)
+        self.tabifyDockWidget(self.history_dock, self.clone_dock)
         self.history_dock.raise_()
         self.brush_panel.presets_requested.connect(lambda: self._show_dock(
             self.brush_presets_dock))
@@ -347,11 +358,25 @@ class MainWindow(QMainWindow):
 
     def right_docks(self) -> list[QDockWidget]:
         return [self.color_dock, self.swatches_dock, self.history_dock, self.brush_dock,
-                self.brush_presets_dock, self.masks_dock, self.layers_dock]
+                self.brush_presets_dock, self.clone_dock, self.masks_dock, self.layers_dock]
 
     def _show_dock(self, dock: QDockWidget) -> None:
         dock.show()
         dock.raise_()
+
+    def toggle_clone_panel(self) -> None:
+        """Кнопка штампа на панелі параметрів — показати або сховати «Джерело клонування»."""
+        if self.clone_dock.isVisible() and not self.clone_dock.visibleRegion().isEmpty():
+            self.clone_dock.hide()
+        else:
+            self._show_dock(self.clone_dock)
+
+    def clone_source_changed(self) -> None:
+        """Джерело штампа задано або змінено — оновити палітру й накладання."""
+        panel = getattr(self, "clone_panel", None)
+        if panel is not None:
+            panel.refresh()
+        self._update_canvas_overlay()
 
     def toggle_brush_panel(self) -> None:
         """F5 — показати або сховати палітру «Пензель», як у CS5."""
