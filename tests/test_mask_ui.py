@@ -130,15 +130,14 @@ def test_link_button_unlinks(window):
 
 def test_layer_menu_mask_items(window):
     canvas, layer = masked(window)
-    window._update_layer_menu()
+    window.update_actions()
     actions = window.menu_actions
     assert not actions["mask_reveal_all"].isEnabled()   # маска вже є
     assert actions["mask_apply"].isEnabled()
     assert actions["mask_toggle_enabled"].text() == "&Вимкнути"
     window.mask_toggle_enabled()
-    window._update_layer_menu()
+    window.update_actions()
     assert actions["mask_toggle_enabled"].text() == "&Увімкнути"
-    window._enable_layer_menu()
     window.mask_apply()
     assert canvas.document.layers[1].mask is None
     assert canvas.history.names()[-1] == "Застосувати маску шару"

@@ -161,11 +161,12 @@ def test_layer_menu_shortcuts(window):
 
 def test_layer_menu_disables_impossible_items(window):
     new_doc(window)
-    window._update_layer_menu()
+    window.update_actions()
     assert not window.menu_actions["merge_down"].isEnabled()
     assert not window.menu_actions["delete_layer"].isEnabled()
     assert window.menu_actions["new_layer"].isEnabled()
-    window._enable_layer_menu()
+    # Як у CS5: сірий пункт лишається сірим і для гарячої клавіші, доки стан не зміниться
+    window.new_layer()
     assert window.menu_actions["merge_down"].isEnabled()
 
 
