@@ -28,62 +28,62 @@
         <translation>Сірий</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="673" />
+        <location filename="../core/adjust.py" line="676" />
         <source>Increase Contrast (RGB)</source>
         <translation>Підсилити контраст (RGB)</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="675" />
+        <location filename="../core/adjust.py" line="678" />
         <source>Strong Contrast (RGB)</source>
         <translation>Сильний контраст (RGB)</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="677" />
+        <location filename="../core/adjust.py" line="680" />
         <source>Lighter (RGB)</source>
         <translation>Світліше (RGB)</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="679" />
+        <location filename="../core/adjust.py" line="682" />
         <source>Darker (RGB)</source>
         <translation>Темніше (RGB)</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="681" />
+        <location filename="../core/adjust.py" line="684" />
         <source>Negative (RGB)</source>
         <translation>Негатив (RGB)</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="683" />
+        <location filename="../core/adjust.py" line="686" />
         <source>Warmer</source>
         <translation>Тепліше</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="685" />
+        <location filename="../core/adjust.py" line="688" />
         <source>Cooler</source>
         <translation>Холодніше</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="697" />
+        <location filename="../core/adjust.py" line="700" />
         <source>Increase Contrast</source>
         <translation>Підсилити контраст</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="698" />
+        <location filename="../core/adjust.py" line="701" />
         <source>Lighten Shadows</source>
         <translation>Освітлити тіні</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="699" />
+        <location filename="../core/adjust.py" line="702" />
         <source>Darken Midtones</source>
         <translation>Затемнити середні тони</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="700" />
+        <location filename="../core/adjust.py" line="703" />
         <source>Lighter</source>
         <translation>Світліше</translation>
     </message>
     <message>
-        <location filename="../core/adjust.py" line="701" />
+        <location filename="../core/adjust.py" line="704" />
         <source>Darker</source>
         <translation>Темніше</translation>
     </message>
@@ -940,6 +940,87 @@
     </message>
 </context>
 <context>
+    <name>CanvasSizeDialog</name>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="286" />
+        <source>Foreground</source>
+        <translation>Основний колір</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="287" />
+        <source>Background</source>
+        <translation>Фоновий колір</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="288" />
+        <source>White</source>
+        <translation>Білий</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="289" />
+        <source>Black</source>
+        <translation>Чорний</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="290" />
+        <source>Gray</source>
+        <translation>Сірий</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="291" />
+        <source>Other...</source>
+        <translation>Інший...</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="301" />
+        <source>Canvas Size</source>
+        <translation>Розмір полотна</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="310" />
+        <source>Current Size: %1</source>
+        <translation>Поточний розмір: %1</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="318" />
+        <location filename="../ui/image_size_dialog.py" line="343" />
+        <source>Width:</source>
+        <translation>Ширина:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="320" />
+        <location filename="../ui/image_size_dialog.py" line="346" />
+        <source>Height:</source>
+        <translation>Висота:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="329" />
+        <source>Relative</source>
+        <translation>Відносно</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="350" />
+        <source>Anchor:</source>
+        <translation>Розташування:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="366" />
+        <source>Canvas extension color:</source>
+        <translation>Колір розширення полотна:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="423" />
+        <location filename="../ui/image_size_dialog.py" line="442" />
+        <source>New Size: %1</source>
+        <translation>Новий розмір: %1</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="500" />
+        <source>The new canvas size is smaller than the current canvas size; some clipping will occur.</source>
+        <translation>Новий розмір полотна менший за поточний; частину зображення буде обрізано.</translation>
+    </message>
+</context>
+<context>
     <name>Channels</name>
     <message>
         <location filename="../core/quick_mask.py" line="25" />
@@ -1346,12 +1427,12 @@
         <translation>Інверсія</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1007" />
+        <location filename="../ui/main_window.py" line="1041" />
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1035" />
+        <location filename="../ui/main_window.py" line="1069" />
         <source>Fill</source>
         <translation>Заливка</translation>
     </message>
@@ -1480,6 +1561,16 @@
         <location filename="../core/hue_sat.py" line="27" />
         <source>Hue/Saturation</source>
         <translation>Відтінок/насиченість</translation>
+    </message>
+    <message>
+        <location filename="../core/resize.py" line="24" />
+        <source>Image Size</source>
+        <translation>Розмір зображення</translation>
+    </message>
+    <message>
+        <location filename="../core/resize.py" line="25" />
+        <source>Canvas Size</source>
+        <translation>Розмір полотна</translation>
     </message>
 </context>
 <context>
@@ -1858,6 +1949,71 @@
         <location filename="../ui/hue_sat_dialog.py" line="173" />
         <source>Colorize</source>
         <translation>Тонування</translation>
+    </message>
+</context>
+<context>
+    <name>ImageSizeDialog</name>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="33" />
+        <source>%1K</source>
+        <translation>%1 КБ</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="35" />
+        <source>%1M</source>
+        <translation>%1 МБ</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="62" />
+        <source>Image Size</source>
+        <translation>Розмір зображення</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="75" />
+        <location filename="../ui/image_size_dialog.py" line="98" />
+        <source>Width:</source>
+        <translation>Ширина:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="78" />
+        <location filename="../ui/image_size_dialog.py" line="101" />
+        <source>Height:</source>
+        <translation>Висота:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="84" />
+        <source>Document Size:</source>
+        <translation>Розмір документа:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="104" />
+        <source>Resolution:</source>
+        <translation>Роздільна здатність:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="110" />
+        <source>Scale Styles</source>
+        <translation>Масштабувати стилі</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="113" />
+        <source>Constrain Proportions</source>
+        <translation>Зберігати пропорції</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="116" />
+        <source>Resample Image:</source>
+        <translation>Інтерполяція:</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="197" />
+        <source>Pixel Dimensions: %1</source>
+        <translation>Розмірність у пікселях: %1</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="199" />
+        <source>Pixel Dimensions: %1 (was %2)</source>
+        <translation>Розмірність у пікселях: %1 (було %2)</translation>
     </message>
 </context>
 <context>
@@ -2666,27 +2822,32 @@
         <translation>Не вдалося виконати запит: цільовий шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1231" />
+        <location filename="../ui/main_window.py" line="1018" />
+        <source>Select canvas extension color:</source>
+        <translation>Виберіть колір розширення полотна:</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="1265" />
         <source>%1, Layer Mask</source>
         <translation>%1, Маска шару</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1429" />
+        <location filename="../ui/main_window.py" line="1463" />
         <source>%1 × %2 px</source>
         <translation>%1 × %2 пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1455" />
+        <location filename="../ui/main_window.py" line="1489" />
         <source>Photonux %1 — raster image editor for Linux.</source>
         <translation>Photonux %1 — растровий графічний редактор для Linux.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1456" />
+        <location filename="../ui/main_window.py" line="1490" />
         <source>Icons: Tabler Icons (MIT License).</source>
         <translation>Іконки: Tabler Icons (ліцензія MIT).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1459" />
+        <location filename="../ui/main_window.py" line="1493" />
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
@@ -2933,6 +3094,34 @@
         <location filename="../ui/quick_mask_dialog.py" line="58" />
         <source>Select quick mask color:</source>
         <translation>Виберіть колір швидкої маски:</translation>
+    </message>
+</context>
+<context>
+    <name>Resize</name>
+    <message>
+        <location filename="../core/resize.py" line="34" />
+        <source>Nearest Neighbor (preserve hard edges)</source>
+        <translation>За сусідніми пікселями (чіткі краї)</translation>
+    </message>
+    <message>
+        <location filename="../core/resize.py" line="35" />
+        <source>Bilinear</source>
+        <translation>Білінійна</translation>
+    </message>
+    <message>
+        <location filename="../core/resize.py" line="36" />
+        <source>Bicubic (best for smooth gradients)</source>
+        <translation>Бікубічна (для плавних градієнтів)</translation>
+    </message>
+    <message>
+        <location filename="../core/resize.py" line="37" />
+        <source>Bicubic Smoother (best for enlargement)</source>
+        <translation>Бікубічна, плавніша (для збільшення)</translation>
+    </message>
+    <message>
+        <location filename="../core/resize.py" line="38" />
+        <source>Bicubic Sharper (best for reduction)</source>
+        <translation>Бікубічна, чіткіша (для зменшення)</translation>
     </message>
 </context>
 <context>
@@ -3639,6 +3828,54 @@
         <location filename="../ui/tool_options.py" line="756" />
         <source>Commit transform (Return)</source>
         <translation>Застосувати трансформування (Enter)</translation>
+    </message>
+</context>
+<context>
+    <name>Units</name>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="17" />
+        <source>percent</source>
+        <translation>відсотки</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="18" />
+        <source>pixels</source>
+        <translation>пікселі</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="19" />
+        <source>inches</source>
+        <translation>дюйми</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="20" />
+        <source>cm</source>
+        <translation>см</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="21" />
+        <source>mm</source>
+        <translation>мм</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="22" />
+        <source>points</source>
+        <translation>пункти</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="23" />
+        <source>picas</source>
+        <translation>піки</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="25" />
+        <source>pixels/inch</source>
+        <translation>пікселі/дюйм</translation>
+    </message>
+    <message>
+        <location filename="../ui/image_size_dialog.py" line="26" />
+        <source>pixels/cm</source>
+        <translation>пікселі/см</translation>
     </message>
 </context>
 </TS>
