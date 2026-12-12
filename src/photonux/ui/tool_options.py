@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QCoreApplication, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QMenu, QSlider, QSpinBox,
-    QToolButton, QWidget, QWidgetAction,
+    QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QListView, QListWidget,
+    QListWidgetItem, QMenu, QSlider, QSpinBox, QToolButton, QWidget, QWidgetAction,
 )
 
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED, PAINT_ONLY_MODES
 from photonux.core.brush import MAX_SIZE
 from photonux.core.sample import SAMPLE_SIZES
 from photonux.core.tool_settings import ToolSettings
+from photonux.ui.icons import icon
 
 
 class SliderPopupField(QWidget):
@@ -110,6 +112,17 @@ class BrushPicker(QToolButton):
         form.addRow(self.tr("Size:"), size_row)
         self.hard_label = QLabel(self.tr("Hardness:"), box)
         form.addRow(self.hard_label, hard_row)
+        # Список наборів пензлів (як у CS5 — під повзунками)
+        self.presets = None
+        self.preset_list = QListWidget(box)
+        self.preset_list.setViewMode(QListView.IconMode)
+        self.preset_list.setIconSize(QSize(32, 32))
+        self.preset_list.setGridSize(QSize(44, 50))
+        self.preset_list.setMovement(QListView.Static)
+        self.preset_list.setResizeMode(QListView.Adjust)
+        self.preset_list.setFixedSize(300, 180)
+        self.preset_list.itemClicked.connect(self._preset_chosen)
+        form.addRow(self.preset_list)
         menu = QMenu(self)
         action = QWidgetAction(menu)
         action.setDefaultWidget(box)
@@ -123,6 +136,28 @@ class BrushPicker(QToolButton):
     def bind(self, settings) -> None:
         self.settings = settings
         self.refresh()
+
+    def set_presets(self, presets) -> None:
+        """Показати набори пензлів (core.brush_presets.PresetList) у спадному вікні."""
+        self.presets = presets
+        presets.add_listener(self._fill_presets)
+        self._fill_presets()
+
+    def _fill_presets(self) -> None:
+        from photonux.ui.brush_panel import preset_title, tip_image
+        self.preset_list.clear()
+        for preset in self.presets.presets:
+            item = QListWidgetItem(QIcon(QPixmap.fromImage(tip_image(preset.settings, 32))),
+                                   str(preset.settings.size))
+            item.setToolTip(f"{preset_title(preset.name)} {preset.settings.size}")
+            self.preset_list.addItem(item)
+
+    def _preset_chosen(self, item) -> None:
+        if self.settings is None or self.presets is None:
+            return
+        self.settings.copy_from(self.presets[self.preset_list.row(item)].settings)
+        self.refresh()
+        self.changed.emit()
 
     def _set(self, **values) -> None:
         if self.settings is None:
@@ -173,6 +208,18 @@ def _set_check(check: QCheckBox, value: bool) -> None:
     check.blockSignals(True)
     check.setChecked(value)
     check.blockSignals(False)
+
+
+def airbrush_button(parent: QWidget, brush) -> QToolButton:
+    """Кнопка «Аерограф» (той самий прапорець, що й у палітрі «Пензель»)."""
+    button = QToolButton(parent)
+    button.setIcon(icon("airbrush"))
+    button.setCheckable(True)
+    button.setAutoRaise(True)
+    button.setToolTip(QCoreApplication.translate("ToolOptions",
+                                                 "Enable airbrush-style build-up effects"))
+    button.toggled.connect(lambda on: setattr(brush, "airbrush", on))
+    return button
 
 
 class ToolOptions(QWidget):
@@ -227,6 +274,8 @@ class BrushOptions(ToolOptions):
             self.flow = SliderPopupField(self.tr("Flow:"), 1, 100, "%", self)
             self.flow.value_changed.connect(lambda v: setattr(brush, "flow", v / 100))
             self.row.addWidget(self.flow)
+            self.airbrush = airbrush_button(self, brush)
+            self.row.addWidget(self.airbrush)
 
     def refresh(self) -> None:
         brush = self.settings.settings_for(self.tool_id)
@@ -237,6 +286,7 @@ class BrushOptions(ToolOptions):
             _set_check(self.auto_erase, self.settings.pencil_auto_erase)
         else:
             self.flow.set_value(round(brush.flow * 100))
+            _set_check(self.airbrush, brush.airbrush)
 
 
 class EraserOptions(ToolOptions):
@@ -261,10 +311,13 @@ class EraserOptions(ToolOptions):
         self.flow = SliderPopupField(self.tr("Flow:"), 1, 100, "%", self)
         self.flow.value_changed.connect(lambda v: setattr(brush, "flow", v / 100))
         self.row.addWidget(self.flow)
+        self.airbrush = airbrush_button(self, brush)
+        self.row.addWidget(self.airbrush)
 
     def _mode_chosen(self, index: int) -> None:
         self.settings.eraser_mode = self.mode.itemData(index)
         self.refresh()
+        self.picker.changed.emit()  # палітри «Пензель» у режимі «Блок» неактивні
 
     def refresh(self) -> None:
         brush = self.settings.eraser
@@ -273,10 +326,12 @@ class EraserOptions(ToolOptions):
         _set_combo(self.mode, mode)
         self.opacity.set_value(round(brush.opacity * 100))
         self.flow.set_value(round(brush.flow * 100))
+        _set_check(self.airbrush, brush.airbrush)
         # Як у CS5: у режимі «Блок» немає пензля й непрозорості, натиск — лише для «Пензля»
         self.picker.setEnabled(mode != "block")
         self.opacity.setEnabled(mode != "block")
         self.flow.setEnabled(mode == "brush")
+        self.airbrush.setEnabled(mode == "brush")
 
 
 class FillOptions(ToolOptions):

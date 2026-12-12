@@ -51,9 +51,10 @@ class ToolSettings:
         settings = self.settings_for(tool_id)
         if tool_id == "eraser":
             if self.eraser_mode == "block":
-                return replace(settings, block=True, pencil=False, size=16, flow=1.0)
+                return replace(settings, block=True, pencil=False, size=16, flow=1.0,
+                               airbrush=False)
             if self.eraser_mode == "pencil":
-                return replace(settings, pencil=True, block=False, flow=1.0)
+                return replace(settings, pencil=True, block=False, flow=1.0, airbrush=False)
             return replace(settings, pencil=False, block=False)
         return replace(settings)
 
