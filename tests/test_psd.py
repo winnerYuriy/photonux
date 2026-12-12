@@ -176,7 +176,7 @@ def test_classify_kinds():
     assert psdio.classify(layers.SmartObjectLayer) == ("raster", psdio.NOTE_SMART)
     assert psdio.classify(layers.ShapeLayer) == ("raster", psdio.NOTE_SHAPES)
     assert psdio.classify(adjustments.SolidColorFill) == ("raster", psdio.NOTE_SHAPES)
-    assert psdio.classify(adjustments.Curves) == ("skip", psdio.NOTE_ADJUSTMENTS)
+    assert psdio.classify(adjustments.Curves) == ("adjustment", None)   # етап 8б
     assert psdio.classify(layers.PixelLayer) == ("pixels", None)
 
 
