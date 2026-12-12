@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer
 
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill
@@ -27,6 +27,7 @@ HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
                                    "Could not use the %1 because the target layer is hidden.")
 
 BRUSH_TOOLS = ("brush", "pencil", "eraser")
+AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
 PAINT_TOOLS = BRUSH_TOOLS + ("paint_bucket",)
 
 
@@ -42,6 +43,11 @@ class ToolController:
         self.stroke_tool: str | None = None
         self.sampling = False   # тягнемо піпетку (або Alt з пензлем)
         self.selecting = SelectionHandler(window)
+        # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
+        self.airbrush_timer = QTimer()
+        self.airbrush_timer.setInterval(AIRBRUSH_INTERVAL)
+        self.airbrush_timer.timeout.connect(self._airbrush_tick)
+        self._stroke_canvas = None
 
     @property
     def tool_id(self) -> str:
@@ -97,10 +103,14 @@ class ToolController:
             self.selecting.release(canvas, self.tool_id, x, y, modifiers)
             return
         self.sampling = False
+        self.airbrush_timer.stop()
         if self.stroke is None:
             return
         stroke, self.stroke = self.stroke, None
         canvas.last_paint_point = (x, y)
+        rect = stroke.flush()     # кінець згладженого мазка
+        if rect is not None:
+            canvas.update_doc_rect(rect)
         command = stroke.finish(STEP_NAMES[self.stroke_tool])
         if command is not None:
             canvas.history.push(command)
@@ -163,6 +173,17 @@ class ToolController:
             rect = self.stroke.changed_rect()
         if rect is not None:
             canvas.update_doc_rect(rect)
+        if self.stroke.settings.airbrush and tool != "pencil":
+            self._stroke_canvas = canvas
+            self.airbrush_timer.start()
+
+    def _airbrush_tick(self) -> None:
+        if self.stroke is None:
+            self.airbrush_timer.stop()
+            return
+        rect = self.stroke.airbrush_tick()
+        if rect is not None and self._stroke_canvas is not None:
+            self._stroke_canvas.update_doc_rect(rect)
 
     def _fill(self, canvas, x: float, y: float) -> None:
         if not self._can_paint(canvas):
