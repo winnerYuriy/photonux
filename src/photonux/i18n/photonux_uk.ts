@@ -3577,7 +3577,7 @@ Save anyway?</source>
     <message>
         <location filename="../ui/cloning.py" line="28" />
         <source>Could not use the healing brush because the area to clone has not been defined (Alt-click to define a source point).</source>
-        <translation>Не вдалося використати відновлювальний пензель, бо ділянку для клонування не визначено (Alt+клік задає точку джерела).</translation>
+        <translation>Неможливо скористатися відновлювальним пензлем: не задано ділянку для клонування (щоб задати точку джерела, клацніть з Alt).</translation>
     </message>
 </context>
 <context>
