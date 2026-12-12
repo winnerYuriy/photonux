@@ -337,54 +337,59 @@ def _box_blur(a: np.ndarray, radius: int) -> np.ndarray:
 
 def patch_command(doc: Document, index: int, mask: np.ndarray, dx: int, dy: int,
                   mode: str, transparent: bool, image: np.ndarray | None = None,
-                  name: str = PATCH_NAME) -> PatchCommand | None:
+                  name: str = PATCH_NAME, origin: tuple[int, int] = (0, 0)
+                  ) -> PatchCommand | None:
     """Крок історії «Латка» (документ не змінюється, доки команду не виконано).
 
-    mask — виділення (0…1, розмір документа); (dx, dy) — куди його перетягнули.
+    mask — виділення (0…1), його лівий верхній кут — origin у документі;
+    (dx, dy) — куди виділення перетягнули.
     «Джерело»: виділене лагодимо пікселями з місця, куди перетягнули.
     «Призначення»: виділене переносимо туди, куди перетягнули, і зшиваємо там.
     «Прозора»: з латки береться лише фактура, а не її власний вигляд.
     """
     layer = doc.layers[index]
-    h, w = mask.shape
+    H, W = layer.pixels.shape[:2]
     image = layer.pixels if image is None else image
     rgb = image[..., :3]
+    ox, oy = origin
     if mode == PATCH_DESTINATION:
-        region_mask = _shift(mask, dx, dy)
-        sx, sy = -dx, -dy
+        ox, oy = ox + dx, oy + dy          # лагодимо там, куди перетягнули
+        sx, sy = -dx, -dy                  # пікселі — з виділеного місця
     else:
-        region_mask = mask
         sx, sy = dx, dy
-    ys, xs = np.nonzero(region_mask > 0)
+    ys, xs = np.nonzero(mask > 0)
     if ys.size == 0:
         return None
-    x0, y0 = max(0, int(xs.min()) - MARGIN), max(0, int(ys.min()) - MARGIN)
-    x1, y1 = min(w, int(xs.max()) + 1 + MARGIN), min(h, int(ys.max()) + 1 + MARGIN)
+    x0, y0 = max(0, ox + int(xs.min()) - MARGIN), max(0, oy + int(ys.min()) - MARGIN)
+    x1, y1 = min(W, ox + int(xs.max()) + 1 + MARGIN), min(H, oy + int(ys.max()) + 1 + MARGIN)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    # Маска в прямокутнику (x0, y0)–(x1, y1)
+    weight = _crop(mask[..., None].astype(np.float32), x0 - ox, y0 - oy, x1 - x0, y1 - y0,
+                   np.zeros((y1 - y0, x1 - x0, 1), np.float32))[..., 0]
     target = rgb[y0:y1, x0:x1].astype(np.float32)
-    source = _shift(rgb.astype(np.float32), -sx, -sy, fill=np.nan)[y0:y1, x0:x1]
-    source = np.where(np.isnan(source), target, source)
+    source = _crop(rgb, x0 + sx, y0 + sy, x1 - x0, y1 - y0, target)
     if transparent:
         source = target + (source - _box_blur(source, 4))
-    region = region_mask[y0:y1, x0:x1] > 0
+    region = weight > 0
     healed = heal(target, source, region)
     before = layer.pixels[y0:y1, x0:x1].copy()
     after = before.copy()
     keep_alpha = layer.is_background or layer.lock_transparency
-    apply_color(before, after, region_mask[y0:y1, x0:x1].astype(np.float32),
-                healed / 255.0, "normal", keep_alpha, False)
+    apply_color(before, after, weight, healed / 255.0, "normal", keep_alpha, False)
     if np.array_equal(before, after):
         return None
     return PatchCommand(name, index, x0, y0, before, after)
 
 
-def _shift(a: np.ndarray, dx: int, dy: int, fill=0) -> np.ndarray:
-    """out[y, x] = a[y − dy, x − dx]; поза межами — fill."""
-    out = np.full_like(a, fill)
-    h, w = a.shape[:2]
-    sx0, sy0 = max(0, -dx), max(0, -dy)
-    sx1, sy1 = min(w, w - dx), min(h, h - dy)
-    if sx1 > sx0 and sy1 > sy0:
-        out[sy0 + dy:sy1 + dy, sx0 + dx:sx1 + dx] = a[sy0:sy1, sx0:sx1]
+def _crop(rgb: np.ndarray, x: int, y: int, w: int, h: int, fallback: np.ndarray) -> np.ndarray:
+    """Прямокутник w × h з rgb від (x, y) як float; за межами документа — fallback."""
+    out = fallback.copy()
+    H, W = rgb.shape[:2]
+    cx0, cy0 = max(0, x), max(0, y)
+    cx1, cy1 = min(W, x + w), min(H, y + h)
+    if cx1 > cx0 and cy1 > cy0:
+        out[cy0 - y:cy1 - y, cx0 - x:cx1 - x] = rgb[cy0:cy1, cx0:cx1]
     return out
 
 

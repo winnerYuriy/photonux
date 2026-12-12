@@ -299,6 +299,7 @@ class ToolController:
             self.cloning.draw_overlay(canvas, painter, self.stroke, self.tool_id)
         if self.tool_id == "patch":
             self.selecting.draw_overlay(canvas, painter, "lasso", modifiers)
+            self.healing.draw_patch_overlay(canvas, painter)
 
     def needs_full_repaint(self) -> bool:
         """Рух миші змінює не лише коло пензля (накладання й хрестик штампа)."""
