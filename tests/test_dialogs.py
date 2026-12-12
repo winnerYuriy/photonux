@@ -1,6 +1,7 @@
 """Тести діалогів «Новий» і «Параметри JPG» та палітри «Історія»."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QLocale, Qt
+from PySide6.QtTest import QTest
 
 from photonux.core.commands import RotateCommand
 from photonux.core.document import Background, Document
@@ -82,3 +83,50 @@ def test_history_panel_rows_and_click(qtbot):
     assert panel.currentRow() == 0
     # кроки після поточного показано блідими
     assert panel.item(2).foreground().color() != panel.item(0).foreground().color()
+
+
+def _type(spin, text):
+    spin.lineEdit().selectAll()
+    QTest.keyClicks(spin.lineEdit(), text)
+    QTest.keyClick(spin.lineEdit(), Qt.Key_Tab)
+
+
+def test_new_dialog_accepts_comma_and_point_as_decimal(qtbot):
+    """«20,5» і «20.5» — це 20,5 см у будь-якій мові системи (а не 205)."""
+    for locale in (QLocale(QLocale.English, QLocale.UnitedStates),
+                   QLocale(QLocale.Ukrainian, QLocale.Ukraine)):
+        dlg = NewDocumentDialog(background_color=(0, 0, 0), default_name="A")
+        qtbot.addWidget(dlg)
+        dlg.show()
+        dlg.width.setLocale(locale)
+        dlg.height.setLocale(locale)
+        dlg.set_unit("cm")
+        _type(dlg.width, "20,5")
+        _type(dlg.height, "10.25")
+        assert dlg.width.value() == 20.5, locale.name()
+        assert dlg.height.value() == 10.25, locale.name()
+
+
+def test_resolution_suffix_is_not_broken_by_decimal_fix(qtbot):
+    dlg = NewDocumentDialog(background_color=(0, 0, 0), default_name="A")
+    qtbot.addWidget(dlg)
+    dlg.show()
+    dlg.resolution.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
+    _type(dlg.resolution, "300,5")
+    assert dlg.resolution.value() == 300.5
+
+
+def test_image_size_fields_accept_comma_and_point(qtbot):
+    from photonux.ui.image_size_dialog import value_spin
+    from PySide6.QtWidgets import QWidget
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    spin = value_spin(parent, "w")
+    spin.setDecimals(2)
+    spin.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
+    parent.show()
+    spin.lineEdit().selectAll()
+    QTest.keyClicks(spin.lineEdit(), "20,5")
+    QTest.keyClick(spin.lineEdit(), Qt.Key_Return)  # без keyboardTracking значення приймається по Enter
+    assert spin.value() == 20.5
