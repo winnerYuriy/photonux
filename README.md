@@ -73,3 +73,5 @@ python3 -m venv .venv
 Технологія: Python + PySide6 (Qt). Цільова система: Fedora (KDE Plasma).
 
 Іконки: [Tabler Icons](https://tabler.io/icons), ліцензія MIT (`src/photonux/resources/icons/TABLER-LICENSE.txt`).
+
+Формули «Яскравість/контраст» і «Відтінок/насиченість» перенесено з [psd-tools](https://github.com/psd-tools/psd-tools), ліцензія MIT ([THIRD_PARTY.md](THIRD_PARTY.md)).
