@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Тип файлу .pnx, щоб система знала, що його відкриває Photonux -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-photonux">
+    <comment>Photonux image</comment>
+    <comment xml:lang="uk">Зображення Photonux</comment>
+    <glob pattern="*.pnx"/>
+  </mime-type>
+</mime-info>

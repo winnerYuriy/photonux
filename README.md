@@ -4,7 +4,35 @@
 
 ![Photonux, етап 1](docs/screenshots/stage-1.png)
 
-## Встановлення і запуск (Fedora)
+## Встановлення з AppImage (рекомендовано)
+
+1. Відкрийте сторінку [Releases](https://github.com/winnerYuriy/photonux/releases) і завантажте `Photonux-<версія>-x86_64.AppImage`.
+2. Зробіть файл виконуваним: у Dolphin — правий клік → «Властивості» → «Дозволи» → «Виконуваний», або в терміналі `chmod +x Photonux-*.AppImage`.
+3. Запустіть подвійним кліком.
+
+Python і бібліотеки вже всередині файлу, нічого додатково ставити не треба.
+
+**Ярлик у меню KDE** (один раз, після завантаження):
+
+```bash
+mkdir -p ~/Applications && mv ~/Downloads/Photonux-*.AppImage ~/Applications/
+cd ~/Applications
+./Photonux-*.AppImage --appimage-extract photonux.svg >/dev/null
+./Photonux-*.AppImage --appimage-extract photonux.desktop >/dev/null
+install -Dm644 squashfs-root/photonux.svg ~/.local/share/icons/hicolor/scalable/apps/photonux.svg
+sed "s|^Exec=.*|Exec=$(ls ~/Applications/Photonux-*.AppImage | tail -1) %F|" squashfs-root/photonux.desktop \
+  > ~/.local/share/applications/photonux.desktop
+rm -rf squashfs-root
+```
+
+(Або встановіть з Discover програму «Gear Lever» — вона робить те саме кліком.)
+
+## Новий випуск
+
+GitHub → Releases → «Draft a new release» → тег `v0.1.3` (наступний номер) → «Publish release». За кілька хвилин AppImage з'явиться у цьому випуску автоматично.
+Зібрати AppImage у себе: `scripts/build_appimage.sh` → `dist/`.
+
+## Запуск з коду (для розробки, Fedora)
 
 ```bash
 git clone git@github.com:winnerYuriy/photonux.git

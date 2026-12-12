@@ -14,3 +14,8 @@ ICON_DIR = Path(__file__).resolve().parent.parent / "resources" / "icons"
 def icon(name: str) -> QIcon:
     """Іконка за назвою файлу без розширення (наприклад, "brush")."""
     return QIcon(str(ICON_DIR / f"{name}.svg"))
+
+
+def app_icon() -> QIcon:
+    """Іконка самої програми (діафрагма з теплими пелюстками)."""
+    return icon("photonux")
