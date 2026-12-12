@@ -33,11 +33,25 @@ class History:
         self._saved_position: int | None = 0
         self._toggled = False
         self._listeners: list[Callable[[], None]] = []
+        # Викликаються перед кожною зміною історії (палітра «Коригування» дописує
+        # незбережені зміни коригувального шару окремим кроком)
+        self._before: list[Callable[[], None]] = []
 
     # --- підписка ---------------------------------------------------------
 
     def add_listener(self, callback: Callable[[], None]) -> None:
         self._listeners.append(callback)
+
+    def add_before_change(self, callback: Callable[[], None]) -> None:
+        self._before.append(callback)
+
+    def remove_before_change(self, callback: Callable[[], None]) -> None:
+        if callback in self._before:
+            self._before.remove(callback)
+
+    def _flush(self) -> None:
+        for callback in list(self._before):
+            callback()
 
     def _notify(self) -> None:
         for callback in self._listeners:
@@ -69,6 +83,7 @@ class History:
 
     def push(self, command: Command) -> None:
         """Виконати дію й додати її в історію."""
+        self._flush()
         command.do(self.doc)
         if self._saved_position is not None and self._saved_position > self.position:
             self._saved_position = None  # збережений стан більше недосяжний
@@ -100,18 +115,21 @@ class History:
 
     def undo(self) -> None:
         """Крок назад (Alt+Ctrl+Z)."""
+        self._flush()
         self._toggled = False
         self._step_back()
         self._notify()
 
     def redo(self) -> None:
         """Крок вперед (Shift+Ctrl+Z)."""
+        self._flush()
         self._toggled = False
         self._step_forward()
         self._notify()
 
     def toggle_undo(self) -> None:
         """Ctrl+Z як у CS5: скасувати останню дію, повторне натискання — повернути."""
+        self._flush()
         if self._toggled and self.can_redo():
             self._step_forward()
             self._toggled = False
@@ -141,6 +159,7 @@ class History:
 
     def jump_to(self, position: int) -> None:
         """Клік по рядку палітри «Історія»."""
+        self._flush()
         position = max(0, min(position, len(self.steps)))
         if position == 0:
             self._restore(self._snapshot)

@@ -12,6 +12,7 @@ import numpy as np
 from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 from photonux.core.document import Document
+from photonux.core.layer import empty_pixels
 
 
 class Command:
@@ -50,7 +51,11 @@ class RotateCommand(Command):
         # np.rot90 з k=-1 повертає за годинниковою стрілкою
         k = {90: -1, -90: 1, 180: 2}[degrees]
         for layer in doc.layers:
-            layer.pixels = np.ascontiguousarray(np.rot90(layer.pixels, k))
+            if layer.is_adjustment:   # коригувальний шар: лише новий розмір, без пам'яті
+                h, w = layer.pixels.shape[:2]
+                layer.pixels = empty_pixels(*((h, w) if k % 2 else (w, h)))
+            else:
+                layer.pixels = np.ascontiguousarray(np.rot90(layer.pixels, k))
             if layer.mask is not None:
                 layer.mask = np.ascontiguousarray(np.rot90(layer.mask, k))
             layer.touch_mask()
@@ -74,7 +79,8 @@ class FlipCommand(Command):
     def do(self, doc: Document) -> None:
         axis = 1 if self.horizontal else 0
         for layer in doc.layers:
-            layer.pixels = np.ascontiguousarray(np.flip(layer.pixels, axis))
+            if not layer.is_adjustment:
+                layer.pixels = np.ascontiguousarray(np.flip(layer.pixels, axis))
             if layer.mask is not None:
                 layer.mask = np.ascontiguousarray(np.flip(layer.mask, axis))
             layer.touch_mask()

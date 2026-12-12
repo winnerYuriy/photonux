@@ -141,7 +141,11 @@ def _key(layer):
     # Зміни пікселів «на місці» обробляються окремо (Layer.dirty), тому revision тут немає
     mask = None if layer.mask is None else (id(layer.mask), layer.mask_enabled,
                                             layer.mask_density, layer.mask_feather)
-    return (weakref.ref(layer.pixels), layer.visible, layer.opacity, layer.blend_mode, mask)
+    # Коригувальний шар: мітка параметрів (змінюються без Layer.dirty — плитки нижніх
+    # шарів лишаються в кеші, перераховується лише сама корекція)
+    adjustment = None if layer.adjustment is None else layer.adjustment.stamp
+    return (weakref.ref(layer.pixels), layer.visible, layer.opacity, layer.blend_mode, mask,
+            adjustment)
 
 
 def _same(a, b) -> bool:
@@ -312,10 +316,13 @@ class TileRenderer:
             for layer in subset:
                 if not (layer.visible and layer.opacity > 0):
                     continue
-                pixels = _level_pixels(layer, level)[y0:y1, x0:x1]
+                if layer.is_adjustment:
+                    pixels = layer.adjustment
+                else:
+                    pixels = _level_pixels(layer, level)[y0:y1, x0:x1]
                 mask = _level_mask(layer, level)
                 mask = None if mask is None else mask[y0:y1, x0:x1]
-                if preview and layer is layers[active]:
+                if preview and layer is layers[active] and not layer.is_adjustment:
                     if self.preview.target == "layer":
                         pixels = self.preview.apply(pixels, level, x0, y0)
                     elif mask is not None:

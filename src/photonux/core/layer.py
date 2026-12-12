@@ -32,6 +32,11 @@ def copy_name(name: str) -> str:
     return tr(COPY_NAME).replace("%1", name)
 
 
+def empty_pixels(width: int, height: int) -> np.ndarray:
+    """«Пікселі» коригувального шару: прозорий масив без пам'яті (лише для читання)."""
+    return np.broadcast_to(np.zeros((1, 1, 4), np.uint8), (height, width, 4))
+
+
 @dataclass
 class Layer:
     """Один шар.
@@ -67,6 +72,8 @@ class Layer:
     mask_feather: float = 0.0
     mask_default: int = 255
     edit_mask: bool = False
+    # Коригувальний шар (етап 8): core.adjust_layer.Adjustment; None — звичайний шар
+    adjustment: object = field(default=None, compare=False, repr=False)
     # Лічильник змін пікселів «на місці» (для кешу зведення); не зберігається у файл
     revision: int = field(default=0, compare=False)
     # Лічильник змін маски «на місці» (для кешу розтушованої маски)
@@ -112,8 +119,14 @@ class Layer:
         """Властивості маски (без пікселів) — для копіювання й історії."""
         return {key: getattr(self, key) for key in MASK_PROPS}
 
+    @property
+    def is_adjustment(self) -> bool:
+        return self.adjustment is not None
+
     def copy(self) -> "Layer":
-        layer = Layer(self.name, self.pixels.copy(), self.visible, self.opacity,
+        # У коригувального шару «пікселі» — порожній масив лише для читання: не копіюємо
+        pixels = self.pixels if self.is_adjustment else self.pixels.copy()
+        layer = Layer(self.name, pixels, self.visible, self.opacity,
                       self.blend_mode, self.is_background, self.lock_transparency,
                       self.lock_all)
         if self.mask is not None:
@@ -121,6 +134,8 @@ class Layer:
         for key, value in self.mask_props().items():
             setattr(layer, key, value)
         layer.edit_mask = self.edit_mask
+        if self.adjustment is not None:
+            layer.adjustment = self.adjustment.copy()
         return layer
 
 

@@ -238,12 +238,14 @@ class Stroke:
 
     @staticmethod
     def blocked_reason(doc: Document, layer_index: int) -> str | None:
-        """Чому не можна малювати на шарі: "locked", "hidden" або None."""
+        """Чому не можна малювати на шарі: "locked", "hidden", "not_editable" або None."""
         layer = doc.layers[layer_index]
         if layer.lock_all:
             return "locked"
         if not layer.visible:
             return "hidden"
+        if layer.is_adjustment and not (layer.mask is not None and layer.edit_mask):
+            return "not_editable"   # коригувальний шар без маски: малювати нікуди
         return None
 
     # --- відбитки ----------------------------------------------------------

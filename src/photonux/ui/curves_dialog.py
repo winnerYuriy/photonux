@@ -56,8 +56,10 @@ class CurvesDialog(AdjustDialog):
     name = aj.CURVES_NAME
     presets = aj.CURVES_PRESETS
 
-    def __init__(self, window, canvas, settings: aj.Curves | None = None) -> None:
-        super().__init__(window, canvas, settings or aj.Curves(), self.tr("Curves"))
+    def __init__(self, window, canvas, settings: aj.Curves | None = None,
+                 layer=None, parent=None) -> None:
+        super().__init__(window, canvas, settings or aj.Curves(), self.tr("Curves"),
+                         layer, parent)
         self.graph = CurveGraph(self.settings, self)
         self.graph.histograms = self.histograms
         self.graph.changed.connect(self.settings_changed)
@@ -182,7 +184,7 @@ class CurvesDialog(AdjustDialog):
         left.addLayout(display_header)
         left.addWidget(self.display_box)
 
-        body = QHBoxLayout()
+        body = self.body_layout()
         body.addLayout(left, 1)
         body.addLayout(self.buttons)
         layout = QVBoxLayout(self)

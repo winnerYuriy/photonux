@@ -51,6 +51,9 @@ def _combine(commands: list) -> Command | None:
 def _mask_layer_view(doc: Document, index: int, selection) -> tuple[bool, bool]:
     """(рухати шар, рухати маску) для переміщення чи трансформування."""
     layer = doc.layers[index]
+    if layer.is_adjustment:
+        # У коригувального шару немає пікселів — рухається лише маска
+        return False, layer.mask is not None
     on_mask = editing_mask(doc, index)
     if selection is not None:
         return (not on_mask, on_mask)
@@ -181,10 +184,15 @@ def new_mover(doc: Document, index: int, selection, background_color=(255, 255, 
 
 
 def move_blocked(doc: Document, index: int, selection) -> str | None:
-    """Чому не можна пересунути: "locked", "hidden" або None."""
+    """Чому не можна пересунути: "locked", "hidden", "not_editable" або None."""
     from photonux.core.move import blocked_reason
 
     layer = doc.layers[index]
+    if layer.is_adjustment:
+        # Коригувальний шар: рухається лише маска (якщо вона є)
+        if layer.mask is None:
+            return "not_editable"
+        return "locked" if layer.lock_all else ("hidden" if not layer.visible else None)
     if editing_mask(doc, index) and not (layer.mask_linked and selection is None):
         # Маска «Фону» не буває, тож перевіряємо лише замки й видимість
         if layer.lock_all:
@@ -284,10 +292,15 @@ def new_transformer(doc: Document, index: int, selection, background_color=(255,
 
 
 def transform_blocked(doc: Document, index: int, selection) -> str | None:
-    """Чому не можна трансформувати: "locked", "hidden" або None."""
+    """Чому не можна трансформувати: "locked", "hidden", "not_editable" або None."""
     from photonux.core.transform import can_transform
 
     layer = doc.layers[index]
+    if layer.is_adjustment:
+        # Коригувальний шар: рухається лише маска (якщо вона є)
+        if layer.mask is None:
+            return "not_editable"
+        return "locked" if layer.lock_all else ("hidden" if not layer.visible else None)
     if editing_mask(doc, index) and not (layer.mask_linked and selection is None):
         if layer.lock_all:
             return "locked"
