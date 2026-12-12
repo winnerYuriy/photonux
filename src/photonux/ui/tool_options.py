@@ -11,6 +11,9 @@ from PySide6.QtWidgets import (
 
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED, PAINT_ONLY_MODES
 from photonux.core.brush import MAX_SIZE
+from photonux.core.heal import (
+    CONTENT_AWARE, HEAL_MODES, PATCH_DESTINATION, PATCH_SOURCE, PROXIMITY, TEXTURE,
+)
 from photonux.core.sample import SAMPLE_SIZES
 from photonux.core.tool_settings import ToolSettings
 from photonux.ui.icons import icon
@@ -347,6 +350,179 @@ class CloneOptions(ToolOptions):
         _set_check(self.airbrush, brush.airbrush)
         _set_check(self.aligned, self.settings.clone_aligned)
         _set_combo(self.sample, self.settings.clone_sample)
+
+
+def heal_mode_combo(parent: QWidget) -> QComboBox:
+    """Режими відновлювальних пензлів, як у CS5 (коротший список, є «Заміна»)."""
+    names = dict(BLEND_MODES)
+    combo = QComboBox(parent)
+    for key in HEAL_MODES:
+        if key == "replace":
+            combo.addItem(QCoreApplication.translate("ToolOptions", "Replace"), key)
+        else:
+            combo.addItem(QCoreApplication.translate("BlendModes", names[key]), key)
+    return combo
+
+
+class SpotHealingOptions(ToolOptions):
+    """Точковий відновлювальний пензель, як у CS5: пензель, режим, «Тип»,
+    «Зразок з усіх шарів»."""
+
+    def build(self) -> None:
+        from PySide6.QtWidgets import QButtonGroup, QRadioButton
+        s = self.settings
+        brush = s.spot_healing
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self._label(self.tr("Mode:"))
+        self.mode = heal_mode_combo(self)
+        self.mode.activated.connect(lambda i: setattr(brush, "mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self._label(self.tr("Type:"))
+        self.types = {}
+        group = QButtonGroup(self)
+        for key, text in ((PROXIMITY, self.tr("Proximity Match")),
+                          (TEXTURE, self.tr("Create Texture")),
+                          (CONTENT_AWARE, self.tr("Content-Aware"))):
+            button = QRadioButton(text, self)
+            button.toggled.connect(lambda on, k=key: on and setattr(s, "spot_type", k))
+            group.addButton(button)
+            self.row.addWidget(button)
+            self.types[key] = button
+        self.types[CONTENT_AWARE].setEnabled(False)   # етап 9в
+        self.sample_all = QCheckBox(self.tr("Sample All Layers"), self)
+        self.sample_all.toggled.connect(lambda on: setattr(s, "spot_sample_all", on))
+        self.row.addWidget(self.sample_all)
+
+    def refresh(self) -> None:
+        s = self.settings
+        self.picker.refresh()
+        _set_combo(self.mode, s.spot_healing.mode)
+        _set_check(self.types[s.spot_type], True)
+        _set_check(self.sample_all, s.spot_sample_all)
+
+
+class HealingOptions(ToolOptions):
+    """Відновлювальний пензель, як у CS5: пензель, кнопка палітри «Джерело
+    клонування», режим, «Джерело» (зразок / візерунок), «Вирівн.», «Зразок»."""
+
+    brush_panel_requested = Signal()
+    clone_source_requested = Signal()
+
+    def build(self) -> None:
+        from PySide6.QtWidgets import QButtonGroup, QRadioButton
+        s = self.settings
+        brush = s.healing_brush
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self.source_button = QToolButton(self)
+        self.source_button.setIcon(icon("clone_source"))
+        self.source_button.setAutoRaise(True)
+        self.source_button.setToolTip(self.tr("Toggle the Clone Source panel"))
+        self.source_button.clicked.connect(self.clone_source_requested.emit)
+        self.row.addWidget(self.source_button)
+        self._label(self.tr("Mode:"))
+        self.mode = heal_mode_combo(self)
+        self.mode.activated.connect(lambda i: setattr(brush, "mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self._label(self.tr("Source:"))
+        group = QButtonGroup(self)
+        self.sampled = QRadioButton(self.tr("Sampled"), self)
+        self.pattern = QRadioButton(self.tr("Pattern"), self)
+        self.pattern.setEnabled(False)   # візерунків у Photonux ще немає
+        for button in (self.sampled, self.pattern):
+            group.addButton(button)
+            self.row.addWidget(button)
+        self.aligned = QCheckBox(self.tr("Aligned"), self)
+        self.aligned.toggled.connect(lambda on: setattr(s, "healing_aligned", on))
+        self.row.addWidget(self.aligned)
+        self._label(self.tr("Sample:"))
+        self.sample = QComboBox(self)
+        self.sample.addItem(self.tr("Current Layer"), "current")
+        self.sample.addItem(self.tr("Current & Below"), "current_below")
+        self.sample.addItem(self.tr("All Layers"), "all")
+        self.sample.activated.connect(
+            lambda i: setattr(s, "healing_sample", self.sample.itemData(i)))
+        self.row.addWidget(self.sample)
+
+    def refresh(self) -> None:
+        s = self.settings
+        self.picker.refresh()
+        _set_combo(self.mode, s.healing_brush.mode)
+        _set_check(self.sampled, True)
+        _set_check(self.aligned, s.healing_aligned)
+        _set_combo(self.sample, s.healing_sample)
+
+
+class PatchOptions(ToolOptions):
+    """Латка, як у CS5: спосіб поєднання виділення, «Латка: Джерело / Призначення»,
+    «Прозора», «Використати візерунок»."""
+
+    OPS = ["new", "add", "subtract", "intersect"]
+
+    def build(self) -> None:
+        from PySide6.QtWidgets import QButtonGroup, QPushButton, QRadioButton
+        s = self.settings
+        tips = [self.tr("New selection"), self.tr("Add to selection"),
+                self.tr("Subtract from selection"), self.tr("Intersect with selection")]
+        self.op_group = QButtonGroup(self)
+        self.op_buttons = {}
+        ops_row = QHBoxLayout()
+        ops_row.setSpacing(0)
+        for op, tip in zip(self.OPS, tips):
+            button = QToolButton(self)
+            button.setIcon(icon("sel_" + op))
+            button.setCheckable(True)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _=False, o=op: setattr(s, "selection_op", o))
+            self.op_group.addButton(button)
+            self.op_buttons[op] = button
+            ops_row.addWidget(button)
+        self.row.addLayout(ops_row)
+        self._label(self.tr("Patch:"))
+        group = QButtonGroup(self)
+        self.modes = {}
+        for key, text in ((PATCH_SOURCE, self.tr("Source")),
+                          (PATCH_DESTINATION, self.tr("Destination"))):
+            button = QRadioButton(text, self)
+            button.toggled.connect(lambda on, k=key: on and setattr(s, "patch_mode", k))
+            group.addButton(button)
+            self.row.addWidget(button)
+            self.modes[key] = button
+        self.transparent = QCheckBox(self.tr("Transparent"), self)
+        self.transparent.toggled.connect(lambda on: setattr(s, "patch_transparent", on))
+        self.row.addWidget(self.transparent)
+        pattern = QPushButton(self.tr("Use Pattern"), self)
+        pattern.setEnabled(False)   # візерунків у Photonux ще немає
+        self.row.addWidget(pattern)
+
+    def refresh(self) -> None:
+        s = self.settings
+        self.op_buttons[s.selection_op].setChecked(True)
+        _set_check(self.modes[s.patch_mode], True)
+        _set_check(self.transparent, s.patch_transparent)
+
+
+class RedEyeOptions(ToolOptions):
+    """Червоні очі, як у CS5: «Розмір зіниці» і «Ступінь затемнення»."""
+
+    def build(self) -> None:
+        s = self.settings
+        self.pupil = SliderPopupField(self.tr("Pupil Size:"), 1, 100, "%", self)
+        self.pupil.value_changed.connect(lambda v: setattr(s, "red_eye_pupil", v))
+        self.row.addWidget(self.pupil)
+        self.darken = SliderPopupField(self.tr("Darken Amount:"), 1, 100, "%", self)
+        self.darken.value_changed.connect(lambda v: setattr(s, "red_eye_darken", v))
+        self.row.addWidget(self.darken)
+
+    def refresh(self) -> None:
+        s = self.settings
+        self.pupil.set_value(s.red_eye_pupil)
+        self.darken.set_value(s.red_eye_darken)
 
 
 class EraserOptions(ToolOptions):
@@ -796,6 +972,10 @@ OPTIONS_CLASSES = {
     "brush": BrushOptions,
     "pencil": BrushOptions,
     "clone_stamp": CloneOptions,
+    "spot_healing": SpotHealingOptions,
+    "healing_brush": HealingOptions,
+    "patch": PatchOptions,
+    "red_eye": RedEyeOptions,
     "eraser": EraserOptions,
     "paint_bucket": FillOptions,
     "eyedropper": EyedropperOptions,
