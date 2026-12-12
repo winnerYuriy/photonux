@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QLabel, QToolBar, QWidget
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool
 from photonux.ui.icons import icon
-from photonux.ui.tool_options import OPTIONS_CLASSES, ToolOptions
+from photonux.ui.tool_options import OPTIONS_CLASSES, ToolOptions, TransformOptions
 from photonux.ui.toolbox import tool_name
 
 
@@ -38,16 +38,33 @@ class OptionsBar(QToolBar):
             self._panel_actions[tool_id] = self.addWidget(panel)
             self._panel_actions[tool_id].setVisible(False)
         self.current_tool: str | None = None
+        # Під час «Вільного трансформування» замість параметрів інструмента
+        self.transform = TransformOptions(self)
+        self._transform_action = self.addWidget(self.transform)
+        self._transform_action.setVisible(False)
+        self.transforming = False
 
     def show_tool(self, tool: Tool) -> None:
         self.current_tool = tool.id
         self._icon.setPixmap(icon(tool.id).pixmap(20, 20))
         self._icon.setToolTip(tool_name(tool))
         self._name.setText(tool_name(tool))
-        self._name_action.setVisible(tool.id not in self.panels)
-        for tool_id, action in self._panel_actions.items():
-            action.setVisible(tool_id == tool.id)
+        self._update_visible()
         self.refresh()
+
+    def _update_visible(self) -> None:
+        tool_id = self.current_tool
+        self._name_action.setVisible(tool_id not in self.panels and not self.transforming)
+        for key, action in self._panel_actions.items():
+            action.setVisible(key == tool_id and not self.transforming)
+        self._transform_action.setVisible(self.transforming)
+
+    def show_transform(self, active: bool, box=None) -> None:
+        """Показати поля трансформування (active) або знову параметри інструмента."""
+        self.transforming = active
+        self.transform.box = box if active else None
+        self.transform.refresh()
+        self._update_visible()
 
     def refresh(self) -> None:
         """Оновити поля після зміни параметрів клавішами ([ ], цифри)."""

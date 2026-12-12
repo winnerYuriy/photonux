@@ -1,0 +1,98 @@
+"""Інструмент «Рамка» (C) — без інтерфейсу.
+
+Як у CS5: рамку можна витягнути й за межі полотна — тоді полотно
+збільшується (на «Фоні» новий край заливається фоновим кольором, на
+інших шарах — прозорий). Якщо задано ширину й висоту, зображення
+після обрізки перераховується до цього розміру (бікубічно), а
+«Роздільна здатність» записується в документ. Обрізка знімає виділення.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from PIL import Image
+from PySide6.QtCore import QT_TRANSLATE_NOOP
+
+from photonux.core.commands import Command
+from photonux.core.document import Document
+
+CROP_NAME = QT_TRANSLATE_NOOP("Commands", "Crop")
+
+
+def crop_pixels(pixels: np.ndarray, x: int, y: int, w: int, h: int,
+                fill: tuple[int, int, int, int]) -> np.ndarray:
+    """Вирізати (x, y, w, h); те, що поза межами, заповнити кольором fill."""
+    ph, pw = pixels.shape[:2]
+    out = np.empty((h, w, 4), np.uint8)
+    out[...] = fill
+    sx0, sy0 = max(0, x), max(0, y)
+    sx1, sy1 = min(pw, x + w), min(ph, y + h)
+    if sx1 > sx0 and sy1 > sy0:
+        out[sy0 - y:sy1 - y, sx0 - x:sx1 - x] = pixels[sy0:sy1, sx0:sx1]
+    return out
+
+
+def resample(pixels: np.ndarray, w: int, h: int) -> np.ndarray:
+    """Перерахувати до w × h (бікубічно, з урахуванням прозорості)."""
+    if pixels.shape[1] == w and pixels.shape[0] == h:
+        return pixels
+    image = Image.fromarray(pixels, "RGBA").convert("RGBa")
+    image = image.resize((w, h), Image.Resampling.BICUBIC).convert("RGBA")
+    return np.asarray(image).copy()
+
+
+class CropCommand(Command):
+    """Обрізка: rect = (x, y, w, h) у пікселях документа; size — підсумковий розмір."""
+
+    def __init__(self, rect: tuple[int, int, int, int],
+                 background_color: tuple[int, int, int] = (255, 255, 255),
+                 size: tuple[int, int] | None = None,
+                 resolution: float | None = None) -> None:
+        self.name = CROP_NAME
+        self.rect = tuple(int(v) for v in rect)
+        self.background = tuple(int(c) for c in background_color)
+        self.size = size
+        self.resolution = resolution
+
+    def do(self, doc: Document) -> None:
+        self.before = ([layer.pixels for layer in doc.layers], doc.width, doc.height,
+                       doc.resolution, doc.selection)
+        x, y, w, h = self.rect
+        for layer in doc.layers:
+            fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
+            pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
+            if self.size is not None:
+                pixels = resample(pixels, *self.size)
+            layer.pixels = pixels
+            layer.touch()
+        doc.sync_size()
+        if self.resolution:
+            doc.resolution = float(self.resolution)
+        doc.selection = None
+
+    def undo(self, doc: Document) -> None:
+        pixels, w, h, resolution, selection = self.before
+        for layer, old in zip(doc.layers, pixels):
+            layer.pixels = old
+            layer.touch()
+        doc.sync_size()
+        doc.resolution = resolution
+        doc.selection = selection
+
+    def memory_bytes(self) -> int:
+        before = getattr(self, "before", None)
+        return sum(p.nbytes for p in before[0]) if before else 0
+
+
+def normalize(start, end, ratio: float | None = None):
+    """Прямокутник рамки з двох точок; ratio (ширина/висота) — фіксовані пропорції."""
+    (x0, y0), (x1, y1) = start, end
+    w, h = abs(x1 - x0), abs(y1 - y0)
+    if ratio:
+        if w / max(h, 1e-6) > ratio:
+            w = h * ratio
+        else:
+            h = w / ratio
+    x = x0 if x1 >= x0 else x0 - w
+    y = y0 if y1 >= y0 else y0 - h
+    return x, y, w, h

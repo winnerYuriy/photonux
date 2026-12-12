@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QCoreApplication, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QListView, QListWidget,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QListView, QListWidget,
     QListWidgetItem, QMenu, QSlider, QSpinBox, QToolButton, QWidget, QWidgetAction,
 )
 
@@ -494,7 +494,241 @@ class SelectionOptions(ToolOptions):
             self.height_label.setEnabled(fields)
 
 
+class MoveOptions(ToolOptions):
+    """«Переміщення»: «Автовибір» (шар), «Показати елементи трансформування»."""
+
+    def build(self) -> None:
+        self.auto_select = QCheckBox(self.tr("Auto-Select:"), self)
+        self.auto_select.toggled.connect(
+            lambda on: setattr(self.settings, "auto_select_layer", on))
+        self.row.addWidget(self.auto_select)
+        self.target = QComboBox(self)
+        self.target.addItem(self.tr("Layer"), "layer")
+        self.target.addItem(self.tr("Group"), "group")
+        self.target.model().item(1).setEnabled(False)  # групи шарів — пізніше
+        self.row.addWidget(self.target)
+        self.transform_controls = QCheckBox(self.tr("Show Transform Controls"), self)
+        self.transform_controls.setEnabled(False)       # рамка трансформування — Ctrl+T
+        self.row.addWidget(self.transform_controls)
+
+    def refresh(self) -> None:
+        _set_check(self.auto_select, self.settings.auto_select_layer)
+
+
+class CropOptions(ToolOptions):
+    """«Рамка». До рамки: ширина, висота, роздільна здатність, «Передній план»,
+    «Очистити». Коли рамку намальовано: «Екран», колір і непрозорість, ✓ і ✗."""
+
+    commit_requested = Signal()
+    cancel_requested = Signal()
+
+    def build(self) -> None:
+        s = self.settings
+        self.is_active = lambda: False      # головне вікно підставляє перевірку рамки
+        self.document = lambda: None        # і поточний документ («Передній план»)
+        self.before = QWidget(self)
+        row = QHBoxLayout(self.before)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.width_spin = self._size_spin(row, self.tr("Width:"), "crop_width")
+        swap = QToolButton(self.before)
+        swap.setIcon(icon("swap_colors"))
+        swap.setAutoRaise(True)
+        swap.setToolTip(self.tr("Swaps height and width"))
+        swap.clicked.connect(self._swap)
+        row.addWidget(swap)
+        self.height_spin = self._size_spin(row, self.tr("Height:"), "crop_height")
+        row.addWidget(QLabel(self.tr("Resolution:"), self.before))
+        self.res_spin = QSpinBox(self.before)
+        self.res_spin.setRange(0, 10000)
+        self.res_spin.setSpecialValueText(" ")
+        self.res_spin.setKeyboardTracking(False)
+        self.res_spin.valueChanged.connect(lambda v: setattr(s, "crop_resolution", float(v)))
+        row.addWidget(self.res_spin)
+        row.addWidget(QLabel(self.tr("pixels/inch"), self.before))
+        front = QToolButton(self.before)
+        front.setText(self.tr("Front Image"))
+        front.clicked.connect(self._front_image)
+        row.addWidget(front)
+        clear = QToolButton(self.before)
+        clear.setText(self.tr("Clear"))
+        clear.clicked.connect(self._clear)
+        row.addWidget(clear)
+        self.row.addWidget(self.before)
+
+        self.during = QWidget(self)
+        row = QHBoxLayout(self.during)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        row.addWidget(QLabel(self.tr("Cropped Area:"), self.during))
+        delete = QComboBox(self.during)
+        delete.addItem(self.tr("Delete"))
+        delete.addItem(self.tr("Hide"))
+        delete.model().item(1).setEnabled(False)   # шари завбільшки з полотно
+        row.addWidget(delete)
+        self.shield = QCheckBox(self.tr("Shield"), self.during)
+        self.shield.toggled.connect(lambda on: self._set("crop_shield", on))
+        row.addWidget(self.shield)
+        row.addWidget(QLabel(self.tr("Color:"), self.during))
+        self.shield_color = QToolButton(self.during)
+        self.shield_color.setFixedSize(22, 18)
+        self.shield_color.clicked.connect(self._pick_shield_color)
+        row.addWidget(self.shield_color)
+        self.shield_opacity = SliderPopupField(self.tr("Opacity:"), 0, 100, "%", self.during)
+        self.shield_opacity.value_changed.connect(
+            lambda v: self._set("crop_shield_opacity", v / 100))
+        row.addWidget(self.shield_opacity)
+        perspective = QCheckBox(self.tr("Perspective"), self.during)
+        perspective.setEnabled(False)             # перспектива — пізніше
+        row.addWidget(perspective)
+        self.cancel_button = QToolButton(self.during)
+        self.cancel_button.setIcon(icon("cancel"))
+        self.cancel_button.setToolTip(self.tr("Cancel current crop operation"))
+        self.cancel_button.clicked.connect(self.cancel_requested)
+        self.commit_button = QToolButton(self.during)
+        self.commit_button.setIcon(icon("commit"))
+        self.commit_button.setToolTip(self.tr("Commit current crop operation"))
+        self.commit_button.clicked.connect(self.commit_requested)
+        row.addStretch(1)
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.commit_button)
+        self.row.addWidget(self.during)
+
+    def _size_spin(self, row, label: str, attr: str) -> QSpinBox:
+        row.addWidget(QLabel(label, self.before))
+        spin = QSpinBox(self.before)
+        spin.setRange(0, 300000)
+        spin.setSpecialValueText(" ")       # 0 — поле порожнє, як у CS5
+        spin.setSuffix(self.tr(" px"))
+        spin.setKeyboardTracking(False)
+        spin.valueChanged.connect(lambda v: setattr(self.settings, attr, v))
+        row.addWidget(spin)
+        return spin
+
+    def _set(self, attr: str, value) -> None:
+        setattr(self.settings, attr, value)
+        self.window_update()
+
+    def window_update(self) -> None:
+        """Перемалювати полотно (екран поза рамкою)."""
+
+    def _swap(self) -> None:
+        s = self.settings
+        s.crop_width, s.crop_height = s.crop_height, s.crop_width
+        self.refresh()
+
+    def _front_image(self) -> None:
+        doc = self.document()
+        if doc is not None:
+            s = self.settings
+            s.crop_width, s.crop_height = doc.width, doc.height
+            s.crop_resolution = float(doc.resolution)
+            self.refresh()
+
+    def _clear(self) -> None:
+        s = self.settings
+        s.crop_width = s.crop_height = 0
+        s.crop_resolution = 0.0
+        self.refresh()
+
+    def _pick_shield_color(self) -> None:
+        ask = getattr(self, "ask_color", None)
+        if ask is None:
+            return
+        color = ask(self.settings.crop_shield_color)
+        if color is not None:
+            self._set("crop_shield_color", tuple(color))
+            self.refresh()
+
+    def refresh(self) -> None:
+        s = self.settings
+        active = self.is_active()
+        self.before.setVisible(not active)
+        self.during.setVisible(active)
+        for spin, value in ((self.width_spin, s.crop_width), (self.height_spin, s.crop_height),
+                            (self.res_spin, int(round(s.crop_resolution)))):
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+        _set_check(self.shield, s.crop_shield)
+        self.shield_opacity.set_value(round(s.crop_shield_opacity * 100))
+        r, g, b = s.crop_shield_color
+        self.shield_color.setStyleSheet(f"background: rgb({r}, {g}, {b});")
+
+
+class TransformOptions(QWidget):
+    """Панель параметрів під час «Вільного трансформування»: X, Y, Ш, В, кут, ✗, ✓."""
+
+    commit_requested = Signal()
+    cancel_requested = Signal()
+    edited = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.box = None
+        row = QHBoxLayout(self)
+        row.setContentsMargins(4, 0, 4, 0)
+        row.setSpacing(6)
+        self.spins = {}
+        for key, label, suffix, lo, hi in (("x", "X:", self.tr(" px"), -300000, 300000),
+                                           ("y", "Y:", self.tr(" px"), -300000, 300000),
+                                           ("w", self.tr("W:"), "%", -100000, 100000),
+                                           ("h", self.tr("H:"), "%", -100000, 100000),
+                                           ("angle", "∠", "°", -180, 180)):
+            row.addWidget(QLabel(label, self))
+            spin = QDoubleSpinBox(self)
+            spin.setRange(lo, hi)
+            spin.setDecimals(1)
+            spin.setSuffix(suffix)
+            spin.setKeyboardTracking(False)
+            spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
+            spin.setFixedWidth(80)
+            spin.valueChanged.connect(lambda v, k=key: self._typed(k, v))
+            row.addWidget(spin)
+            self.spins[key] = spin
+        row.addStretch(1)
+        self.cancel_button = QToolButton(self)
+        self.cancel_button.setIcon(icon("cancel"))
+        self.cancel_button.setToolTip(self.tr("Cancel transform (Esc)"))
+        self.cancel_button.clicked.connect(self.cancel_requested)
+        self.commit_button = QToolButton(self)
+        self.commit_button.setIcon(icon("commit"))
+        self.commit_button.setToolTip(self.tr("Commit transform (Return)"))
+        self.commit_button.clicked.connect(self.commit_requested)
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.commit_button)
+
+    def _typed(self, key: str, value: float) -> None:
+        box = self.box
+        if box is None:
+            return
+        if key == "x":
+            box.cx = value
+        elif key == "y":
+            box.cy = value
+        elif key == "w":
+            box.kx = value / 100 if value else box.kx
+        elif key == "h":
+            box.ky = value / 100 if value else box.ky
+        else:
+            box.angle = value
+        self.edited.emit()
+
+    def refresh(self) -> None:
+        box = self.box
+        if box is None:
+            return
+        for key, value in (("x", box.cx), ("y", box.cy), ("w", box.kx * 100),
+                           ("h", box.ky * 100), ("angle", box.angle)):
+            spin = self.spins[key]
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+
+
 OPTIONS_CLASSES = {
+    "crop": CropOptions,
+    "move": MoveOptions,
     "rect_marquee": SelectionOptions,
     "elliptical_marquee": SelectionOptions,
     "lasso": SelectionOptions,
