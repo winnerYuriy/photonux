@@ -1,0 +1,22 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#d4d4d4"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class="icon icon-tabler icons-tabler-outline icon-tabler-bandage photonux-spot-healing"
+>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <g transform="translate(7 0) scale(0.7)">
+  <path d="M14 12l0 .01" />
+  <path d="M10 12l0 .01" />
+  <path d="M12 10l0 .01" />
+  <path d="M12 14l0 .01" />
+  <path d="M4.5 12.5l8 -8a4.94 4.94 0 0 1 7 7l-8 8a4.94 4.94 0 0 1 -7 -7" />
+  </g>
+  <circle cx="7.5" cy="16.5" r="4.5" stroke-width="1.5" stroke-dasharray="2 2" />
+</svg>
