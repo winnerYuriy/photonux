@@ -3,6 +3,7 @@
 Це звичайний ZIP-архів:
     document.json   — розмір, роздільна здатність, список шарів, версія формату
     layers/0.png    — пікселі першого (нижнього) шару, далі 1.png, 2.png…
+    masks/0.png     — маска шару 0 (відтінки сірого), лише в шарів із маскою (версія 2)
     exif.bin        — метадані фото (якщо є)
 
 Правило сумісності: нова версія Photonux завжди відкриває файли
@@ -21,10 +22,10 @@ import numpy as np
 from PIL import Image
 
 from photonux.core.document import Document
-from photonux.core.layer import Layer
+from photonux.core.layer import MASK_PROPS, Layer
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 2 — маски шарів (етап 5)
 EXTENSION = ".pnx"
 
 
@@ -51,7 +52,7 @@ def save(doc: Document, path: Path) -> None:
             buf = io.BytesIO()
             Image.fromarray(layer.pixels, "RGBA").save(buf, "PNG", compress_level=1)
             z.writestr(name, buf.getvalue())
-            meta["layers"].append({
+            info = {
                 "name": layer.name,
                 "file": name,
                 "visible": layer.visible,
@@ -60,7 +61,14 @@ def save(doc: Document, path: Path) -> None:
                 "is_background": layer.is_background,
                 "lock_transparency": layer.lock_transparency,
                 "lock_all": layer.lock_all,
-            })
+            }
+            if layer.mask is not None:
+                mask_name = f"masks/{i}.png"
+                buf = io.BytesIO()
+                Image.fromarray(layer.mask, "L").save(buf, "PNG", compress_level=1)
+                z.writestr(mask_name, buf.getvalue())
+                info["mask"] = {"file": mask_name, **layer.mask_props()}
+            meta["layers"].append(info)
         if doc.exif:
             z.writestr("exif.bin", doc.exif)
         z.writestr("document.json", json.dumps(meta, ensure_ascii=False, indent=2))
@@ -82,7 +90,7 @@ def load(path: Path) -> Document:
             for info in meta["layers"]:
                 with Image.open(io.BytesIO(z.read(info["file"]))) as img:
                     pixels = np.asarray(img.convert("RGBA")).copy()
-                doc.layers.append(Layer(
+                layer = Layer(
                     name=info.get("name", ""),
                     pixels=pixels,
                     visible=bool(info.get("visible", True)),
@@ -91,7 +99,17 @@ def load(path: Path) -> Document:
                     is_background=bool(info.get("is_background", False)),
                     lock_transparency=bool(info.get("lock_transparency", False)),
                     lock_all=bool(info.get("lock_all", False)),
-                ))
+                )
+                mask_info = info.get("mask")  # з'явилося у версії 2
+                if mask_info:
+                    with Image.open(io.BytesIO(z.read(mask_info["file"]))) as img:
+                        layer.mask = np.asarray(img.convert("L")).copy()
+                    types = {"mask_enabled": bool, "mask_linked": bool, "mask_density": float,
+                             "mask_feather": float, "mask_default": int}
+                    for key in MASK_PROPS:
+                        if key in mask_info:
+                            setattr(layer, key, types[key](mask_info[key]))
+                doc.layers.append(layer)
             doc.active = int(meta.get("active", len(doc.layers) - 1))
             doc.clamp_active()
             if "exif.bin" in z.namelist():

@@ -47,8 +47,9 @@ class History:
 
     def _copy_state(self) -> tuple[list[Layer], int, int, int]:
         doc = self.doc
+        quick = doc.quick_mask.copy() if doc.quick_mask is not None else None
         return ([layer.copy() for layer in doc.layers], doc.width, doc.height, doc.active,
-                doc.selection)
+                doc.selection, quick)
 
     def _restore(self, state) -> None:
         self._put_state(self.doc, state)
@@ -56,8 +57,9 @@ class History:
     @staticmethod
     def _put_state(doc: Document, state) -> None:
         """Записати в документ копію збереженого стану."""
-        layers, w, h, active, selection = state
+        layers, w, h, active, selection, quick = state
         doc.layers = [layer.copy() for layer in layers]
+        doc.quick_mask = quick.copy() if quick is not None else None
         doc.width, doc.height = w, h
         doc.active = active
         doc.selection = selection  # виділення не змінюється на місці, копія не потрібна
@@ -84,7 +86,8 @@ class History:
         temp = Document("", 0, 0)
         self._put_state(temp, self._base if self._base is not None else self._snapshot)
         oldest.do(temp)
-        self._base = (temp.layers, temp.width, temp.height, temp.active, temp.selection)
+        self._base = (temp.layers, temp.width, temp.height, temp.active, temp.selection,
+                      temp.quick_mask)
         self.position -= 1
         if self._saved_position is not None:
             self._saved_position = self._saved_position - 1 if self._saved_position > 0 else None

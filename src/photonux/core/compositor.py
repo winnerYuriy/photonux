@@ -14,6 +14,7 @@ import weakref
 import numpy as np
 
 from photonux.core.blend import blend_stack
+from photonux.core.mask import effective_mask, mask_key
 
 DEFAULT_CHUNK_ROWS = 64
 
@@ -21,7 +22,7 @@ DEFAULT_CHUNK_ROWS = 64
 def _layer_key(layer):
     """Усе, від чого залежить внесок шару в зведення."""
     return (weakref.ref(layer.pixels), layer.revision, layer.visible, layer.opacity,
-            layer.blend_mode)
+            layer.blend_mode, mask_key(layer))
 
 
 def _same(keys_a, keys_b) -> bool:
@@ -36,7 +37,11 @@ def _same(keys_a, keys_b) -> bool:
 
 def _blend_rows(layers, base: np.ndarray | None, y0: int, y1: int, width: int) -> np.ndarray:
     """Звести рядки y0..y1 шарів поверх base (uint8 RGBA або None — прозоро)."""
-    sources = [(layer.pixels[y0:y1], layer.opacity, layer.blend_mode) for layer in layers]
+    sources = []
+    for layer in layers:
+        mask = effective_mask(layer)
+        sources.append((layer.pixels[y0:y1], layer.opacity, layer.blend_mode,
+                        None if mask is None else mask[y0:y1]))
     return blend_stack(sources, None if base is None else base[y0:y1], (y1 - y0, width))
 
 
@@ -56,6 +61,11 @@ def _visible(layers):
     return [layer for layer in layers if layer.visible and layer.opacity > 0]
 
 
+def _as_is(layer) -> bool:
+    """Шар, який у зведенні дорівнює своїм пікселям (можна не копіювати)."""
+    return layer.opacity >= 1.0 and not layer.mask_active
+
+
 def composite_list(layers, width: int, height: int,
                    chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
     """Звести довільний список шарів (без кешу) — для об'єднання шарів."""
@@ -72,7 +82,7 @@ def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
     пікселі шару (без копіювання, щоб великі фото не займали зайву пам'ять).
     """
     visible = _visible(doc.layers)
-    if len(visible) == 1 and visible[0].opacity >= 1.0:
+    if len(visible) == 1 and _as_is(visible[0]):
         return visible[0].pixels
     if not visible:
         return np.zeros((doc.height, doc.width, 4), np.uint8)
@@ -88,7 +98,7 @@ def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
         base = cache[2]
     else:
         visible_below = _visible(below)
-        if len(visible_below) == 1 and visible_below[0].opacity >= 1.0:
+        if len(visible_below) == 1 and _as_is(visible_below[0]):
             base = visible_below[0].pixels  # без копії
         else:
             base = _composite_layers(visible_below, doc.width, doc.height, None, chunk_rows)
