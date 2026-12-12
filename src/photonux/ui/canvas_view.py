@@ -95,6 +95,7 @@ class CanvasView(QGraphicsView):
         self._outline: QPainterPath | None = None
         self._outline_for = None
         self._ants_offset = 0
+        self._outline_shift = (0, 0)   # зсув пунктиру під час перетягування «Переміщенням»
         self._ants_timer = QTimer(self)
         self._ants_timer.setInterval(120)
         self._ants_timer.timeout.connect(self._march)
@@ -198,6 +199,8 @@ class CanvasView(QGraphicsView):
         self.setDragMode(mode)
         if self.hand_active():
             cursor = Qt.OpenHandCursor
+        elif self._tool_id == "move":
+            cursor = Qt.ArrowCursor if not self._painting_tool() else Qt.SizeAllCursor
         elif self._painting_tool():
             # Для пензля видно коло його розміру; для дрібного пензля і піпетки — хрестик
             cursor = Qt.BlankCursor if self._brush_screen_size() >= 6 else Qt.CrossCursor
@@ -235,6 +238,11 @@ class CanvasView(QGraphicsView):
             self._ants_timer.stop()
         self.viewport().update()
 
+    def selection_offset(self, dx: int, dy: int) -> None:
+        """Показати пунктир зсунутим (виділення їде разом із пікселями)."""
+        self._outline_shift = (dx, dy)
+        self.viewport().update()
+
     def _march(self) -> None:
         self._ants_offset = (self._ants_offset + 1) % 8
         self.viewport().update()
@@ -248,10 +256,13 @@ class CanvasView(QGraphicsView):
         black.setDashPattern([4, 4])
         black.setDashOffset(self._ants_offset)
         black.setCosmetic(True)
+        painter.save()
+        painter.translate(*self._outline_shift)
         painter.setPen(white)
         painter.drawPath(self._outline)
         painter.setPen(black)
         painter.drawPath(self._outline)
+        painter.restore()
 
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
         """Поверх документа: виділення, підказки інструментів, коло пензля."""
@@ -285,7 +296,8 @@ class CanvasView(QGraphicsView):
         self.viewport().update(area.boundingRect().adjusted(-3, -3, 3, 3))
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
-        if (self.controller is not None and not event.isAutoRepeat()
+        arrow = event.key() in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down)
+        if (self.controller is not None and (arrow or not event.isAutoRepeat())
                 and self.controller.key(self, event.key(), event.modifiers())):
             return
         if event.key() == Qt.Key_Space and not event.isAutoRepeat():

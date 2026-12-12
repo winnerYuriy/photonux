@@ -50,6 +50,13 @@ class ToolSettings:
     style_width: float = 1.0
     style_height: float = 1.0
     auto_select_layer: bool = False  # «Автовибір шару» інструмента «Переміщення»
+    # «Рамка»: ширина й висота (0 — не задано), роздільна здатність, «екран» поза рамкою
+    crop_width: int = 0
+    crop_height: int = 0
+    crop_resolution: float = 0.0
+    crop_shield: bool = True
+    crop_shield_color: tuple = (0, 0, 0)
+    crop_shield_opacity: float = 0.75
 
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""
