@@ -1,0 +1,99 @@
+"""Зведення шарів у одне зображення.
+
+На фото 20+ Мп повнорозмірні масиви float32 займають сотні мегабайт,
+тому зводимо шматками по кілька сотень рядків. Результат усіх шарів
+під вибраним (активним) кешується: коли змінюється лише вибраний шар
+або шари над ним (непрозорість, видимість, а згодом — пензель), нижні
+шари заново не зводяться.
+"""
+
+from __future__ import annotations
+
+import weakref
+
+import numpy as np
+
+from photonux.core.blend import blend_stack
+
+DEFAULT_CHUNK_ROWS = 64
+
+
+def _layer_key(layer):
+    """Усе, від чого залежить внесок шару в зведення."""
+    return (weakref.ref(layer.pixels), layer.revision, layer.visible, layer.opacity,
+            layer.blend_mode)
+
+
+def _same(keys_a, keys_b) -> bool:
+    if keys_a is None or len(keys_a) != len(keys_b):
+        return False
+    for a, b in zip(keys_a, keys_b):
+        # масиви порівнюємо як об'єкти (is), решту — за значенням
+        if a[0]() is None or a[0]() is not b[0]() or a[1:] != b[1:]:
+            return False
+    return True
+
+
+def _blend_rows(layers, base: np.ndarray | None, y0: int, y1: int, width: int) -> np.ndarray:
+    """Звести рядки y0..y1 шарів поверх base (uint8 RGBA або None — прозоро)."""
+    sources = [(layer.pixels[y0:y1], layer.opacity, layer.blend_mode) for layer in layers]
+    return blend_stack(sources, None if base is None else base[y0:y1], (y1 - y0, width))
+
+
+def _composite_layers(layers, width: int, height: int, base=None,
+                      chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray | None:
+    """Звести список видимих шарів. None — немає жодного шару й основи."""
+    if not layers:
+        return base
+    result = np.empty((height, width, 4), np.uint8)
+    for y0 in range(0, height, chunk_rows):
+        y1 = min(height, y0 + chunk_rows)
+        result[y0:y1] = _blend_rows(layers, base, y0, y1, width)
+    return result
+
+
+def _visible(layers):
+    return [layer for layer in layers if layer.visible and layer.opacity > 0]
+
+
+def composite_list(layers, width: int, height: int,
+                   chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
+    """Звести довільний список шарів (без кешу) — для об'єднання шарів."""
+    result = _composite_layers(_visible(layers), width, height, None, chunk_rows)
+    if result is None:
+        return np.zeros((height, width, 4), np.uint8)
+    return result
+
+
+def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
+    """Зведене зображення документа (висота × ширина × 4, uint8).
+
+    Результат не можна змінювати: для одного непрозорого шару це самі
+    пікселі шару (без копіювання, щоб великі фото не займали зайву пам'ять).
+    """
+    visible = _visible(doc.layers)
+    if len(visible) == 1 and visible[0].opacity >= 1.0:
+        return visible[0].pixels
+    if not visible:
+        return np.zeros((doc.height, doc.width, 4), np.uint8)
+
+    # Кеш: зведення шарів під активним
+    active = max(0, min(doc.active, len(doc.layers) - 1))
+    below = doc.layers[:active]
+    above = doc.layers[active:]
+    keys = [_layer_key(layer) for layer in below]
+    cache = getattr(doc, "_below_cache", None)
+    size = (doc.width, doc.height, chunk_rows)
+    if cache is not None and cache[0] == size and _same(cache[1], keys):
+        base = cache[2]
+    else:
+        visible_below = _visible(below)
+        if len(visible_below) == 1 and visible_below[0].opacity >= 1.0:
+            base = visible_below[0].pixels  # без копії
+        else:
+            base = _composite_layers(visible_below, doc.width, doc.height, None, chunk_rows)
+        doc._below_cache = (size, keys, base)
+    result = _composite_layers(_visible(above), doc.width, doc.height, base, chunk_rows)
+    if result is None:
+        return np.zeros((doc.height, doc.width, 4), np.uint8)
+    return result
