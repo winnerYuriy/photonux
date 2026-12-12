@@ -128,6 +128,7 @@ class CropHandler:
     def release(self, canvas, x: float, y: float, modifiers) -> None:
         self._drag = None
         self.window.options_bar.refresh()
+        self.window.update_actions()   # поки є рамка, більшість пунктів меню сірі
         canvas.viewport().update()
 
     def double_click(self, canvas, x: float, y: float) -> None:
@@ -154,17 +155,20 @@ class CropHandler:
         x, y, w, h = (int(round(v)) for v in self.rect)
         self.rect = None
         if w < 1 or h < 1:
+            self.window.update_actions()
             return
         s = self.settings
         size = (s.crop_width, s.crop_height) if s.crop_width and s.crop_height else None
         canvas.history.push(CropCommand((x, y, w, h), self.window.colors.background, size,
                                         s.crop_resolution or None))
         self.window.options_bar.refresh()
+        self.window.update_actions()   # поки є рамка, більшість пунктів меню сірі
 
     def cancel(self, canvas=None) -> None:
         self.rect = None
         self._drag = None
         self.window.options_bar.refresh()
+        self.window.update_actions()   # поки є рамка, більшість пунктів меню сірі
         if canvas is not None:
             canvas.viewport().update()
 

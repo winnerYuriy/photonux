@@ -259,10 +259,9 @@ def test_image_adjustment_on_adjustment_layer_changes_mask(window):
 
 def test_layer_menu_items(window):
     gray_canvas(window)
-    window._update_layer_menu()
+    window.update_actions()
     assert not window.menu_actions["layer_content_options"].isEnabled()
     make_curves_layer(window)
-    window._update_layer_menu()
+    window.update_actions()
     assert window.menu_actions["layer_content_options"].isEnabled()
     assert not window.menu_actions["mask_apply"].isEnabled()
-    window._enable_layer_menu()
