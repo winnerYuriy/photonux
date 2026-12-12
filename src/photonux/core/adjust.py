@@ -418,18 +418,18 @@ def blend_selected(before: np.ndarray, after: np.ndarray, alpha: np.ndarray | No
     return np.clip(np.rint(mixed), 0, 255).astype(np.uint8)
 
 
-class LutCommand(Command):
-    """Корекція пікселів шару через LUT. Зберігає лише пікселі «до»:
+class PixelCommand(Command):
+    """Корекція пікселів шару: func(пікселі) → нові пікселі. Зберігає лише пікселі «до»:
     «після» щоразу обчислюється наново (так крок займає вдвічі менше пам'яті)."""
 
     def __init__(self, name: str, layer: int, rect, before: np.ndarray,
-                 selection: np.ndarray | None, luts: np.ndarray) -> None:
+                 selection: np.ndarray | None, func) -> None:
         self.name = name
         self.layer = layer
         self.rect = rect
         self.before = before
         self.selection = selection   # uint8 сила виділення або None
-        self.luts = luts
+        self.func = func
 
     def _put(self, doc: Document, data: np.ndarray) -> None:
         x, y, w, h = self.rect
@@ -439,7 +439,7 @@ class LutCommand(Command):
 
     def do(self, doc: Document) -> None:
         alpha = None if self.selection is None else self.selection * np.float32(1 / 255)
-        self._put(doc, blend_selected(self.before, apply_luts(self.before, self.luts), alpha))
+        self._put(doc, blend_selected(self.before, self.func(self.before), alpha))
 
     def undo(self, doc: Document) -> None:
         self._put(doc, self.before)
@@ -456,28 +456,136 @@ def _target_rect(doc: Document):
 
 
 def adjust_command(doc: Document, luts: np.ndarray, name: str) -> Command | None:
-    """Крок історії: корекція вибраного шару (або маски, коли її вибрано).
+    """Крок історії: корекція через LUT вибраного шару (або маски, коли її вибрано).
 
     З виділенням — лише виділене (з розтушовкою). None — нічого не змінюється.
     """
     if all((lut == IDENTITY).all() for lut in luts):
         return None
+    luts = np.array(luts, np.uint8)
+    return pixel_command(doc, lambda px: apply_luts(px, luts), name, gray=lambda m: luts[0][m])
+
+
+def pixel_command(doc: Document, func, name: str, gray=None) -> Command | None:
+    """Крок історії: func(пікселі RGBA) → нові пікселі для вибраного шару.
+
+    gray(маска) — те саме для маски (відтінки сірого); якщо не задано, маска
+    обробляється як сірі пікселі RGBA через func.
+    """
     x, y, w, h = _target_rect(doc)
     if w <= 0 or h <= 0:
         return None
     alpha = None if doc.selection is None else doc.selection.crop(x, y, x + w, y + h)
     target = current_mask(doc)
     if target is not None:
-        # Маска — відтінки сірого: діє спільна крива (LUT каналу R дорівнює їй)
         before = target.mask[y:y + h, x:x + w].copy()
-        after = blend_selected(before, luts[0][before], alpha)
+        if gray is None:
+            def gray(m):
+                return func(np.dstack([m, m, m, np.full_like(m, 255)]))[..., 0]
+        after = blend_selected(before, gray(before), alpha)
         quick = getattr(doc, "quick_mask", None) is not None
         command_class = QuickMaskPatchCommand if quick else MaskPatchCommand
         return command_class(name, doc.active, x, y, before, after)
     layer = doc.layers[doc.active]
     before = layer.pixels[y:y + h, x:x + w].copy()
     sel = None if alpha is None else np.rint(alpha * 255).astype(np.uint8)
-    return LutCommand(name, doc.active, (x, y, w, h), before, sel, np.array(luts))
+    return PixelCommand(name, doc.active, (x, y, w, h), before, sel, func)
+
+
+# --- «Яскравість/контраст», «Інверсія», «Знебарвити», «Авто…» -----------------
+
+BRIGHTNESS_CONTRAST_NAME = QT_TRANSLATE_NOOP("Commands", "Brightness/Contrast")
+INVERT_NAME = QT_TRANSLATE_NOOP("Commands", "Invert")
+DESATURATE_NAME = QT_TRANSLATE_NOOP("Commands", "Desaturate")
+AUTO_TONE = QT_TRANSLATE_NOOP("Commands", "Auto Tone")
+AUTO_CONTRAST = QT_TRANSLATE_NOOP("Commands", "Auto Contrast")
+AUTO_COLOR = QT_TRANSLATE_NOOP("Commands", "Auto Color")
+
+
+def brightness_contrast_lut(brightness: int, contrast: int, legacy: bool) -> np.ndarray:
+    """LUT «Яскравість/контраст» (яскравість −150…150, контраст −50…100).
+
+    Звичайний режим зберігає чорне й біле: яскравість — гамма, що зсуває
+    середній сірий на brightness/2, контраст — S-подібна крива (наближено,
+    формули Adobe не описані). «Як у старих версіях»: яскравість просто
+    додається, контраст розтягує тони від середнього сірого (з відсіканням).
+    """
+    x = np.arange(256, dtype=np.float64)
+    if legacy:
+        v = x + brightness
+        slant = np.tan((np.clip(contrast, -100, 100) / 100 + 1) * np.pi / 4)
+        slant = min(slant, 1e6)
+        v = (v - 127.5) * slant + 127.5
+        return np.clip(np.rint(v), 0, 255).astype(np.uint8)
+    v = x
+    if brightness:
+        mid = np.clip(128 + brightness / 2, 1, 254)
+        gamma = np.log(mid / 255) / np.log(128 / 255)
+        v = 255 * (v / 255) ** gamma
+    if contrast > 0:
+        k = contrast * 0.4
+        s_curve = np.clip(curve_values([(0, 0), (64, 64 - k), (192, 192 + k), (255, 255)]),
+                          0, 255)
+        v = np.interp(v, x, s_curve)
+    elif contrast < 0:
+        v = 128 + (v - 128) * (1 + contrast / 100)
+    return np.clip(np.rint(v), 0, 255).astype(np.uint8)
+
+
+@dataclass
+class BrightnessContrast:
+    """Параметри діалогу «Яскравість/контраст»."""
+
+    brightness: int = 0
+    contrast: int = 0
+    legacy: bool = False       # «Як у старих версіях»
+
+    def luts(self) -> np.ndarray:
+        lut = brightness_contrast_lut(self.brightness, self.contrast, self.legacy)
+        return np.stack([lut, lut, lut])
+
+    def copy(self) -> "BrightnessContrast":
+        return replace(self)
+
+
+def invert_luts() -> np.ndarray:
+    lut = (255 - np.arange(256)).astype(np.uint8)
+    return np.stack([lut, lut, lut])
+
+
+def desaturate(pixels: np.ndarray) -> np.ndarray:
+    """«Знебарвити» (Shift+Ctrl+U): сірий = (найбільший + найменший канал) / 2, як у CS5."""
+    r, g, b = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+    high = np.maximum(np.maximum(r, g), b).astype(np.uint16)
+    high += np.minimum(np.minimum(r, g), b)
+    high += 1
+    gray = (high >> 1).astype(np.uint8)
+    out = pixels.copy()
+    out[..., 0] = gray
+    out[..., 1] = gray
+    out[..., 2] = gray
+    return out
+
+
+AUTO_ALGORITHMS = {AUTO_TONE: AutoOptions(algorithm=AUTO_PER_CHANNEL),
+                   AUTO_CONTRAST: AutoOptions(algorithm=AUTO_MONOCHROMATIC),
+                   AUTO_COLOR: AutoOptions(algorithm=AUTO_DARK_LIGHT, snap_neutral=True)}
+
+
+def auto_command(doc: Document, kind: str) -> Command | None:
+    """«Автотон», «Автоконтраст» або «Автоколір» для вибраного шару (маски)."""
+    target = current_mask(doc)
+    if target is not None:
+        m = target.mask
+        pixels = np.dstack([m, m, m, np.full_like(m, 255)])
+    else:
+        pixels = doc.layers[doc.active].pixels
+    options = AUTO_ALGORITHMS[kind]
+    if target is not None:
+        options = AutoOptions(algorithm=AUTO_MONOCHROMATIC)
+    hist = histogram(pixels, doc.selection)
+    levels = auto_levels(hist, options, pixels, doc.selection)
+    return adjust_command(doc, levels.luts(), kind)
 
 
 # --- набори (файли CS5) ----------------------------------------------------------

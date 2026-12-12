@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux import __version__
+from photonux.core import adjust as aj
 from photonux.core.adjust import AutoOptions
 from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
@@ -117,11 +118,38 @@ MENUS = [
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Image"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&Adjustments"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None,
+             "brightness_contrast"),
             (QT_TRANSLATE_NOOP("MainWindow", "&Levels..."), "Ctrl+L", "levels"),
             (QT_TRANSLATE_NOOP("MainWindow", "&Curves..."), "Ctrl+M", "curves"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Hue/Saturation..."), "Ctrl+U", None),
+            (QT_TRANSLATE_NOOP("MainWindow", "E&xposure..."), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Vibrance..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Hue/Saturation..."), "Ctrl+U", "hue_saturation"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Color B&alance..."), "Ctrl+B", None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Black && &White..."), "Alt+Shift+Ctrl+B", None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Photo Filter..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Channel &Mixer..."), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Invert"), "Ctrl+I", "invert"),
+            (QT_TRANSLATE_NOOP("MainWindow", "P&osterize..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Threshold..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Gradient Ma&p..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Selective Co&lor..."), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "Shadows/Hi&ghlights..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "HDR To&ning..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Varia&tions..."), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Desaturate"), "Shift+Ctrl+U", "desaturate"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Matc&h Color..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Replace Colo&r..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Equalize"), None, None),
         ]),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Auto &Tone"), "Shift+Ctrl+L", "auto_tone"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Auto C&ontrast"), "Alt+Shift+Ctrl+L", "auto_contrast"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Auto Co&lor"), "Shift+Ctrl+B", "auto_color"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Image &Size..."), "Alt+Ctrl+I", None),
         (QT_TRANSLATE_NOOP("MainWindow", "&Canvas Size..."), "Alt+Ctrl+C", None),
@@ -472,7 +500,8 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _=False, f=foreground: self.fill_with_color(f))
             self.addAction(action)
         # Alt+Ctrl+M / Alt+Ctrl+L — «Криві» / «Рівні» з останніми значеннями (як у CS5)
-        for key, method in (("Alt+Ctrl+M", self.curves), ("Alt+Ctrl+L", self.levels)):
+        for key, method in (("Alt+Ctrl+M", self.curves), ("Alt+Ctrl+L", self.levels),
+                            ("Alt+Ctrl+U", self.hue_saturation)):
             action = QAction(self)
             action.setShortcut(QKeySequence(key))
             action.triggered.connect(lambda _=False, m=method: m(last=True))
@@ -917,6 +946,48 @@ class MainWindow(QMainWindow):
         """Ctrl+L — «Рівні» (Alt+Ctrl+L — з останніми значеннями)."""
         from photonux.ui.levels_dialog import LevelsDialog
         return self._open_adjust(LevelsDialog, "levels", last)
+
+    def brightness_contrast(self, last: bool = False):
+        """«Зображення → Корекція → Яскравість/контраст»."""
+        from photonux.ui.brightness_dialog import BrightnessContrastDialog
+        return self._open_adjust(BrightnessContrastDialog, "brightness_contrast", last)
+
+    def hue_saturation(self, last: bool = False):
+        """Ctrl+U — «Відтінок/насиченість» (Alt+Ctrl+U — з останніми значеннями)."""
+        from photonux.ui.hue_sat_dialog import HueSaturationDialog
+        return self._open_adjust(HueSaturationDialog, "hue_saturation", last)
+
+    def _run_adjust_command(self, make) -> None:
+        """Корекція без діалогу («Інверсія», «Знебарвити», «Авто…»)."""
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return
+        doc = canvas.document
+        if current_mask(doc) is None and not self._can_change_pixels(doc):
+            return
+        command = make(doc)
+        if command is not None:
+            canvas.history.push(command)
+
+    def invert(self) -> None:
+        """Ctrl+I — «Інверсія» (на масці теж, як у CS5)."""
+        self._run_adjust_command(
+            lambda doc: aj.adjust_command(doc, aj.invert_luts(), aj.INVERT_NAME))
+
+    def desaturate(self) -> None:
+        """Shift+Ctrl+U — «Знебарвити» (маска й так сіра — нічого не робить)."""
+        self._run_adjust_command(
+            lambda doc: None if current_mask(doc) is not None else
+            aj.pixel_command(doc, aj.desaturate, aj.DESATURATE_NAME))
+
+    def auto_tone(self) -> None:
+        self._run_adjust_command(lambda doc: aj.auto_command(doc, aj.AUTO_TONE))
+
+    def auto_contrast(self) -> None:
+        self._run_adjust_command(lambda doc: aj.auto_command(doc, aj.AUTO_CONTRAST))
+
+    def auto_color(self) -> None:
+        self._run_adjust_command(lambda doc: aj.auto_command(doc, aj.AUTO_COLOR))
 
     def clear_selection(self) -> None:
         """Delete: очистити виділене (на «Фоні» — залити фоновим кольором, як у CS5)."""

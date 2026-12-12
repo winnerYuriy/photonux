@@ -58,12 +58,13 @@ class DocumentItem(QGraphicsItem):
             return
         # Зменшене фото — згладжуємо, збільшене — показуємо чіткі пікселі
         painter.setRenderHint(QPainter.SmoothPixmapTransform, zoom < 1.0)
-        for ty in range(int(rect.top() // span), int(math.ceil(rect.bottom() / span))):
-            for tx in range(int(rect.left() // span), int(math.ceil(rect.right() / span))):
-                pixels = self.renderer.tile(level, tx, ty)
-                h, w = pixels.shape[:2]
-                image = QImage(pixels.data, w, h, w * 4, QImage.Format_RGBA8888)
-                painter.drawImage(QRectF(tx * span, ty * span, w * scale, h * scale), image)
+        coords = [(tx, ty)
+                  for ty in range(int(rect.top() // span), int(math.ceil(rect.bottom() / span)))
+                  for tx in range(int(rect.left() // span), int(math.ceil(rect.right() / span)))]
+        for (tx, ty), pixels in zip(coords, self.renderer.tiles(level, coords)):
+            h, w = pixels.shape[:2]
+            image = QImage(pixels.data, w, h, w * 4, QImage.Format_RGBA8888)
+            painter.drawImage(QRectF(tx * span, ty * span, w * scale, h * scale), image)
 
 
 class CanvasView(QGraphicsView):
