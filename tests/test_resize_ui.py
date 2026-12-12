@@ -170,4 +170,6 @@ def test_canvas_size_other_color(window):
 def test_menu_shortcuts(window):
     assert window.menu_actions["image_size"].shortcut().toString() == "Ctrl+Alt+I"
     assert window.menu_actions["canvas_size"].shortcut().toString() == "Ctrl+Alt+C"
+    assert not window.menu_actions["image_size"].isEnabled()   # без документа сірий (CS5)
+    new_canvas(window)
     assert window.menu_actions["image_size"].isEnabled()

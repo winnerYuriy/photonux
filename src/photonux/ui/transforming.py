@@ -58,6 +58,7 @@ class TransformHandler:
 
     def changed(self) -> None:
         self.window.options_bar.show_transform(self.active(), self.box)
+        self.window.update_actions()   # поки триває, більшість пунктів меню сірі
         if self.canvas is not None:
             self.canvas.viewport().update()
 
