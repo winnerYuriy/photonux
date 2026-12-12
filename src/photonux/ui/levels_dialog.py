@@ -104,8 +104,10 @@ class LevelsDialog(AdjustDialog):
     name = aj.LEVELS_NAME
     presets = aj.LEVELS_PRESETS
 
-    def __init__(self, window, canvas, settings: aj.Levels | None = None) -> None:
-        super().__init__(window, canvas, settings or aj.Levels(), self.tr("Levels"))
+    def __init__(self, window, canvas, settings: aj.Levels | None = None,
+                 layer=None, parent=None) -> None:
+        super().__init__(window, canvas, settings or aj.Levels(), self.tr("Levels"),
+                         layer, parent)
         self.channel_key = "rgb"
         self.channel = channel_combo(self, self.gray)
         self.channel.activated.connect(self._channel_chosen)
@@ -165,7 +167,7 @@ class LevelsDialog(AdjustDialog):
         self.buttons.addSpacing(8)
         self.buttons.addLayout(self.eyedropper_row)
         self.buttons.addStretch(1)
-        body = QHBoxLayout()
+        body = self.body_layout()
         body.addLayout(left, 1)
         body.addLayout(self.buttons)
         layout = QVBoxLayout(self)

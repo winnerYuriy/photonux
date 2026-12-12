@@ -19,6 +19,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.crop import crop_pixels
 from photonux.core.document import Document
+from photonux.core.layer import empty_pixels
 from photonux.core.selection import Selection
 
 IMAGE_SIZE_NAME = QT_TRANSLATE_NOOP("Commands", "Image Size")
@@ -117,7 +118,8 @@ class ImageSizeCommand(_WholeDocumentCommand):
         w, h = self.width, self.height
         if (w, h) != (doc.width, doc.height):
             for layer in doc.layers:
-                layer.pixels = resize_pixels(layer.pixels, w, h, self.method)
+                layer.pixels = (empty_pixels(w, h) if layer.is_adjustment
+                                else resize_pixels(layer.pixels, w, h, self.method))
                 if layer.mask is not None:
                     layer.mask = resize_gray(layer.mask, w, h, self.method)
                 layer.touch_mask()
@@ -163,7 +165,8 @@ class CanvasSizeCommand(_WholeDocumentCommand):
         x, y, w, h = self.rect(doc)
         for layer in doc.layers:
             fill = (*self.color, 255) if layer.is_background else (0, 0, 0, 0)
-            layer.pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
+            layer.pixels = (empty_pixels(w, h) if layer.is_adjustment
+                            else crop_pixels(layer.pixels, x, y, w, h, fill))
             if layer.mask is not None:
                 layer.mask = crop_pixels(layer.mask, x, y, w, h, layer.mask_default)
             layer.touch_mask()

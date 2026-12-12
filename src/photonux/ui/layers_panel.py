@@ -14,13 +14,13 @@ Alt+клік — показати саму маску, Shift+клік — вим
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QSize, Qt, Signal
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QSize, Qt, Signal
 from functools import lru_cache
 
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget,
+    QListWidgetItem, QMenu, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
 from photonux.core import layer_commands as lc
@@ -30,6 +30,11 @@ from photonux.core.selection import SelectCommand
 from photonux.ui.icons import icon
 
 THUMB_SIZE = 32
+
+# Шари заливки (ще не зроблені) у меню кнопки коригувальних шарів
+FILL_SOLID = QT_TRANSLATE_NOOP("LayersPanel", "Solid Color...")
+FILL_GRADIENT = QT_TRANSLATE_NOOP("LayersPanel", "Gradient...")
+FILL_PATTERN = QT_TRANSLATE_NOOP("LayersPanel", "Pattern...")
 
 
 def thumbnail(pixels: np.ndarray, size: int = THUMB_SIZE) -> QPixmap:
@@ -50,6 +55,27 @@ def thumbnail(pixels: np.ndarray, size: int = THUMB_SIZE) -> QPixmap:
             p.fillRect(x + cx, y + cy, min(cell, sw - cx), min(cell, sh - cy),
                        QColor("#cccccc" if grey else "#ffffff"))
     p.drawImage(x, y, image)
+    p.end()
+    return result
+
+
+def adjustment_thumbnail(kind: str, size: int = THUMB_SIZE) -> QPixmap:
+    """Мініатюра коригувального шару — значок корекції на світлому тлі (як у CS5)."""
+    result = QPixmap(size, size)
+    result.fill(QColor("#e8e8e8"))
+    p = QPainter(result)
+    dark = icon(f"adj_{kind}").pixmap(size - 8, size - 8)
+    # Значки світлі (для темної теми) — на світлому тлі малюємо їх темними
+    tinted = QPixmap(dark.size())
+    tinted.fill(Qt.transparent)
+    tp = QPainter(tinted)
+    tp.drawPixmap(0, 0, dark)
+    tp.setCompositionMode(QPainter.CompositionMode_SourceIn)
+    tp.fillRect(tinted.rect(), QColor("#303030"))
+    tp.end()
+    if kind == "hue_saturation":
+        tinted = dark  # кольорові смуги лишаємо кольоровими
+    p.drawPixmap(4, 4, tinted)
     p.end()
     return result
 
@@ -84,10 +110,19 @@ class ClickLabel(QLabel):
     """
 
     clicked = Signal(object)  # Qt.KeyboardModifiers
+    double_clicked = Signal()
+    handles_double_click = False  # True — подвійний клік не йде в список (не перейменовує)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.LeftButton:
             self.clicked.emit(event.modifiers())
+        event.ignore()
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.LeftButton and self.handles_double_click:
+            self.double_clicked.emit()
+            event.accept()  # не перейменовувати шар
+            return
         event.ignore()
 
 
@@ -107,6 +142,7 @@ class LayerRow(QWidget):
     thumb_clicked = Signal(int, object)   # номер шару, модифікатори
     mask_clicked = Signal(int, object)
     link_clicked = Signal(int)
+    thumb_double_clicked = Signal(int)
 
     def __init__(self, index: int, layer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -120,7 +156,15 @@ class LayerRow(QWidget):
         self.eye.clicked.connect(lambda: self.visibility_clicked.emit(self.index))
         self.thumb = ClickLabel(self)
         self.thumb.setObjectName("layer_thumb")
-        self.thumb.setPixmap(thumbnail(layer.pixels))
+        self.adjustment = getattr(layer, "adjustment", None) is not None
+        if self.adjustment:
+            self.thumb.setPixmap(adjustment_thumbnail(layer.adjustment.kind))
+            self.thumb.setToolTip(self.tr("Double-click to edit the adjustment"))
+            self.thumb.handles_double_click = True
+            self.thumb.double_clicked.connect(
+                lambda: self.thumb_double_clicked.emit(self.index))
+        else:
+            self.thumb.setPixmap(thumbnail(layer.pixels))
         self.thumb.setFixedSize(THUMB_SIZE + 4, THUMB_SIZE + 4)
         self.thumb.setAlignment(Qt.AlignCenter)
         self.thumb.clicked.connect(lambda m: self.thumb_clicked.emit(self.index, m))
@@ -208,6 +252,9 @@ class LayersPanel(QWidget):
 
     # Вибрано мініатюру шару чи маски (головне вікно оновлює кольори й показ)
     target_changed = Signal()
+    # Новий коригувальний шар (кнопка-коло внизу) і подвійний клік по його мініатюрі
+    adjustment_requested = Signal(str)
+    adjustment_edit_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -278,6 +325,11 @@ class LayersPanel(QWidget):
         self.mask_button = self._tool_button("layer_mask", self.tr("Add layer mask"))
         self.mask_button.setObjectName("add_mask")
         self.mask_button.clicked.connect(self._mask_button_clicked)
+        self.adjustment_button = self._tool_button(
+            "new_adjustment", self.tr("Create new fill or adjustment layer"))
+        self.adjustment_button.setObjectName("new_adjustment")
+        self.adjustment_button.setPopupMode(QToolButton.InstantPopup)
+        self.adjustment_button.setMenu(self._adjustment_menu())
         self.new_button = self._tool_button("square_plus", self.tr("Create a new layer"))
         self.new_button.clicked.connect(lambda: self.run(lc.NewLayerCommand()))
         self.delete_button = self._tool_button("trash", self.tr("Delete layer"))
@@ -285,6 +337,7 @@ class LayersPanel(QWidget):
         bottom = QHBoxLayout()
         bottom.addStretch(1)
         bottom.addWidget(self.mask_button)
+        bottom.addWidget(self.adjustment_button)
         bottom.addWidget(self.new_button)
         bottom.addWidget(self.delete_button)
 
@@ -297,6 +350,31 @@ class LayersPanel(QWidget):
         layout.addLayout(bottom)
         self.setMinimumSize(220, 160)
         self.refresh()
+
+    def _adjustment_menu(self) -> QMenu:
+        """Меню кнопки «Створити новий шар заливки чи коригувальний шар», як у CS5:
+        шар створюється одразу, без діалогу «Новий шар»."""
+        from photonux.ui.adjustments_panel import ALL_KINDS, kind_title
+        from photonux.core.adjust_layer import KINDS
+
+        menu = QMenu(self)
+        for title in (FILL_SOLID, FILL_GRADIENT, FILL_PATTERN):
+            menu.addAction(QCoreApplication.translate("LayersPanel", title)).setEnabled(False)
+        menu.addSeparator()
+        for entry in ALL_KINDS:
+            if entry is None:
+                menu.addSeparator()
+                continue
+            key, name = entry
+            text = kind_title(name) + ("" if key == "invert" else "...")
+            action = menu.addAction(text)
+            action.setObjectName(f"new_adj_{key}")
+            if key in KINDS:
+                action.triggered.connect(
+                    lambda _=False, k=key: self.adjustment_requested.emit(k))
+            else:
+                action.setEnabled(False)
+        return menu
 
     def _tool_button(self, name: str, tip: str, checkable: bool = False) -> QToolButton:
         button = QToolButton(self)
@@ -333,7 +411,8 @@ class LayersPanel(QWidget):
         doc = self.document
         enabled = doc is not None
         for widget in (self.blend, self.opacity, self.slider, self.lock_transparency,
-                       self.lock_all, self.mask_button, self.new_button, self.delete_button):
+                       self.lock_all, self.mask_button, self.adjustment_button, self.new_button,
+                       self.delete_button):
             widget.setEnabled(enabled)
         if doc is not None:
             doc.clamp_active()
@@ -345,6 +424,7 @@ class LayersPanel(QWidget):
                 row.thumb_clicked.connect(self._thumb_clicked)
                 row.mask_clicked.connect(self._mask_clicked)
                 row.link_clicked.connect(self._link_clicked)
+                row.thumb_double_clicked.connect(self._thumb_double_clicked)
                 item.setSizeHint(row.sizeHint())
                 self.list.setItemWidget(item, row)
             self.list.setCurrentRow(self.row_to_index(doc.active))
@@ -409,7 +489,8 @@ class LayersPanel(QWidget):
         """Вибрати шар index і мініатюру шару (False) чи маски (True)."""
         doc = self.document
         layer = doc.layers[index]
-        layer.edit_mask = on_mask and layer.mask is not None
+        # У коригувального шару малюємо завжди по масці (пікселів немає)
+        layer.edit_mask = (on_mask or layer.is_adjustment) and layer.mask is not None
         if self.canvas is not None and self.canvas.mask_view == "mask" and \
                 not layer.edit_mask:
             self.canvas.set_mask_view(None)  # клік по мініатюрі шару — знову зображення
@@ -424,7 +505,14 @@ class LayersPanel(QWidget):
         if modifiers & Qt.ControlModifier:
             # Ctrl+клік по мініатюрі шару — виділити непрозорі пікселі
             doc = self.document
-            alpha = doc.layers[index].pixels[..., 3]
+            layer = doc.layers[index]
+            if layer.is_adjustment:
+                # У коригувального шару — виділення з маски (як у CS5)
+                if layer.mask is None:
+                    return
+                alpha = mk.effective_mask(layer) if layer.mask_enabled else layer.mask
+            else:
+                alpha = layer.pixels[..., 3]
             sel = mk.selection_from_mask(alpha, doc.width, doc.height)
             self.run(SelectCommand(mk.LOAD_SELECTION_NAME, sel))
             return
@@ -453,6 +541,11 @@ class LayersPanel(QWidget):
         self.set_target(index, True)
         if alt and self.canvas is not None:
             self.canvas.set_mask_view(None if self.canvas.mask_view == "mask" else "mask")
+
+    def _thumb_double_clicked(self, index: int) -> None:
+        """Подвійний клік по мініатюрі коригувального шару — його параметри в палітрі."""
+        self.set_target(index, True)
+        self.adjustment_edit_requested.emit()
 
     def _link_clicked(self, index: int) -> None:
         layer = self.document.layers[index]
