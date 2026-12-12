@@ -1,5 +1,5 @@
 # Налаштування PyInstaller: збирає Photonux разом із Python і бібліотеками в одну теку.
-# Запуск: pyinstaller packaging/photonux.spec (див. scripts/build_appimage.sh)
+# Запуск: pyinstaller packaging/photonux.spec (див. scripts/build_bundle.sh)
 import sys
 from pathlib import Path
 

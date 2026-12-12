@@ -1,34 +1,28 @@
 #!/usr/bin/env bash
 # Зібрати AppImage з поточного коду.
 #   scripts/build_appimage.sh            → dist/Photonux-<версія>-x86_64.AppImage
+#   scripts/build_appimage.sh --reuse    → те саме, але без повторного PyInstaller,
+#                                          якщо тека build/bundle/dist/photonux уже є
 # Потрібно: python3 (3.10+), інтернет (для завантаження appimagetool при першому запуску).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 BUILD="$ROOT/build/appimage"
 APPDIR="$BUILD/Photonux.AppDir"
-VENV="$BUILD/venv"
+BUNDLE="$ROOT/build/bundle/dist"
 
-# 1) Окреме середовище для збірки
-if [ ! -x "$VENV/bin/python" ]; then
-  python3 -m venv "$VENV"
+# 1–2) Самодостатня тека Photonux (PyInstaller) — спільна для AppImage і RPM
+if [ "${1:-}" != "--reuse" ] || [ ! -d "$BUNDLE/photonux" ]; then
+  scripts/build_bundle.sh
 fi
-"$VENV/bin/pip" install -q --upgrade pip
-"$VENV/bin/pip" install -q . pyinstaller
-
-VERSION=$("$VENV/bin/python" -c "from photonux import __version__; print(__version__)")
-echo "Збираю Photonux $VERSION"
-
-# 2) PyInstaller: Photonux + Python + бібліотеки в одну теку
-rm -rf "$BUILD/pyinstaller" "$APPDIR"
-"$VENV/bin/pyinstaller" --noconfirm --clean \
-  --distpath "$BUILD/pyinstaller/dist" --workpath "$BUILD/pyinstaller/work" \
-  packaging/photonux.spec
+VERSION=$(cat "$BUNDLE/VERSION")
+echo "Збираю AppImage Photonux $VERSION"
 
 # 3) Тека AppDir у форматі AppImage
+rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" \
          "$APPDIR/usr/share/icons/hicolor/scalable/apps" "$APPDIR/usr/share/mime/packages"
-cp -a "$BUILD/pyinstaller/dist/photonux" "$APPDIR/usr/lib/photonux"
+cp -a "$BUNDLE/photonux" "$APPDIR/usr/lib/photonux"
 cp packaging/appimage/AppRun "$APPDIR/AppRun"
 cp packaging/appimage/photonux.desktop "$APPDIR/photonux.desktop"
 cp packaging/appimage/photonux.desktop "$APPDIR/usr/share/applications/"
@@ -38,6 +32,7 @@ cp packaging/appimage/photonux-mime.xml "$APPDIR/usr/share/mime/packages/photonu
 ln -sf photonux.svg "$APPDIR/.DirIcon"
 
 # 4) appimagetool пакує AppDir в один файл (новий тип, без потреби у fuse2)
+mkdir -p "$BUILD"
 TOOL="$BUILD/appimagetool"
 if [ ! -x "$TOOL" ]; then
   curl -fsSL -o "$TOOL" \
