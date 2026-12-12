@@ -41,6 +41,15 @@ class ToolSettings:
     fill: FillSettings = field(default_factory=FillSettings)
     sample_size: str = "point"
     sample_all_layers: bool = True
+    # Виділення: спосіб поєднання ("new", "add", "subtract", "intersect"),
+    # розтушовка (пікселі), згладжування, стиль прямокутника/овалу
+    selection_op: str = "new"
+    feather: float = 0.0
+    anti_alias: bool = True
+    marquee_style: str = "normal"   # "normal", "fixed_ratio", "fixed_size"
+    style_width: float = 1.0
+    style_height: float = 1.0
+    auto_select_layer: bool = False  # «Автовибір шару» інструмента «Переміщення»
 
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""

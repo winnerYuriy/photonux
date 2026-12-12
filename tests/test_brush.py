@@ -172,3 +172,14 @@ def test_pencil_tool_in_brush_group():
     box.handle_key("B")
     box.handle_key("B", shift=True)
     assert box.current.id == "pencil"
+
+
+def test_brush_paints_only_inside_selection():
+    from photonux.core.selection import Selection
+    doc, _ = layer_doc()
+    sel = Selection.rect(0, 0, 20, 20, 40, 20)
+    stroke = Stroke(doc, 1, RED, BrushSettings(size=5), selection=sel)
+    stroke.dab_to(5, 10)
+    stroke.dab_to(35, 10)
+    assert doc.layers[1].pixels[10, 15, 3] == 255
+    assert doc.layers[1].pixels[10, 25, 3] == 0

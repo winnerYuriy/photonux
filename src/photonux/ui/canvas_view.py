@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPixmap, QTransform
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QBrush, QColor, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform,
+)
 from PySide6.QtWidgets import (
-    QGraphicsItem, QGraphicsScene, QGraphicsView, QStyleOptionGraphicsItem, QWidget,
+    QApplication, QGraphicsItem, QGraphicsScene, QGraphicsView, QStyleOptionGraphicsItem, QWidget,
 )
 
 from photonux.core import zoom as zoom_steps
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.render import TILE, TileRenderer, level_for_zoom
+from photonux.core.selection import outline_segments
 from photonux.ui import theme
 
 # Скільки «порожнього місця» навколо документа можна прокрутити (у частках розміру)
@@ -88,6 +91,13 @@ class CanvasView(QGraphicsView):
         self._pressed = False
         self.last_paint_point: tuple[float, float] | None = None
         self.setMouseTracking(True)
+        # «Біжучий пунктир» виділення
+        self._outline: QPainterPath | None = None
+        self._outline_for = None
+        self._ants_offset = 0
+        self._ants_timer = QTimer(self)
+        self._ants_timer.setInterval(120)
+        self._ants_timer.timeout.connect(self._march)
 
         self._scene = QGraphicsScene(self)
         self.setScene(self._scene)
@@ -116,6 +126,7 @@ class CanvasView(QGraphicsView):
             self._scene.setSceneRect(-mx, -my, w + 2 * mx, h + 2 * my)
             self._shown_size = size
             self.centerOn(self.document_rect().center())
+        self.selection_changed()
         self.viewport().update()
 
     def update_doc_rect(self, rect: tuple[int, int, int, int]) -> None:
@@ -203,8 +214,52 @@ class CanvasView(QGraphicsView):
         """Розмір пензля змінився (клавіші [ ] чи панель параметрів)."""
         self._update_drag_mode()
 
+    # --- виділення: «біжучий пунктир» -------------------------------------
+
+    def selection_changed(self) -> None:
+        """Виділення документа змінилося — перебудувати контур і запустити пунктир."""
+        selection = self.document.selection
+        if selection is self._outline_for:
+            return
+        self._outline_for = selection
+        self._outline = None
+        if selection is not None:
+            path = QPainterPath()
+            for x0, y0, x1, y1 in outline_segments(selection):
+                path.moveTo(x0, y0)
+                path.lineTo(x1, y1)
+            self._outline = path
+            if not self._ants_timer.isActive():
+                self._ants_timer.start()
+        else:
+            self._ants_timer.stop()
+        self.viewport().update()
+
+    def _march(self) -> None:
+        self._ants_offset = (self._ants_offset + 1) % 8
+        self.viewport().update()
+
+    def _draw_ants(self, painter: QPainter) -> None:
+        if self._outline is None:
+            return
+        white = QPen(QColor(255, 255, 255), 1)
+        white.setCosmetic(True)
+        black = QPen(QColor(0, 0, 0), 1, Qt.CustomDashLine)
+        black.setDashPattern([4, 4])
+        black.setDashOffset(self._ants_offset)
+        black.setCosmetic(True)
+        painter.setPen(white)
+        painter.drawPath(self._outline)
+        painter.setPen(black)
+        painter.drawPath(self._outline)
+
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
-        """Коло розміру пензля під курсором (як «Звичайний кінчик пензля» у CS5)."""
+        """Поверх документа: виділення, підказки інструментів, коло пензля."""
+        painter.save()
+        self._draw_ants(painter)
+        if self.controller is not None and not self.hand_active():
+            self.controller.draw_overlay(self, painter, QApplication.keyboardModifiers())
+        painter.restore()
         if self._mouse_doc is None or not self._painting_tool():
             return
         size = self.controller.brush_size()
@@ -230,6 +285,9 @@ class CanvasView(QGraphicsView):
         self.viewport().update(area.boundingRect().adjusted(-3, -3, 3, 3))
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
+        if (self.controller is not None and not event.isAutoRepeat()
+                and self.controller.key(self, event.key(), event.modifiers())):
+            return
         if event.key() == Qt.Key_Space and not event.isAutoRepeat():
             self._space_held = True
             self._update_drag_mode()
@@ -268,16 +326,22 @@ class CanvasView(QGraphicsView):
             self._cursor_area(self._mouse_doc)
             self._mouse_doc = pos
             self._cursor_area(pos)
-            if self._pressed:
-                self.controller.move(self, pos.x(), pos.y(), event.modifiers())
+            self.controller.move(self, pos.x(), pos.y(), event.modifiers(), self._pressed)
             return
         super().mouseMoveEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        if self._painting_tool() and event.button() == Qt.LeftButton:
+            pos = self._scene_pos(event)
+            self.controller.double_click(self, pos.x(), pos.y())
+            return
+        super().mouseDoubleClickEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         if self._pressed and event.button() == Qt.LeftButton:
             self._pressed = False
             pos = self._scene_pos(event)
-            self.controller.release(self, pos.x(), pos.y())
+            self.controller.release(self, pos.x(), pos.y(), event.modifiers())
             return
         super().mouseReleaseEvent(event)
 

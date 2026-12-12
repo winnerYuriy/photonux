@@ -94,7 +94,7 @@ def _soften(mask: np.ndarray) -> np.ndarray:
 
 def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int, int],
          settings: FillSettings, name: str = "Paint Bucket",
-         selection: np.ndarray | None = None) -> PatchCommand | None:
+         selection=None) -> PatchCommand | None:
     """Обчислити заливку. Повертає крок історії (його ще треба виконати) або None."""
     if not (0 <= x < doc.width and 0 <= y < doc.height):
         return None
@@ -112,7 +112,7 @@ def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int,
     part = mask[y0:y1, x0:x1]
     alpha = _soften(part) if settings.anti_alias else part.astype(np.float32)
     if selection is not None:
-        alpha = alpha * selection[y0:y1, x0:x1]
+        alpha = alpha * selection.crop(x0, y0, x1, y1)
     if not alpha.any():
         return None
     before = layer.pixels[y0:y1, x0:x1].copy()
@@ -121,3 +121,26 @@ def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int,
     apply_color(before, after, alpha * settings.opacity,
                 np.array(color, np.float32) / 255.0, settings.mode, keep_alpha)
     return PatchCommand(name, layer_index, int(x0), int(y0), before, after)
+
+
+def fill_selection(doc: Document, layer_index: int, selection, color, name: str,
+                   opacity: float = 1.0, mode: str = "normal") -> PatchCommand | None:
+    """Залити виділення кольором (Alt/Ctrl+Backspace) або очистити (Delete, color=None).
+
+    Без виділення — увесь шар. На «Фоні» й шарі із замком прозорості очищення
+    неможливе — викликач має передати фоновий колір.
+    """
+    layer = doc.layers[layer_index]
+    if selection is None:
+        x0, y0, x1, y1 = 0, 0, doc.width, doc.height
+        alpha = np.ones((doc.height, doc.width), np.float32)
+    else:
+        x0, y0, w, h = selection.bounds()
+        x1, y1 = x0 + w, y0 + h
+        alpha = selection.crop(x0, y0, x1, y1)
+    before = layer.pixels[y0:y1, x0:x1].copy()
+    after = np.empty_like(before)
+    keep_alpha = layer.is_background or layer.lock_transparency
+    paint = np.zeros(3, np.float32) if color is None else np.array(color, np.float32) / 255.0
+    apply_color(before, after, alpha * opacity, paint, mode, keep_alpha, erase=color is None)
+    return PatchCommand(name, layer_index, x0, y0, before, after)
