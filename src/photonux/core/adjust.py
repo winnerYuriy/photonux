@@ -505,31 +505,56 @@ AUTO_COLOR = QT_TRANSLATE_NOOP("Commands", "Auto Color")
 def brightness_contrast_lut(brightness: int, contrast: int, legacy: bool) -> np.ndarray:
     """LUT «Яскравість/контраст» (яскравість −150…150, контраст −50…100).
 
-    Звичайний режим зберігає чорне й біле: яскравість — гамма, що зсуває
-    середній сірий на brightness/2, контраст — S-подібна крива (наближено,
-    формули Adobe не описані). «Як у старих версіях»: яскравість просто
-    додається, контраст розтягує тони від середнього сірого (з відсіканням).
+    Формули й коефіцієнти перенесено з psd-tools (MIT, © Kota Yamaguchi),
+    де їх підібрано за результатами програми-еталона; див. THIRD_PARTY.md.
+
+    Звичайний режим зберігає чорне й біле: контраст — природний кубічний
+    сплайн через (0, 0), (63, 63 − 25c), (191, 191 + 25c), (255, 255),
+    яскравість — крива b·t·(1 − t)·h(t), повернута на 45°.
+    «Як у старих версіях»: пряма через рівень 127 — яскравість зсуває її,
+    контраст > 0 робить крутішою в 100 / (100 − c) раз (100 — поріг),
+    контраст < 0 — пологішою в (100 + c) / 100 раз.
     """
-    x = np.arange(256, dtype=np.float64)
+    t = np.linspace(0.0, 1.0, 256)
     if legacy:
-        v = x + brightness
-        slant = np.tan((np.clip(contrast, -100, 100) / 100 + 1) * np.pi / 4)
-        slant = min(slant, 1e6)
-        v = (v - 127.5) * slant + 127.5
-        return np.clip(np.rint(v), 0, 255).astype(np.uint8)
-    v = x
-    if brightness:
-        mid = np.clip(128 + brightness / 2, 1, 254)
-        gamma = np.log(mid / 255) / np.log(128 / 255)
-        v = 255 * (v / 255) ** gamma
+        lut = _legacy_brightness_contrast(brightness, contrast, t)
+    else:
+        lut = _brightness_contrast(brightness, contrast, t)
+    return np.clip(np.rint(lut * 255), 0, 255).astype(np.uint8)
+
+
+LEGACY_PIVOT = 127 / 255
+CONTRAST_X = np.array([0.0, 63.0, 191.0, 255.0]) / 255
+CONTRAST_DELTA = 25 / 255
+# Многочлен кривої яскравості: пари (множник, степінь)
+BRIGHTNESS_TERMS = ((1.65, 0.35), (-1.0, 10.0), (1.96, 0.4), (1.0, 4.0), (1.0, 1.25))
+
+
+def _legacy_brightness_contrast(brightness: int, contrast: int, t: np.ndarray) -> np.ndarray:
+    shift = brightness / 255
     if contrast > 0:
-        k = contrast * 0.4
-        s_curve = np.clip(curve_values([(0, 0), (64, 64 - k), (192, 192 + k), (255, 255)]),
-                          0, 255)
-        v = np.interp(v, x, s_curve)
-    elif contrast < 0:
-        v = 128 + (v - 128) * (1 + contrast / 100)
-    return np.clip(np.rint(v), 0, 255).astype(np.uint8)
+        slope = 100 / max(100 - contrast, 1e-9)
+        return (t + shift - LEGACY_PIVOT) * slope + LEGACY_PIVOT
+    slope = (100 + contrast) / 100
+    return (t - LEGACY_PIVOT) * slope + LEGACY_PIVOT + shift
+
+
+def _brightness_curve(b: float, t: np.ndarray) -> np.ndarray:
+    """Зсув кривої яскравості (b = яскравість / 150, −1…1)."""
+    (a1, r1), (a2, r2), (a3, r3), (a4, r4), (a5, r5) = BRIGHTNESS_TERMS
+    h = 0.5 * (abs(b) * (a1 * t ** r1 + a2 * t ** r2)
+               + (1 - abs(b)) * (a3 * t ** r3 + a4 * t ** r4) + a5 * t ** r5)
+    return b * t * (1 - t) * h
+
+
+def _brightness_contrast(brightness: int, contrast: int, t: np.ndarray) -> np.ndarray:
+    c = contrast / 100
+    ys = np.array([0.0, CONTRAST_X[1] - c * CONTRAST_DELTA,
+                   CONTRAST_X[2] + c * CONTRAST_DELTA, 1.0])
+    contrast_curve = _spline(CONTRAST_X, ys, t)
+    shift = _brightness_curve(brightness / 150, t)
+    # Крива яскравості, повернута на 45°: точка (t − зсув, контраст + зсув)
+    return np.clip(np.interp(t, t - shift, contrast_curve + shift), 0, 1)
 
 
 @dataclass
