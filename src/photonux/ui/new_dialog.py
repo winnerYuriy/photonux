@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux.core.document import RGB, Background
+from photonux.ui.decimal_spin import DecimalSpinBox
 
 # Скільки пікселів в одиниці виміру при роздільній здатності res (пікс./дюйм)
 UNITS = {
@@ -55,7 +56,7 @@ class NewDocumentDialog(QDialog):
             self.units.addItem(text, key)
         self.units.currentIndexChanged.connect(lambda _i: self.set_unit(self.units.currentData()))
 
-        self.resolution = QDoubleSpinBox(self)
+        self.resolution = DecimalSpinBox(self)
         self.resolution.setRange(1, 10000)
         self.resolution.setDecimals(1)
         self.resolution.setValue(float(settings.value("new/resolution", 72.0)))
@@ -89,7 +90,7 @@ class NewDocumentDialog(QDialog):
         self.height.valueChanged.connect(self._size_edited)
 
     def _size_spin(self) -> QDoubleSpinBox:
-        spin = QDoubleSpinBox(self)
+        spin = DecimalSpinBox(self)
         spin.setRange(0.01, 300000)
         return spin
 
