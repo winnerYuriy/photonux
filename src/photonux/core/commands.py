@@ -94,7 +94,7 @@ class PatchCommand(Command):
         h, w = data.shape[:2]
         layer = doc.layers[self.layer]
         layer.pixels[self.y:self.y + h, self.x:self.x + w] = data
-        layer.touch()
+        layer.touch((self.x, self.y, w, h))
 
     def do(self, doc: Document) -> None:
         self._put(doc, self.after)

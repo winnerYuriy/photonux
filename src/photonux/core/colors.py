@@ -21,6 +21,14 @@ class ColorPair:
     def add_listener(self, callback: Callable[[], None]) -> None:
         self._listeners.append(callback)
 
+    def set_foreground(self, color: RGB) -> None:
+        self.foreground = tuple(int(c) for c in color)
+        self._notify()
+
+    def set_background(self, color: RGB) -> None:
+        self.background = tuple(int(c) for c in color)
+        self._notify()
+
     def swap(self) -> None:
         """Поміняти кольори місцями (клавіша X)."""
         self.foreground, self.background = self.background, self.foreground
