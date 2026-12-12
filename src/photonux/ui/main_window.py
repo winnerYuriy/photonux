@@ -151,8 +151,8 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "Auto C&ontrast"), "Alt+Shift+Ctrl+L", "auto_contrast"),
         (QT_TRANSLATE_NOOP("MainWindow", "Auto Co&lor"), "Shift+Ctrl+B", "auto_color"),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Image &Size..."), "Alt+Ctrl+I", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Canvas Size..."), "Alt+Ctrl+C", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Image &Size..."), "Alt+Ctrl+I", "image_size"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Canvas Size..."), "Alt+Ctrl+C", "canvas_size"),
         (QT_TRANSLATE_NOOP("MainWindow", "Image &Rotation"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&180°"), None, "rotate_180"),
             (QT_TRANSLATE_NOOP("MainWindow", "90° &CW"), None, "rotate_cw"),
@@ -988,6 +988,40 @@ class MainWindow(QMainWindow):
 
     def auto_color(self) -> None:
         self._run_adjust_command(lambda doc: aj.auto_command(doc, aj.AUTO_COLOR))
+
+    # --- «Розмір зображення» і «Розмір полотна» --------------------------------------
+
+    def exec_dialog(self, dialog) -> bool:
+        """Показати модальний діалог; True — «Так» (у тестах підміняється)."""
+        return dialog.exec() == QDialog.Accepted
+
+    def image_size(self) -> None:
+        """Alt+Ctrl+I — «Розмір зображення»."""
+        from photonux.ui.image_size_dialog import ImageSizeDialog
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return
+        dialog = ImageSizeDialog(canvas.document, self)
+        if self.exec_dialog(dialog):
+            command = dialog.command()
+            if command is not None:
+                canvas.history.push(command)
+                canvas.refresh()
+
+    def canvas_size(self) -> None:
+        """Alt+Ctrl+C — «Розмір полотна»."""
+        from photonux.ui.image_size_dialog import CanvasSizeDialog
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return
+        dialog = CanvasSizeDialog(canvas.document, self.colors,
+                                  lambda c: self.ask_color(c, self.tr("Select canvas extension "
+                                                                      "color:")), self)
+        if self.exec_dialog(dialog):
+            command = dialog.command()
+            if command is not None:
+                canvas.history.push(command)
+                canvas.refresh()
 
     def clear_selection(self) -> None:
         """Delete: очистити виділене (на «Фоні» — залити фоновим кольором, як у CS5)."""
