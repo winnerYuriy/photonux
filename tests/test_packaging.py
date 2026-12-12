@@ -22,6 +22,13 @@ def test_glib_gtk_and_x11_are_taken_from_system():
         assert is_host_library(name), name
 
 
+def test_printing_libraries_are_taken_from_system():
+    # Друк: libcups і її залежності — системні, щоб збігатися зі службою CUPS
+    for name in ("libcups.so.2", "libgnutls.so.30", "libgssapi_krb5.so.2",
+                 "libavahi-client.so.3", "libnettle.so.8"):
+        assert is_host_library(name), name
+
+
 def test_own_and_private_libraries_stay_in_bundle():
     # Qt, Python і приватні копії бібліотек з колес (ім'я з хешем) лишаються в образі
     for name in ("libQt6Core.so.6", "libpython3.12.so.1.0", "libpyside6.abi3.so.6.12",
