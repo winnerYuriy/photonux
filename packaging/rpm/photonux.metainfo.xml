@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Опис Photonux для KDE Discover та інших «магазинів» програм (AppStream) -->
+<component type="desktop-application">
+  <id>io.github.winneryuriy.photonux</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Photonux</name>
+  <summary>Raster image editor for photo retouching</summary>
+  <summary xml:lang="uk">Растровий графічний редактор для ретуші фото</summary>
+  <description>
+    <p>Photonux is a raster image editor for Linux with layers, masks, curves, levels, adjustment layers, the clone stamp and PSD support.</p>
+    <p xml:lang="uk">Photonux — растровий графічний редактор для Linux: шари, маски, криві, рівні, коригувальні шари, штамп і підтримка PSD.</p>
+  </description>
+  <launchable type="desktop-id">photonux.desktop</launchable>
+  <url type="homepage">https://github.com/winnerYuriy/photonux</url>
+  <developer id="io.github.winneryuriy">
+    <name>winnerYuriy</name>
+  </developer>
+  <categories>
+    <category>Graphics</category>
+    <category>RasterGraphics</category>
+  </categories>
+  <provides>
+    <binary>photonux</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>
