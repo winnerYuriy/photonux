@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from photonux import __version__
 from photonux.core.colors import ColorPair
+from photonux.core import layer_commands as lc
 from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.document import Document
 from photonux.core.history import History
@@ -23,10 +24,15 @@ from photonux.ui.canvas_view import CanvasView
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
+from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.panels.placeholder import PlaceholderPanel
 from photonux.ui.toolbox import ToolboxWidget
+
+# Інструменти, для яких цифри 1–0 задаватимуть непрозорість самого інструмента
+# (етапи 4–5), а не шару
+PAINT_TOOLS = {"brush", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
@@ -35,6 +41,13 @@ LAYOUT_VERSION = 1
 MAX_RECENT_FILES = 10
 
 TR = "MainWindow"
+
+# Клавіші з Shift і дужками на різних розкладках приходять по-різному
+# (Shift+] часто означає «}»), тому для них реєструємо кілька варіантів.
+SHORTCUT_VARIANTS = {
+    "Shift+Ctrl+]": ["Shift+Ctrl+]", "Ctrl+}", "Shift+Ctrl+}"],
+    "Shift+Ctrl+[": ["Shift+Ctrl+[", "Ctrl+{", "Shift+Ctrl+{"],
+}
 
 # Опис меню. Кожен пункт: (текст, гаряча клавіша, назва методу або None).
 # Пункти без методу поки неактивні — вони з'являться на наступних етапах.
@@ -85,14 +98,28 @@ MENUS = [
         ]),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&New Layer..."), "Shift+Ctrl+N", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer..."), None, None),
-        (QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer"), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Ne&w"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), "Shift+Ctrl+N", "new_layer"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Layer &From Background"), None,
+             "layer_from_background"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "Layer via &Copy"), "Ctrl+J", "layer_via_copy"),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer"), None, "duplicate_layer"),
+        (QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer"), None, "delete_layer"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Layer &Mask"), None, None),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Merge Do&wn"), "Ctrl+E", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Flatten Image"), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Arrange"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "Bring to &Front"), "Shift+Ctrl+]", "bring_to_front"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Bring For&ward"), "Ctrl+]", "bring_forward"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Send Back&ward"), "Ctrl+[", "send_backward"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Send to &Back"), "Shift+Ctrl+[", "send_to_back"),
+        ]),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Merge Do&wn"), "Ctrl+E", "merge_down"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Merge &Visible"), "Shift+Ctrl+E", "merge_visible"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Flatten Image"), None, "flatten_image"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Select"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&All"), "Ctrl+A", None),
@@ -134,6 +161,7 @@ class MainWindow(QMainWindow):
         self.colors = ColorPair()
         self._untitled_counter = 0
 
+        self.menu_actions: dict[str, QAction] = {}
         self._build_central()
         self._build_options_bar()
         self._build_docks()
@@ -185,9 +213,9 @@ class MainWindow(QMainWindow):
         self.history_panel = HistoryPanel()
         self.history_dock = self._make_dock(
             "history_dock", self.tr("History"), self.history_panel, Qt.RightDockWidgetArea)
+        self.layers_panel = LayersPanel()
         self.layers_dock = self._make_dock(
-            "layers_dock", self.tr("Layers"),
-            PlaceholderPanel(self.tr("Layers will appear here.")), Qt.RightDockWidgetArea)
+            "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
 
     def right_docks(self) -> list[QDockWidget]:
         return [self.color_dock, self.history_dock, self.layers_dock]
@@ -205,6 +233,10 @@ class MainWindow(QMainWindow):
                 self._fill_window_menu(menu)
             else:
                 self._fill_menu(menu, items)
+            if title == "&Layer":
+                self.layer_menu = menu
+                menu.aboutToShow.connect(self._update_layer_menu)
+                menu.aboutToHide.connect(self._enable_layer_menu)
 
     def _fill_menu(self, menu: QMenu, items: list) -> None:
         for item in items:
@@ -222,7 +254,10 @@ class MainWindow(QMainWindow):
             shortcut, handler = second, rest[0]
             action = menu.addAction(tr(text))
             if shortcut:
-                action.setShortcut(QKeySequence(shortcut))
+                action.setShortcuts([QKeySequence(k) for k in SHORTCUT_VARIANTS.get(
+                    shortcut, [shortcut])])
+            if handler:
+                self.menu_actions[handler] = action
             if handler:
                 action.triggered.connect(lambda _=False, h=handler: getattr(self, h)())
             else:
@@ -246,6 +281,18 @@ class MainWindow(QMainWindow):
                 action.triggered.connect(
                     lambda _=False, k=key, s=shift: self.toolbox.handle_key(k, s))
                 self.addAction(action)
+        # Вибір шару вище/нижче (Alt+] / Alt+[), як у CS5
+        for key, step in (("Alt+]", 1), ("Alt+[", -1)):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(lambda _=False, s=step: self.select_layer_step(s))
+            self.addAction(action)
+        # Цифри: непрозорість шару 1 = 10% … 9 = 90%, 0 = 100%
+        for digit in range(10):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(str(digit)))
+            action.triggered.connect(lambda _=False, d=digit: self.opacity_from_digit(d))
+            self.addAction(action)
         for key, method in (("D", self.colors.reset), ("X", self.colors.swap)):
             action = QAction(self)
             action.setShortcut(QKeySequence(key))
@@ -522,11 +569,133 @@ class MainWindow(QMainWindow):
         self._update_tab_title(canvas)
         if canvas is self.current_canvas():
             self.history_panel.refresh()
+            self.layers_panel.refresh()
 
     def _current_tab_changed(self) -> None:
         canvas = self.current_canvas()
         self.history_panel.set_history(canvas.history if canvas else None)
+        self.layers_panel.set_canvas(canvas)
         self._update_status()
+
+    # --- меню «Шар» -------------------------------------------------------
+
+    def _document(self) -> Document | None:
+        canvas = self.current_canvas()
+        return canvas.document if canvas is not None else None
+
+    def _run_if(self, allowed: bool, command: Command) -> None:
+        """Виконати дію, якщо вона можлива для поточного документа."""
+        if allowed:
+            self._run(command)
+
+    def new_layer(self) -> None:
+        if self._document() is not None:
+            self._run(lc.NewLayerCommand())
+
+    def layer_via_copy(self) -> None:
+        if self._document() is not None:
+            self._run(lc.LayerViaCopyCommand())
+
+    def duplicate_layer(self) -> None:
+        if self._document() is not None:
+            self._run(lc.DuplicateLayerCommand())
+
+    def delete_layer(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._run_if(lc.DeleteLayerCommand.allowed(doc), lc.DeleteLayerCommand())
+
+    def layer_from_background(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._run_if(lc.BackgroundToLayerCommand.allowed(doc), lc.BackgroundToLayerCommand())
+
+    def _move_active_to(self, target: int) -> None:
+        doc = self._document()
+        if doc is None:
+            return
+        target = max(0, min(target, len(doc.layers) - 1))
+        if doc.layers[0].is_background:
+            target = max(1, target)
+        self._run_if(lc.MoveLayerCommand.allowed(doc, doc.active, target),
+                     lc.MoveLayerCommand(doc.active, target))
+
+    def bring_to_front(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._move_active_to(len(doc.layers) - 1)
+
+    def bring_forward(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._move_active_to(doc.active + 1)
+
+    def send_backward(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._move_active_to(doc.active - 1)
+
+    def send_to_back(self) -> None:
+        self._move_active_to(0)
+
+    def merge_down(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._run_if(lc.MergeDownCommand.allowed(doc), lc.MergeDownCommand())
+
+    def merge_visible(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._run_if(lc.MergeVisibleCommand.allowed(doc), lc.MergeVisibleCommand())
+
+    def flatten_image(self) -> None:
+        doc = self._document()
+        if doc is not None and len(doc.layers) > 1:
+            self._run(lc.FlattenCommand())
+
+    def select_layer_step(self, step: int) -> None:
+        """Alt+] — вибрати шар вище, Alt+[ — нижче (не крок історії)."""
+        doc = self._document()
+        if doc is not None:
+            self.layers_panel.select_layer(max(0, min(doc.active + step, len(doc.layers) - 1)))
+
+    def opacity_from_digit(self, digit: int) -> None:
+        """Цифра змінює непрозорість вибраного шару: 1 = 10% … 0 = 100%."""
+        if self.toolbox.current.id in PAINT_TOOLS:
+            return  # для малювальних інструментів цифри задаватимуть їхню непрозорість
+        doc = self._document()
+        if doc is None:
+            return
+        value = 1.0 if digit == 0 else digit / 10
+        if (doc.layers[doc.active].opacity != value
+                and lc.SetLayerPropsCommand.allowed(doc, doc.active, opacity=value)):
+            self._run(lc.SetLayerPropsCommand(doc.active, opacity=value))
+
+    def _update_layer_menu(self) -> None:
+        """Перед показом меню «Шар» вимкнути пункти, недоступні зараз."""
+        doc = self._document()
+        checks = {
+            "new_layer": doc is not None,
+            "layer_via_copy": doc is not None,
+            "duplicate_layer": doc is not None,
+            "delete_layer": doc is not None and lc.DeleteLayerCommand.allowed(doc),
+            "layer_from_background": doc is not None and lc.BackgroundToLayerCommand.allowed(doc),
+            "merge_down": doc is not None and lc.MergeDownCommand.allowed(doc),
+            "merge_visible": doc is not None and lc.MergeVisibleCommand.allowed(doc),
+            "flatten_image": doc is not None and len(doc.layers) > 1,
+        }
+        for name in ("bring_to_front", "bring_forward", "send_backward", "send_to_back"):
+            checks[name] = doc is not None and not doc.layers[doc.active].is_background
+        for name, enabled in checks.items():
+            self.menu_actions[name].setEnabled(enabled)
+
+    def _enable_layer_menu(self) -> None:
+        """Після закриття меню — знову ввімкнути пункти, щоб працювали гарячі клавіші
+        (метод сам перевіряє, чи дія можлива)."""
+        for name in ("new_layer", "layer_via_copy", "duplicate_layer", "delete_layer",
+                     "layer_from_background", "merge_down", "merge_visible", "flatten_image",
+                     "bring_to_front", "bring_forward", "send_backward", "send_to_back"):
+            self.menu_actions[name].setEnabled(True)
 
     def _update_tab_title(self, canvas: CanvasView) -> None:
         index = self.tabs.indexOf(canvas)
