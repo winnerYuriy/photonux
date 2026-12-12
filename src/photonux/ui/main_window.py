@@ -22,6 +22,8 @@ from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
 from photonux.io import images, open_file, pnx, save_file
 from photonux.ui.canvas_view import CanvasView
+from photonux.ui.color_panel import ColorPanel
+from photonux.ui.color_picker import ColorPickerDialog
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
@@ -29,7 +31,6 @@ from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.painting import ToolController
-from photonux.ui.panels.placeholder import PlaceholderPanel
 from photonux.ui.toolbox import ToolboxWidget, tool_name
 
 # Інструменти, для яких цифри 1–0 задають непрозорість самого інструмента, а не шару
@@ -211,12 +212,14 @@ class MainWindow(QMainWindow):
 
     def _build_docks(self) -> None:
         self.toolbox_widget = ToolboxWidget(self.toolbox, self.colors)
+        self.toolbox_widget.swatches.pick_requested.connect(self.pick_color)
         self.tools_dock = self._make_dock("tools_dock", self.tr("Tools"),
                                           self.toolbox_widget, Qt.LeftDockWidgetArea)
 
+        self.color_panel = ColorPanel(self.colors)
+        self.color_panel.pick_requested.connect(self.pick_color)
         self.color_dock = self._make_dock(
-            "color_dock", self.tr("Color"),
-            PlaceholderPanel(self.tr("Color picker will appear here.")), Qt.RightDockWidgetArea)
+            "color_dock", self.tr("Color"), self.color_panel, Qt.RightDockWidgetArea)
         self.history_panel = HistoryPanel()
         self.history_dock = self._make_dock(
             "history_dock", self.tr("History"), self.history_panel, Qt.RightDockWidgetArea)
@@ -517,6 +520,24 @@ class MainWindow(QMainWindow):
         if clicked is discard:
             return "discard"
         return "cancel"
+
+    def ask_color(self, color: tuple[int, int, int], title: str):
+        """Діалог «Вибір кольору». None — скасовано."""
+        dialog = ColorPickerDialog(color, title, self)
+        return dialog.color() if dialog.exec() == QDialog.Accepted else None
+
+    def pick_color(self, foreground: bool) -> None:
+        """Клік по квадрату основного (foreground) чи фонового кольору."""
+        if foreground:
+            color = self.ask_color(self.colors.foreground,
+                                   self.tr("Color Picker (Foreground Color)"))
+            if color is not None:
+                self.colors.set_foreground(color)
+        else:
+            color = self.ask_color(self.colors.background,
+                                   self.tr("Color Picker (Background Color)"))
+            if color is not None:
+                self.colors.set_background(color)
 
     def ask_jpeg_quality(self) -> int | None:
         dialog = JpegDialog(self)

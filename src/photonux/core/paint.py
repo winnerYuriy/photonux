@@ -19,6 +19,27 @@ def apply_color(original: np.ndarray, out: np.ndarray, alpha: np.ndarray,
     """
     if mode == "clear":
         erase, mode = True, "normal"
+    if alpha.size > 65536:
+        # Велика ділянка (заливка): рахуємо лише пікселі, яких фарба торкається,
+        # а повністю зафарбовані «Звичайним» режимом заповнюємо одразу
+        out[...] = original
+        touched = alpha > 0
+        if mode == "normal" and not erase:
+            full = alpha >= 1.0
+            out[full, :3] = np.clip(np.rint(np.asarray(color) * 255.0), 0, 255)
+            if not keep_alpha:
+                out[full, 3] = 255
+            touched &= ~full
+        if touched.any():
+            part = np.empty((int(touched.sum()), 1, 4), np.uint8)
+            _apply(original[touched][:, None, :], part, alpha[touched][:, None], color,
+                   mode, keep_alpha, erase)
+            out[touched] = part[:, 0, :]
+        return
+    _apply(original, out, alpha, color, mode, keep_alpha, erase)
+
+
+def _apply(original, out, alpha, color, mode, keep_alpha, erase) -> None:
     orig = original.astype(np.float32) / 255.0
     a = alpha[..., None].astype(np.float32, copy=False)
     rgb = np.ascontiguousarray(orig[..., :3])
