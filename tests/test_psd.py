@@ -75,6 +75,8 @@ def test_all_blend_modes(tmp_path, key):
     layer.blend_mode = psdio.PSD_BLEND_MODES[key]
     doc = open_file(save(psd, tmp_path))
     assert doc.layers[0].blend_mode == key
+    assert (psdio.NOTE_BLEND in doc.import_notes) == (key not in blend.IMPLEMENTED)
+    doc.composite()                               # не падає й на ще не зроблених режимах
 
 
 def test_mask_and_params(tmp_path):
@@ -234,15 +236,16 @@ def test_open_plain_psd_no_notes(window, tmp_path, monkeypatch):
     assert window.current_canvas() is not None and shown == []
 
 
-def test_save_psd_document_asks_for_format(window, tmp_path, monkeypatch):
-    """Збереження в PSD — етап 7б, тож поки Ctrl+S відкриває «Зберегти як»."""
+def test_ctrl_s_saves_opened_psd_in_place(window, tmp_path, monkeypatch):
+    """7б: документ, відкритий із PSD, Ctrl+S зберігає в той самий PSD."""
     psd = PSDImage.new("RGBA", (8, 8))
     add(psd, rgba(8, 8, (1, 2, 3, 255)), "a")
-    window.open_path(save(psd, tmp_path))
-    calls = []
-    monkeypatch.setattr(window, "save_document_as", lambda path=None: calls.append(1) or False)
-    window.save_document()
-    assert calls == [1]
+    path = save(psd, tmp_path)
+    window.open_path(path)
+    monkeypatch.setattr(window, "save_document_as", lambda path=None: pytest.fail("Save As"))
+    assert window.save_document()
+    assert open_file(path).layers[0].name == "a"
+
 
 
 def test_background_drops_transparency_lock(tmp_path):

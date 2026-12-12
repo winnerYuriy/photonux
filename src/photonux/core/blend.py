@@ -112,8 +112,13 @@ IMPLEMENTED: list[str] = [key for key, _ in BLEND_MODES if key in _FUNCTIONS]
 
 
 def blend_rgb(mode: str, b: np.ndarray, s: np.ndarray) -> np.ndarray:
-    """Результат змішування кольорів B(b, s) без урахування прозорості."""
-    return _FUNCTIONS[mode](b, s).astype(np.float32, copy=False)
+    """Результат змішування кольорів B(b, s) без урахування прозорості.
+
+    Режим, якого ще немає (може прийти з PSD), показуємо як «Звичайний»."""
+    function = _FUNCTIONS.get(mode)
+    if function is None:
+        return s.astype(np.float32, copy=False)
+    return function(b, s).astype(np.float32, copy=False)
 
 
 def composite_over(dst_rgb: np.ndarray, dst_a: np.ndarray,
