@@ -12,11 +12,12 @@ from dataclasses import dataclass, field, replace
 from photonux.core.brush import MAX_SIZE, BrushSettings
 from photonux.core.clone import SAMPLE_CURRENT, CloneSources
 from photonux.core.fill import FillSettings
+from photonux.core.heal import PATCH_SOURCE, PROXIMITY
 
 # Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
 SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
 
-BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser")
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing", "healing_brush")
 
 
 def next_size(size: int, bigger: bool) -> int:
@@ -50,6 +51,17 @@ class ToolSettings:
     clone_overlay_auto_hide: bool = False
     clone_overlay_invert: bool = False
     clone_overlay_mode: str = "normal"  # "normal", "darken", "lighten", "difference"
+    # Група J (етап 9а), значення за замовчуванням — як у CS5
+    spot_healing: BrushSettings = field(default_factory=lambda: BrushSettings(size=19))
+    spot_type: str = PROXIMITY          # «Відповідність наближення»
+    spot_sample_all: bool = False       # «Зразок з усіх шарів»
+    healing_brush: BrushSettings = field(default_factory=lambda: BrushSettings(size=19))
+    healing_aligned: bool = False
+    healing_sample: str = SAMPLE_CURRENT
+    patch_mode: str = PATCH_SOURCE      # «Джерело» / «Призначення»
+    patch_transparent: bool = False
+    red_eye_pupil: int = 50             # «Розмір зіниці», %
+    red_eye_darken: int = 50            # «Ступінь затемнення», %
     fill: FillSettings = field(default_factory=FillSettings)
     sample_size: str = "point"
     sample_all_layers: bool = True
@@ -77,7 +89,8 @@ class ToolSettings:
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""
         return {"brush": self.brush, "pencil": self.pencil, "eraser": self.eraser,
-                "clone_stamp": self.clone_stamp}.get(tool_id)
+                "clone_stamp": self.clone_stamp, "spot_healing": self.spot_healing,
+                "healing_brush": self.healing_brush}.get(tool_id)
 
     def brush_for(self, tool_id: str) -> BrushSettings:
         """Параметри для мазка з урахуванням режиму гумки."""
