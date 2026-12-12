@@ -3121,8 +3121,8 @@
     </message>
     <message>
         <location filename="../io/psd.py" line="50" />
-        <source>Unsupported blend modes were replaced with Normal.</source>
-        <translation>Непідтримувані режими накладання замінено на «Звичайний».</translation>
+        <source>Some blend modes are not supported yet and are shown as Normal.</source>
+        <translation>Деякі режими накладання поки не підтримуються, тож показуються як «Звичайний».</translation>
     </message>
     <message>
         <location filename="../io/psd.py" line="52" />
