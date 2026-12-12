@@ -67,7 +67,10 @@ def _default_groups() -> list[ToolGroup]:
         ToolGroup([t("lasso", QT_TRANSLATE_NOOP("Tools", "Lasso Tool"), "L")]),
         ToolGroup([t("crop", QT_TRANSLATE_NOOP("Tools", "Crop Tool"), "C")]),
         ToolGroup([t("eyedropper", QT_TRANSLATE_NOOP("Tools", "Eyedropper Tool"), "I")]),
-        ToolGroup([t("brush", QT_TRANSLATE_NOOP("Tools", "Brush Tool"), "B")]),
+        ToolGroup([
+            t("brush", QT_TRANSLATE_NOOP("Tools", "Brush Tool"), "B"),
+            t("pencil", QT_TRANSLATE_NOOP("Tools", "Pencil Tool"), "B"),
+        ]),
         ToolGroup([t("clone_stamp", QT_TRANSLATE_NOOP("Tools", "Clone Stamp Tool"), "S")]),
         ToolGroup([t("eraser", QT_TRANSLATE_NOOP("Tools", "Eraser Tool"), "E")]),
         ToolGroup([t("paint_bucket", QT_TRANSLATE_NOOP("Tools", "Paint Bucket Tool"), "G")]),

@@ -54,6 +54,9 @@ class Layer:
     lock_all: bool = False
     # Лічильник змін пікселів «на місці» (для кешу зведення); не зберігається у файл
     revision: int = field(default=0, compare=False)
+    # Змінені прямокутники (x, y, ш, в), ще не оброблені показом на екрані;
+    # None — змінено весь шар
+    dirty: list = field(default_factory=list, compare=False, repr=False)
 
     @property
     def width(self) -> int:
@@ -63,9 +66,15 @@ class Layer:
     def height(self) -> int:
         return self.pixels.shape[0]
 
-    def touch(self) -> None:
-        """Позначити, що пікселі змінено на місці (щоб оновився кеш зведення)."""
+    def touch(self, rect: tuple[int, int, int, int] | None = None) -> None:
+        """Позначити, що пікселі змінено на місці (щоб оновилися кеші зведення й показу).
+
+        rect — змінений прямокутник (x, y, ширина, висота); None — увесь шар.
+        """
         self.revision += 1
+        if len(self.dirty) > 1000:
+            self.dirty[:] = [None]  # забагато дрібних змін — оновимо все
+        self.dirty.append(rect)
 
     def copy(self) -> "Layer":
         return Layer(self.name, self.pixels.copy(), self.visible, self.opacity,

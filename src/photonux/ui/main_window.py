@@ -18,6 +18,7 @@ from photonux.core import layer_commands as lc
 from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.document import Document
 from photonux.core.history import History
+from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
 from photonux.io import images, open_file, pnx, save_file
 from photonux.ui.canvas_view import CanvasView
@@ -27,12 +28,12 @@ from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
+from photonux.ui.painting import ToolController
 from photonux.ui.panels.placeholder import PlaceholderPanel
-from photonux.ui.toolbox import ToolboxWidget
+from photonux.ui.toolbox import ToolboxWidget, tool_name
 
-# Інструменти, для яких цифри 1–0 задаватимуть непрозорість самого інструмента
-# (етапи 4–5), а не шару
-PAINT_TOOLS = {"brush", "clone_stamp", "eraser", "paint_bucket"}
+# Інструменти, для яких цифри 1–0 задають непрозорість самого інструмента, а не шару
+PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
@@ -159,6 +160,8 @@ class MainWindow(QMainWindow):
 
         self.toolbox = ToolBox()
         self.colors = ColorPair()
+        self.tool_settings = ToolSettings()
+        self.tool_controller = ToolController(self)
         self._untitled_counter = 0
 
         self.menu_actions: dict[str, QAction] = {}
@@ -189,7 +192,11 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
 
     def _build_options_bar(self) -> None:
-        self.options_bar = OptionsBar(self)
+        self.options_bar = OptionsBar(self.tool_settings, self)
+        for panel in self.options_bar.panels.values():
+            picker = getattr(panel, "picker", None)
+            if picker is not None:
+                picker.changed.connect(self._brush_changed)
         self.addToolBar(Qt.TopToolBarArea, self.options_bar)
 
     def _make_dock(self, object_name: str, title: str, widget: QWidget,
@@ -293,6 +300,16 @@ class MainWindow(QMainWindow):
             action.setShortcut(QKeySequence(str(digit)))
             action.triggered.connect(lambda _=False, d=digit: self.opacity_from_digit(d))
             self.addAction(action)
+        # [ ] — розмір пензля, Shift+[ ] — жорсткість (як у CS5)
+        for keys, method, arg in (
+            (["]"], self.change_brush_size, True), (["["], self.change_brush_size, False),
+            (["Shift+]", "}"], self.change_brush_hardness, True),
+            (["Shift+[", "{"], self.change_brush_hardness, False),
+        ):
+            action = QAction(self)
+            action.setShortcuts([QKeySequence(k) for k in keys])
+            action.triggered.connect(lambda _=False, m=method, a=arg: m(a))
+            self.addAction(action)
         for key, method in (("D", self.colors.reset), ("X", self.colors.swap)):
             action = QAction(self)
             action.setShortcut(QKeySequence(key))
@@ -306,6 +323,25 @@ class MainWindow(QMainWindow):
         for i in range(self.tabs.count()):
             self.tabs.widget(i).set_tool(tool.id)
 
+    def tool_title(self, tool_id: str) -> str:
+        """Назва інструмента для повідомлень («Пензель»)."""
+        g, i = self.toolbox.find(tool_id)
+        return tool_name(self.toolbox.groups[g].tools[i])
+
+    def change_brush_size(self, bigger: bool) -> None:
+        if self.tool_settings.change_size(self.toolbox.current.id, bigger):
+            self._brush_changed()
+
+    def change_brush_hardness(self, harder: bool) -> None:
+        if self.tool_settings.change_hardness(self.toolbox.current.id, harder):
+            self._brush_changed()
+
+    def _brush_changed(self) -> None:
+        self.options_bar.refresh()
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.brush_changed()
+
     # --- документи --------------------------------------------------------
 
     def current_canvas(self) -> CanvasView | None:
@@ -314,6 +350,7 @@ class MainWindow(QMainWindow):
     def _add_canvas(self, document: Document, snapshot_name: str) -> CanvasView:
         history = History(document, snapshot_name)
         canvas = CanvasView(document, history, self.tabs)
+        canvas.controller = self.tool_controller
         canvas.set_tool(self.toolbox.current.id)
         canvas.zoom_changed.connect(lambda _z, c=canvas: self._update_tab_title(c))
         history.add_listener(lambda c=canvas: self._history_changed(c))
@@ -660,9 +697,13 @@ class MainWindow(QMainWindow):
             self.layers_panel.select_layer(max(0, min(doc.active + step, len(doc.layers) - 1)))
 
     def opacity_from_digit(self, digit: int) -> None:
-        """Цифра змінює непрозорість вибраного шару: 1 = 10% … 0 = 100%."""
-        if self.toolbox.current.id in PAINT_TOOLS:
-            return  # для малювальних інструментів цифри задаватимуть їхню непрозорість
+        """Цифри, як у CS5: 1 = 10% … 0 = 100%. Для малювальних інструментів —
+        непрозорість інструмента, для решти — непрозорість вибраного шару."""
+        tool = self.toolbox.current.id
+        if tool in PAINT_TOOLS:
+            if self.tool_settings.set_opacity(tool, 1.0 if digit == 0 else digit / 10):
+                self.options_bar.refresh()
+            return
         doc = self._document()
         if doc is None:
             return
