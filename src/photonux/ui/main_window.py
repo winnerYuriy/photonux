@@ -18,9 +18,12 @@ from photonux.core import layer_commands as lc
 from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.document import Document
 from photonux.core.history import History
+from photonux.core.brush_presets import PresetList, parse_presets
+from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
 from photonux.io import images, open_file, pnx, save_file
+from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
 from photonux.ui.color_picker import ColorPickerDialog
@@ -31,6 +34,7 @@ from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.painting import ToolController
+from photonux.ui.swatches_panel import SwatchesPanel
 from photonux.ui.toolbox import ToolboxWidget, tool_name
 
 # Інструменти, для яких цифри 1–0 задають непрозорість самого інструмента, а не шару
@@ -38,7 +42,7 @@ PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2  # 2 — додано «Зразки», «Пензель», «Набори пензлів»
 
 MAX_RECENT_FILES = 10
 
@@ -162,6 +166,8 @@ class MainWindow(QMainWindow):
         self.toolbox = ToolBox()
         self.colors = ColorPair()
         self.tool_settings = ToolSettings()
+        self.brush_presets = load_saved_presets()
+        self.brush_presets.add_listener(lambda: save_presets_setting(self.brush_presets))
         self.tool_controller = ToolController(self)
         self._untitled_counter = 0
 
@@ -197,6 +203,7 @@ class MainWindow(QMainWindow):
         for panel in self.options_bar.panels.values():
             picker = getattr(panel, "picker", None)
             if picker is not None:
+                picker.set_presets(self.brush_presets)
                 picker.changed.connect(self._brush_changed)
         self.addToolBar(Qt.TopToolBarArea, self.options_bar)
 
@@ -220,15 +227,58 @@ class MainWindow(QMainWindow):
         self.color_panel.pick_requested.connect(self.pick_color)
         self.color_dock = self._make_dock(
             "color_dock", self.tr("Color"), self.color_panel, Qt.RightDockWidgetArea)
+        self.swatch_list = load_saved_swatches()
+        self.swatch_list.add_listener(lambda: save_swatches_setting(self.swatch_list))
+        self.swatches_panel = SwatchesPanel(self.swatch_list, self.colors)
+        self.swatches_dock = self._make_dock(
+            "swatches_dock", self.tr("Swatches"), self.swatches_panel, Qt.RightDockWidgetArea)
+        # Як у CS5: «Колір» і «Зразки» — вкладки однієї групи, спереду «Колір»
+        self.tabifyDockWidget(self.color_dock, self.swatches_dock)
+        self.color_dock.raise_()
         self.history_panel = HistoryPanel()
         self.history_dock = self._make_dock(
             "history_dock", self.tr("History"), self.history_panel, Qt.RightDockWidgetArea)
+        # «Пензель» (F5) і «Набори пензлів» — одна група вкладок поруч з «Історією»
+        self.brush_panel = BrushPanel(self.current_brush, self.brush_presets)
+        self.brush_panel.changed.connect(self._brush_changed)
+        self.brush_dock = self._make_dock(
+            "brush_dock", self.tr("Brush"), self.brush_panel, Qt.RightDockWidgetArea)
+        self.brush_presets_panel = BrushPresetsPanel(self.current_brush, self.brush_presets)
+        self.brush_presets_panel.changed.connect(self._brush_changed)
+        self.brush_presets_dock = self._make_dock(
+            "brush_presets_dock", self.tr("Brush Presets"), self.brush_presets_panel,
+            Qt.RightDockWidgetArea)
+        self.tabifyDockWidget(self.history_dock, self.brush_dock)
+        self.tabifyDockWidget(self.history_dock, self.brush_presets_dock)
+        self.history_dock.raise_()
+        self.brush_panel.presets_requested.connect(lambda: self._show_dock(
+            self.brush_presets_dock))
+        self.brush_presets_panel.brush_panel_requested.connect(self.toggle_brush_panel)
         self.layers_panel = LayersPanel()
         self.layers_dock = self._make_dock(
             "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
 
     def right_docks(self) -> list[QDockWidget]:
-        return [self.color_dock, self.history_dock, self.layers_dock]
+        return [self.color_dock, self.swatches_dock, self.history_dock, self.brush_dock,
+                self.brush_presets_dock, self.layers_dock]
+
+    def _show_dock(self, dock: QDockWidget) -> None:
+        dock.show()
+        dock.raise_()
+
+    def toggle_brush_panel(self) -> None:
+        """F5 — показати або сховати палітру «Пензель», як у CS5."""
+        if self.brush_dock.isVisible() and not self.brush_dock.visibleRegion().isEmpty():
+            self.brush_dock.hide()
+        else:
+            self._show_dock(self.brush_dock)
+
+    def current_brush(self):
+        """Пензель вибраного інструмента для палітр (None — інструмент без пензля)."""
+        tool_id = self.toolbox.current.id
+        if tool_id == "eraser" and self.tool_settings.eraser_mode == "block":
+            return None
+        return self.tool_settings.settings_for(tool_id)
 
     def _build_status_bar(self) -> None:
         self.zoom_label = QLabel(self)
@@ -279,7 +329,14 @@ class MainWindow(QMainWindow):
         reset.triggered.connect(self.reset_workspace)
         menu.addSeparator()
         for widget in (self.tools_dock, self.options_bar, *self.right_docks()):
-            menu.addAction(widget.toggleViewAction())
+            action = widget.toggleViewAction()
+            if widget is self.brush_dock:
+                # F5 — як у CS5 (через окрему дію, бо вкладку треба ще й вивести наперед)
+                action = QAction(widget.windowTitle(), self)
+                action.setShortcut(QKeySequence("F5"))
+                action.triggered.connect(self.toggle_brush_panel)
+                self.brush_panel_action = action
+            menu.addAction(action)
 
     def _build_shortcuts(self) -> None:
         """Однолітерні клавіші інструментів (V, M, B…) і кольорів (D, X)."""
@@ -323,6 +380,8 @@ class MainWindow(QMainWindow):
 
     def _on_tool_changed(self, tool: Tool) -> None:
         self.options_bar.show_tool(tool)
+        self.brush_panel.refresh()
+        self.brush_presets_panel.refresh()
         for i in range(self.tabs.count()):
             self.tabs.widget(i).set_tool(tool.id)
 
@@ -341,6 +400,8 @@ class MainWindow(QMainWindow):
 
     def _brush_changed(self) -> None:
         self.options_bar.refresh()
+        self.brush_panel.refresh()
+        self.brush_presets_panel.refresh()
         canvas = self.current_canvas()
         if canvas is not None:
             canvas.brush_changed()
@@ -523,7 +584,7 @@ class MainWindow(QMainWindow):
 
     def ask_color(self, color: tuple[int, int, int], title: str):
         """Діалог «Вибір кольору». None — скасовано."""
-        dialog = ColorPickerDialog(color, title, self)
+        dialog = ColorPickerDialog(color, title, self, swatches=self.swatch_list)
         return dialog.color() if dialog.exec() == QDialog.Accepted else None
 
     def pick_color(self, foreground: bool) -> None:
@@ -844,6 +905,36 @@ class MainWindow(QMainWindow):
                 return
         self.save_layout()
         super().closeEvent(event)
+
+
+def load_saved_swatches() -> SwatchList:
+    """Зразки з налаштувань (або стандартний набір, якщо їх ще немає чи файл зіпсовано)."""
+    text = QSettings().value("swatches/list", "")
+    if text:
+        try:
+            return SwatchList(parse_swatches(str(text)))
+        except (ValueError, KeyError, TypeError):
+            pass
+    return SwatchList()
+
+
+def save_swatches_setting(swatches: SwatchList) -> None:
+    QSettings().setValue("swatches/list", swatches.to_json())
+
+
+def load_saved_presets() -> PresetList:
+    """Набори пензлів з налаштувань (або стандартні)."""
+    text = QSettings().value("brushes/presets", "")
+    if text:
+        try:
+            return PresetList(parse_presets(str(text)))
+        except (ValueError, KeyError, TypeError):
+            pass
+    return PresetList()
+
+
+def save_presets_setting(presets: PresetList) -> None:
+    QSettings().setValue("brushes/presets", presets.to_json())
 
 
 @contextmanager
