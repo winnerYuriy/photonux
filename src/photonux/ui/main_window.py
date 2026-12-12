@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QTabWidget, QWidget,
 )
 
+from photonux import __version__
 from photonux.core.colors import ColorPair
 from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.document import Document
@@ -20,6 +21,7 @@ from photonux.core.tools import Tool, ToolBox
 from photonux.io import images, open_file, pnx, save_file
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.history_panel import HistoryPanel
+from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
@@ -125,6 +127,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setObjectName("main_window")
         self.setWindowTitle("Photonux")
+        self.setWindowIcon(app_icon())
         self.resize(1400, 900)
 
         self.toolbox = ToolBox()
@@ -567,9 +570,12 @@ class MainWindow(QMainWindow):
 
     # --- довідка ----------------------------------------------------------
 
+    def about_text(self) -> str:
+        return (self.tr("Photonux %1 — raster image editor for Linux.").replace("%1", __version__)
+                + "\n" + self.tr("Icons: Tabler Icons (MIT License)."))
+
     def show_about(self) -> None:
-        QMessageBox.about(self, self.tr("About Photonux"),
-                          self.tr("Photonux — raster image editor for Linux.\nIcons: Tabler Icons (MIT License)."))
+        QMessageBox.about(self, self.tr("About Photonux"), self.about_text())
 
     # --- розкладка панелей -----------------------------------------------
 
