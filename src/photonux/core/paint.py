@@ -11,7 +11,8 @@ def apply_color(original: np.ndarray, out: np.ndarray, alpha: np.ndarray,
                 color: np.ndarray, mode: str, keep_alpha: bool, erase: bool = False) -> None:
     """Записати в out (uint8 RGBA) результат накладання кольору на original.
 
-    alpha — сила накладання 0..1 (висота × ширина), color — RGB 0..1;
+    alpha — сила накладання 0..1 (висота × ширина), color — RGB 0..1
+    (один колір або свій для кожного пікселя: висота × ширина × 3);
     keep_alpha — не змінювати прозорість (замок прозорих пікселів, «Фон»);
     erase — стерти (зменшити прозорість) замість фарбування;
     mode "behind" — фарбувати лише «позаду» наявних пікселів (у прозорих місцях),
@@ -23,16 +24,20 @@ def apply_color(original: np.ndarray, out: np.ndarray, alpha: np.ndarray,
         # Велика ділянка (заливка): рахуємо лише пікселі, яких фарба торкається,
         # а повністю зафарбовані «Звичайним» режимом заповнюємо одразу
         out[...] = original
+        color = np.asarray(color)
+        per_pixel = color.ndim == 3   # свій колір для кожного пікселя («Динаміка кольору»)
         touched = alpha > 0
         if mode == "normal" and not erase:
             full = alpha >= 1.0
-            out[full, :3] = np.clip(np.rint(np.asarray(color) * 255.0), 0, 255)
+            out[full, :3] = np.clip(np.rint((color[full] if per_pixel else color) * 255.0),
+                                    0, 255)
             if not keep_alpha:
                 out[full, 3] = 255
             touched &= ~full
         if touched.any():
             part = np.empty((int(touched.sum()), 1, 4), np.uint8)
-            _apply(original[touched][:, None, :], part, alpha[touched][:, None], color,
+            part_color = color[touched][:, None, :] if per_pixel else color
+            _apply(original[touched][:, None, :], part, alpha[touched][:, None], part_color,
                    mode, keep_alpha, erase)
             out[touched] = part[:, 0, :]
         return

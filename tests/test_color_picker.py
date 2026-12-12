@@ -88,3 +88,47 @@ def test_color_panel_second_click_opens_picker(window, monkeypatch):
     monkeypatch.setattr(window, "ask_color", lambda color, title: (9, 9, 9))
     window.color_panel._square_clicked(True)
     assert window.colors.foreground == (9, 9, 9)
+
+
+def test_add_to_swatches(qtbot):
+    from photonux.core.swatches import SwatchList
+
+    swatches = SwatchList([])
+    d = ColorPickerDialog((10, 20, 30), "Вибір кольору", swatches=swatches)
+    qtbot.addWidget(d)
+    names = []
+    d.ask_name = lambda name: names.append(name) or "Мій колір"
+    d.add_swatch_button.click()
+    assert names == ["Зразок 1"]
+    assert swatches[0].name == "Мій колір" and swatches[0].rgb == (10, 20, 30)
+    d.ask_name = lambda name: None  # «Скасувати»
+    d.add_swatch_button.click()
+    assert len(swatches) == 1
+
+
+def test_add_to_swatches_disabled_without_palette(qtbot):
+    d = ColorPickerDialog((0, 0, 0), "Вибір кольору")
+    qtbot.addWidget(d)
+    assert not d.add_swatch_button.isEnabled()
+
+
+def test_color_libraries(qtbot):
+    d = ColorPickerDialog((250, 100, 70), "Вибір кольору")
+    qtbot.addWidget(d)
+    d.show()
+    assert not d.libraries_shown()
+    d.libraries_button.click()
+    assert d.libraries_shown() and d.picker_page.isHidden()
+    assert d.libraries_button.text() == "Палітра кольорів"
+    # Найближчий колір книги CSS до (250, 100, 70) — tomato
+    assert d.book_list.currentItem().text() == "tomato"
+    assert d.color() == (255, 99, 71)
+    d.book_list.keyboardSearch("navy")
+    assert d.color() == (0, 0, 128)
+    d.book_combo.setCurrentIndex(2)      # «Відтінки сірого»
+    assert d.book_list.count() == 101
+    d.book_strip.picked.emit(100)
+    assert d.color() == (0, 0, 0)
+    d.libraries_button.click()           # «Палітра кольорів» — назад
+    assert not d.libraries_shown()
+    assert d.hex.text() == "000000"

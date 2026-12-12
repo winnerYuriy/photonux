@@ -1,5 +1,10 @@
 """Діалог «Вибір кольору», як у CS5.
 
+Кнопка «Додати до зразків» додає новий колір у палітру «Зразки».
+Кнопка «Бібліотеки кольорів» перемикає діалог на сторінку книг кольорів
+(список «Книга», смуга кольорів книги, список назв); «Палітра кольорів»
+повертає назад. Набір літер у списку переходить до кольору з такою назвою.
+
 Велике поле кольорів, вертикальна смуга, новий і поточний колір, поля
 H, S, B, R, G, B, L, a, b і HEX. Перемикач біля поля вибирає, яку
 складову показує смуга (за замовчуванням — відтінок H), а поле показує
@@ -9,13 +14,15 @@ H, S, B, R, G, B, L, a, b і HEX. Перемикач біля поля виби�
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QCoreApplication, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-    QRadioButton, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSpinBox, QVBoxLayout,
+    QWidget,
 )
 
+from photonux.core.color_books import ColorBook, color_books
 from photonux.core.color_models import (
     hex_to_rgb, hsb_to_rgb, lab_to_rgb, rgb_to_hex, rgb_to_hsb, rgb_to_lab,
 )
@@ -202,10 +209,61 @@ class Swatches(QWidget):
         p.drawRect(0, 0, 63, 67)
 
 
+class BookStrip(QWidget):
+    """Смуга з усіма кольорами книги; клік вибирає колір, стрілки показують вибраний."""
+
+    picked = Signal(int)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(36, FIELD + 2)
+        self.book: ColorBook | None = None
+        self.index = 0
+
+    def set_book(self, book: ColorBook) -> None:
+        self.book = book
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        if self.book is not None:
+            n = len(self.book.colors)
+            for i, color in enumerate(self.book.colors):
+                y0 = 1 + i * FIELD / n
+                p.fillRect(QRectF(8, y0, 20, FIELD / n + 1), QColor(*color.rgb))
+        p.setPen(QColor("#111111"))
+        p.drawRect(7, 0, 21, FIELD + 1)
+        if self.book is not None:
+            y = 1 + (self.index + 0.5) * FIELD / len(self.book.colors)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setBrush(QColor("#d4d4d4"))
+            p.setPen(Qt.NoPen)
+            p.drawPolygon(QPolygonF([QPointF(0, y - 5), QPointF(6, y), QPointF(0, y + 5)]))
+            p.drawPolygon(QPolygonF([QPointF(36, y - 5), QPointF(30, y), QPointF(36, y + 5)]))
+
+    def _pick(self, event) -> None:
+        if self.book is None:
+            return
+        n = len(self.book.colors)
+        f = min(0.999, max(0.0, (event.position().y() - 1) / FIELD))
+        self.picked.emit(int(f * n))
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        self._pick(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if event.buttons() & Qt.LeftButton:
+            self._pick(event)
+
+
 class ColorPickerDialog(QDialog):
-    def __init__(self, color: tuple[int, int, int], title: str, parent=None) -> None:
+    def __init__(self, color: tuple[int, int, int], title: str, parent=None,
+                 swatches=None) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
+        self.swatch_list = swatches  # палітра «Зразки» (None — без неї)
+        # Окрема функція, щоб тести могли підмінити вікно назви
+        self.ask_name = self._ask_name
         self.state = ColorState(color)
         self.mode = "h"
         self._updating = False
@@ -253,10 +311,27 @@ class ColorPickerDialog(QDialog):
         self.web_only = QCheckBox(self.tr("Only Web Colors"), self)
         self.web_only.toggled.connect(lambda _on: self._snap_web())
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel,
-                                   Qt.Vertical, self)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        # Кнопки в порядку CS5: OK, Скасувати, Додати до зразків, Бібліотеки кольорів
+        std = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)  # лише назви
+        ok_button = QPushButton(std.button(QDialogButtonBox.Ok).text(), self)
+        ok_button.setDefault(True)
+        ok_button.clicked.connect(self.accept)
+        cancel_button = QPushButton(std.button(QDialogButtonBox.Cancel).text(), self)
+        cancel_button.clicked.connect(self.reject)
+        std.deleteLater()
+        self.add_swatch_button = QPushButton(self.tr("Add To Swatches"), self)
+        self.add_swatch_button.setEnabled(swatches is not None)
+        self.add_swatch_button.clicked.connect(self.add_to_swatches)
+        self.libraries_button = QPushButton(self.tr("Color Libraries"), self)
+        self.libraries_button.clicked.connect(self.toggle_libraries)
+        buttons = QWidget(self)
+        button_column = QVBoxLayout(buttons)
+        button_column.setContentsMargins(0, 0, 0, 0)
+        for button in (ok_button, cancel_button, self.add_swatch_button,
+                       self.libraries_button):
+            button.setAutoDefault(False)
+            button_column.addWidget(button)
+        ok_button.setAutoDefault(True)
 
         swatch_box = QVBoxLayout()
         swatch_box.addWidget(QLabel(self.tr("new"), self), 0, Qt.AlignHCenter)
@@ -269,20 +344,117 @@ class ColorPickerDialog(QDialog):
         top_right.addStretch(1)
         top_right.addWidget(buttons, 0, Qt.AlignTop)
         right.addLayout(top_right)
-        right.addLayout(grid)
-        left = QVBoxLayout()
+        self.grid_widget = QWidget(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        self.grid_widget.setLayout(grid)
+        right.addWidget(self.grid_widget)
+        self.picker_page = QWidget(self)
+        left = QVBoxLayout(self.picker_page)
+        left.setContentsMargins(0, 0, 0, 0)
         field_row = QHBoxLayout()
         field_row.addWidget(self.field)
         field_row.addWidget(self.strip)
         left.addLayout(field_row)
         left.addWidget(self.web_only)
+        self.library_page = self._build_library_page()
+        self.library_page.hide()
         layout = QHBoxLayout(self)
-        layout.addLayout(left)
+        layout.addWidget(self.picker_page)
+        layout.addWidget(self.library_page)
         layout.addSpacing(8)
         layout.addLayout(right)
 
         self.radios["h"].setChecked(True)
         self.refresh()
+
+    # --- бібліотеки кольорів ---------------------------------------------
+
+    def _build_library_page(self) -> QWidget:
+        page = QWidget(self)
+        self.book_combo = QComboBox(page)
+        for book in color_books():
+            self.book_combo.addItem(QCoreApplication.translate("ColorBooks", book.title),
+                                    book.key)
+        self.book_combo.currentIndexChanged.connect(lambda _i: self._book_chosen())
+        self.book_strip = BookStrip(page)
+        self.book_strip.picked.connect(self._library_row_chosen)
+        self.book_list = QListWidget(page)
+        self.book_list.setIconSize(QSize(30, 16))
+        self.book_list.setFixedSize(220, FIELD + 2)
+        self.book_list.currentRowChanged.connect(self._library_row_chosen)
+        book_row = QHBoxLayout()
+        book_row.addWidget(QLabel(self.tr("Book:"), page))
+        book_row.addWidget(self.book_combo, 1)
+        lists = QHBoxLayout()
+        lists.addWidget(self.book_strip)
+        lists.addWidget(self.book_list)
+        column = QVBoxLayout(page)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addLayout(book_row)
+        column.addLayout(lists)
+        column.addStretch(1)
+        return page
+
+    def current_book(self) -> ColorBook:
+        return color_books()[max(0, self.book_combo.currentIndex())]
+
+    def libraries_shown(self) -> bool:
+        return not self.library_page.isHidden()
+
+    def toggle_libraries(self) -> None:
+        """«Бібліотеки кольорів» ↔ «Палітра кольорів»."""
+        show = not self.libraries_shown()
+        self.library_page.setVisible(show)
+        self.picker_page.setVisible(not show)
+        self.grid_widget.setVisible(not show)
+        self.libraries_button.setText(self.tr("Picker") if show else self.tr("Color Libraries"))
+        if show:
+            self._book_chosen()
+            self.book_list.setFocus()
+        else:
+            self.refresh()
+
+    def _book_chosen(self) -> None:
+        """Заповнити список кольорами книги й вибрати найближчий до поточного."""
+        book = self.current_book()
+        self.book_strip.set_book(book)
+        self.book_list.blockSignals(True)
+        self.book_list.clear()
+        for color in book.colors:
+            pixmap = QPixmap(30, 16)
+            pixmap.fill(QColor(*color.rgb))
+            self.book_list.addItem(QListWidgetItem(QIcon(pixmap), color.name))
+        self.book_list.blockSignals(False)
+        self._library_row_chosen(book.nearest(self.state.rgb8()))
+
+    def _library_row_chosen(self, row: int) -> None:
+        book = self.current_book()
+        if not 0 <= row < len(book.colors):
+            return
+        self.book_strip.index = row
+        self.book_strip.update()
+        if self.book_list.currentRow() != row:
+            self.book_list.blockSignals(True)
+            self.book_list.setCurrentRow(row)
+            self.book_list.blockSignals(False)
+        self.book_list.scrollToItem(self.book_list.item(row), QListWidget.PositionAtCenter)
+        self.state.set_rgb(book.colors[row].rgb)
+        self.refresh()
+
+    # --- зразки -----------------------------------------------------------
+
+    def _ask_name(self, name: str):
+        from photonux.ui.swatches_panel import ask_swatch_name
+        return ask_swatch_name(self, name)
+
+    def add_to_swatches(self) -> None:
+        """«Додати до зразків»: новий колір — у палітру «Зразки»."""
+        if self.swatch_list is None:
+            return
+        from photonux.ui.swatches_panel import new_swatch_name
+        name = self.ask_name(new_swatch_name(self.swatch_list))
+        if name is not None:
+            self.swatch_list.add(name, self.state.rgb8())
 
     # --- доступ -----------------------------------------------------------
 
