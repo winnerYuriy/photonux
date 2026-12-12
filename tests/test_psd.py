@@ -75,6 +75,8 @@ def test_all_blend_modes(tmp_path, key):
     layer.blend_mode = psdio.PSD_BLEND_MODES[key]
     doc = open_file(save(psd, tmp_path))
     assert doc.layers[0].blend_mode == key
+    assert (psdio.NOTE_BLEND in doc.import_notes) == (key not in blend.IMPLEMENTED)
+    doc.composite()                               # не падає й на ще не зроблених режимах
 
 
 def test_mask_and_params(tmp_path):

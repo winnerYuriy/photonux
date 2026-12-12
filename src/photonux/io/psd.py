@@ -23,7 +23,7 @@ from psd_tools.api.layers import (
 )
 from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, Tag
 
-from photonux.core.blend import BLEND_MODES
+from photonux.core.blend import BLEND_MODES, IMPLEMENTED
 from photonux.core.document import Document
 from photonux.core.layer import Layer, background_name
 
@@ -48,7 +48,7 @@ NOTE_CLIPPING = QT_TRANSLATE_NOOP("PsdImport", "Clipping masks are not applied."
 NOTE_FILL_OPACITY = QT_TRANSLATE_NOOP(
     "PsdImport", "Fill opacity was combined with layer opacity.")
 NOTE_BLEND = QT_TRANSLATE_NOOP(
-    "PsdImport", "Unsupported blend modes were replaced with Normal.")
+    "PsdImport", "Some blend modes are not supported yet and are shown as Normal.")
 NOTE_OUTSIDE = QT_TRANSLATE_NOOP("PsdImport", "Pixels outside the canvas were cropped.")
 NOTE_MODE = QT_TRANSLATE_NOOP("PsdImport", "The image was converted to 8-bit RGB.")
 NOTE_EMPTY = QT_TRANSLATE_NOOP("PsdImport", "Layers that could not be read were skipped.")
@@ -166,6 +166,8 @@ def _convert(record, width: int, height: int, notes: list[str]) -> Layer | None:
     mode = _FROM_PSD.get(record.blend_mode)
     if mode is None:
         mode = "normal"
+    if mode not in IMPLEMENTED:
+        # Режим лишаємо (щоб не загубити при збереженні), а показуємо як «Звичайний»
         notes.append(NOTE_BLEND)
 
     locks = record.locks
