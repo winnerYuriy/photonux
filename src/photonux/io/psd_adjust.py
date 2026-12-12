@@ -174,7 +174,7 @@ def _levels(levels: aj.Levels) -> bytes:
     records += [_level_record(aj.LevelsChannel())] * (LEVELS_TOTAL - len(records))
     data = struct.pack(">H", 2) + b"".join(records[:LEVELS_RECORDS])
     data += b"Lvls" + struct.pack(">HH", 3, LEVELS_TOTAL) + b"".join(records[LEVELS_RECORDS:])
-    return data
+    return data + b"\0" * (-len(data) % 4)      # Photoshop доповнює до 4 байтів (632)
 
 
 def _signed_hue(hue: int) -> int:
