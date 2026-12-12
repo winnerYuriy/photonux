@@ -200,7 +200,7 @@ class Stroke:
     def __init__(self, doc: Document, layer_index: int, color: tuple[int, int, int],
                  settings: BrushSettings, erase: bool = False,
                  background_color: tuple[int, int, int] = (255, 255, 255),
-                 selection: np.ndarray | None = None, seed: int | None = None) -> None:
+                 selection=None, seed: int | None = None) -> None:
         self.doc = doc
         self.index = layer_index
         self.layer = doc.layers[layer_index]
@@ -419,7 +419,8 @@ class Stroke:
             grain = self.rng.random(alpha.shape, dtype=np.float32) * 2.0
             alpha = np.where(soft, np.clip(alpha * grain, 0.0, 1.0), alpha)
         if self.selection is not None:
-            alpha = alpha * self.selection[y0:y1, x0:x1]
+            # Малюємо лише у виділенні (з урахуванням розтушовки)
+            alpha = alpha * self.selection.crop(x0, y0, x1, y1)
         cov = self.coverage[y0:y1, x0:x1]
         add = alpha * strength * (1.0 - cov)
         if color is not None:

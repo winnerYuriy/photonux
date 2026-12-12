@@ -11,7 +11,12 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer
 
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill
+from photonux.core.move import Mover, auto_select_layer, blocked_reason as move_blocked
+from photonux.core.selection import SelectCommand, snap_45
 from photonux.core.sample import sample_color
+from photonux.ui.cropping import CropHandler
+from photonux.ui.selecting import SELECTION_TOOLS, SelectionHandler
+from photonux.ui.transforming import TransformHandler
 
 # Назви кроків історії (контекст "Commands")
 STEP_NAMES = {
@@ -26,6 +31,11 @@ HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
                                    "Could not use the %1 because the target layer is hidden.")
 
 BRUSH_TOOLS = ("brush", "pencil", "eraser")
+# З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
+TEMP_MOVE_TOOLS = ("brush", "pencil", "eraser", "paint_bucket", "eyedropper",
+                   "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso")
+ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
+MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
 PAINT_TOOLS = BRUSH_TOOLS + ("paint_bucket",)
 
@@ -41,6 +51,11 @@ class ToolController:
         self.stroke: Stroke | None = None
         self.stroke_tool: str | None = None
         self.sampling = False   # тягнемо піпетку (або Alt з пензлем)
+        self.selecting = SelectionHandler(window)
+        self.cropping = CropHandler(window)
+        self.transforming = TransformHandler(window)
+        self.mover: Mover | None = None          # тягнемо інструментом «Переміщення»
+        self._move_start: tuple[float, float] | None = None
         # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
         self.airbrush_timer = QTimer()
         self.airbrush_timer.setInterval(AIRBRUSH_INTERVAL)
@@ -52,7 +67,10 @@ class ToolController:
         return self.window.toolbox.current.id
 
     def handles(self, tool_id: str | None = None) -> bool:
-        return (tool_id or self.tool_id) in PAINT_TOOLS + ("eyedropper",)
+        if self.transforming.active():
+            return True
+        return (tool_id or self.tool_id) in (PAINT_TOOLS + ("eyedropper", "move", "crop")
+                                             + SELECTION_TOOLS)
 
     def brush_size(self) -> int | None:
         """Діаметр пензля для курсора-кола (None — інструмент без пензля)."""
@@ -63,7 +81,22 @@ class ToolController:
     # --- події миші ----------------------------------------------------
 
     def press(self, canvas, x: float, y: float, modifiers) -> None:
+        if self.transforming.active():
+            self.transforming.press(canvas, x, y, modifiers)
+            return
         tool = self.tool_id
+        ctrl = bool(modifiers & Qt.ControlModifier)
+        if tool == "move" or (ctrl and tool in TEMP_MOVE_TOOLS):
+            # Ctrl з іншими інструментами тимчасово вмикає «Переміщення», як у CS5;
+            # з самим «Переміщенням» Ctrl перемикає «Автовибір»
+            self._start_move(canvas, x, y, auto_toggle=(tool == "move" and ctrl))
+            return
+        if tool == "crop":
+            self.cropping.press(canvas, x, y, modifiers)
+            return
+        if tool in SELECTION_TOOLS:
+            self.selecting.press(canvas, tool, x, y, modifiers)
+            return
         alt = bool(modifiers & Qt.AltModifier)
         if tool == "eyedropper" or (alt and tool in PAINT_TOOLS):
             # Alt з пензлем чи заливкою — тимчасова піпетка (як у CS5).
@@ -77,7 +110,23 @@ class ToolController:
         if tool in BRUSH_TOOLS:
             self._start_stroke(canvas, x, y, bool(modifiers & Qt.ShiftModifier))
 
-    def move(self, canvas, x: float, y: float, modifiers) -> None:
+    def move(self, canvas, x: float, y: float, modifiers, pressed: bool = True) -> None:
+        if self.transforming.active():
+            self.transforming.move(canvas, x, y, modifiers, pressed)
+            return
+        tool = self.tool_id
+        if self.mover is not None:
+            if pressed:
+                self._drag_move(canvas, x, y, bool(modifiers & Qt.ShiftModifier))
+            return
+        if tool == "crop":
+            self.cropping.move(canvas, x, y, modifiers, pressed)
+            return
+        if tool in SELECTION_TOOLS:
+            self.selecting.move(canvas, tool, x, y, modifiers, pressed)
+            return
+        if not pressed:
+            return
         if self.sampling:
             tool = self.tool_id
             self._sample(canvas, x, y,
@@ -87,7 +136,22 @@ class ToolController:
             if rect is not None:
                 canvas.update_doc_rect(rect)
 
-    def release(self, canvas, x: float, y: float) -> None:
+    def release(self, canvas, x: float, y: float, modifiers=Qt.NoModifier) -> None:
+        if self.transforming.active():
+            self.transforming.release(canvas, x, y, modifiers)
+            return
+        if self.mover is not None:
+            self._finish_move(canvas)
+            return
+        if self._move_start is not None:   # пересування не почалось (шар закріплено)
+            self._move_start = None
+            return
+        if self.tool_id == "crop":
+            self.cropping.release(canvas, x, y, modifiers)
+            return
+        if self.tool_id in SELECTION_TOOLS:
+            self.selecting.release(canvas, self.tool_id, x, y, modifiers)
+            return
         self.sampling = False
         self.airbrush_timer.stop()
         if self.stroke is None:
@@ -100,6 +164,104 @@ class ToolController:
         command = stroke.finish(STEP_NAMES[self.stroke_tool])
         if command is not None:
             canvas.history.push(command)
+
+    def double_click(self, canvas, x: float, y: float) -> None:
+        if self.transforming.active():
+            self.transforming.double_click(canvas, x, y)
+            return
+        if self.tool_id == "crop":
+            self.cropping.double_click(canvas, x, y)
+        if self.tool_id in SELECTION_TOOLS:
+            self.selecting.double_click(canvas, self.tool_id)
+
+    def key(self, canvas, key: int, modifiers) -> bool:
+        """Клавіша на полотні (Enter, Esc, Backspace, стрілки…). True — оброблено."""
+        if self.transforming.active():
+            return self.transforming.key(canvas, key)
+        if key in ARROWS and self.mover is None and not self.selecting.busy():
+            dx, dy = ARROWS[key]
+            step = 10 if modifiers & Qt.ShiftModifier else 1
+            if self.tool_id == "move" or (modifiers & Qt.ControlModifier
+                                          and self.tool_id in TEMP_MOVE_TOOLS):
+                self.nudge(canvas, dx * step, dy * step)
+                return True
+            if self.tool_id in SELECTION_TOOLS and canvas.document.selection is not None:
+                # Стрілки з інструментом виділення зсувають лише межу виділення
+                doc = canvas.document
+                moved = doc.selection.offset(dx * step, dy * step, doc.width, doc.height)
+                canvas.history.push(SelectCommand(MOVE_SELECTION, moved))
+                return True
+        if self.tool_id == "crop":
+            return self.cropping.key(canvas, key)
+        if self.tool_id in SELECTION_TOOLS:
+            return self.selecting.key(canvas, self.tool_id, key)
+        return False
+
+    # --- «Переміщення» -----------------------------------------------------
+
+    def _new_mover(self, canvas) -> Mover | None:
+        doc = canvas.document
+        reason = move_blocked(doc, doc.active, doc.selection)
+        if reason is not None:
+            self.window.show_error(self.window.layer_blocked_text(reason))
+            return None
+        return Mover(doc, doc.active, doc.selection, self.window.colors.background)
+
+    def _start_move(self, canvas, x: float, y: float, auto_toggle: bool) -> None:
+        doc = canvas.document
+        self._move_start = (x, y)
+        auto = self.window.tool_settings.auto_select_layer != auto_toggle
+        if auto and doc.selection is None:
+            index = auto_select_layer(doc, int(math.floor(x)), int(math.floor(y)))
+            if index is not None and index != doc.active:
+                self.window.layers_panel.select_layer(index)
+        self.mover = self._new_mover(canvas)
+
+    def _drag_move(self, canvas, x: float, y: float, shift: bool) -> None:
+        sx, sy = self._move_start
+        if shift:
+            # Shift — лише по горизонталі, вертикалі чи під 45°
+            x, y = snap_45((sx, sy), (x, y))
+        rect = self.mover.move_to(round(x - sx), round(y - sy))
+        canvas.update_doc_rect(rect)
+        canvas.selection_offset(self.mover.dx, self.mover.dy)
+
+    def _finish_move(self, canvas) -> None:
+        mover, self.mover = self.mover, None
+        self._move_start = None
+        canvas.selection_offset(0, 0)
+        command = mover.finish()
+        if command is not None:
+            canvas.history.push(command)
+        else:
+            canvas.refresh()
+
+    def nudge(self, canvas, dx: int, dy: int) -> None:
+        """Стрілки з «Переміщенням»: зсув на 1 піксель (Shift — на 10)."""
+        mover = self._new_mover(canvas)
+        if mover is None:
+            return
+        mover.move_to(dx, dy)
+        command = mover.finish()
+        if command is not None:
+            canvas.history.push(command)
+
+    def draw_overlay(self, canvas, painter, modifiers) -> None:
+        if self.transforming.active():
+            self.transforming.draw_overlay(canvas, painter)
+            return
+        if self.tool_id == "crop":
+            self.cropping.draw_overlay(canvas, painter)
+        if self.tool_id in SELECTION_TOOLS:
+            self.selecting.draw_overlay(canvas, painter, self.tool_id, modifiers)
+
+    def tool_changed(self) -> None:
+        """Інший інструмент — незавершена побудова скасовується, трансформування
+        застосовується (відхилення: CS5 питає)."""
+        self.transforming.commit()
+        self.selecting.reset()
+        if self.cropping.active():
+            self.cropping.cancel()   # відхилення: CS5 питає, чи обрізати
 
     # --- дії -------------------------------------------------------------
 
@@ -129,7 +291,8 @@ class ToolController:
                     color = colors.background
         self.stroke = Stroke(doc, doc.active, color,
                              self.window.tool_settings.brush_for(tool),
-                             erase=(tool == "eraser"), background_color=colors.background)
+                             erase=(tool == "eraser"), background_color=colors.background,
+                             selection=doc.selection)
         self.stroke_tool = tool
         last = getattr(canvas, "last_paint_point", None)
         if shift and last is not None:
@@ -160,7 +323,7 @@ class ToolController:
         with busy_cursor():
             command = fill(doc, doc.active, int(math.floor(x)), int(math.floor(y)),
                            self.window.colors.foreground, self.window.tool_settings.fill,
-                           STEP_NAMES["paint_bucket"])
+                           STEP_NAMES["paint_bucket"], selection=doc.selection)
         if command is not None:
             canvas.history.push(command)
 

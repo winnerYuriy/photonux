@@ -1,7 +1,6 @@
 """Палітри «Пензель» і «Набори пензлів», набори в «Пензель:», «Аерограф»."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
 
 from test_painting_ui import mouse, new_canvas  # тека tests — у sys.path (pytest)
 
@@ -156,8 +155,7 @@ def test_airbrush_button_and_buildup(window, qtbot):
     mouse(canvas, "press", 50.5, 30.5)
     layer = canvas.document.layers[1]
     first = int(layer.pixels[30, 50, 3])
-    QTest.qWait(300)
-    later = int(layer.pixels[30, 50, 3])
+    # Миша стоїть — фарба накопичується за таймером
+    qtbot.waitUntil(lambda: int(layer.pixels[30, 50, 3]) > first + 20, timeout=5000)
     mouse(canvas, "release", 50.5, 30.5)
-    assert later > first
     assert not window.tool_controller.airbrush_timer.isActive()

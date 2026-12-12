@@ -5,8 +5,9 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QSettings, QT_TRANSLATE_NOOP, Qt
-from PySide6.QtGui import QAction, QKeySequence
+import numpy as np
+from PySide6.QtCore import QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt
+from PySide6.QtGui import QAction, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
     QTabWidget, QWidget,
@@ -15,7 +16,13 @@ from PySide6.QtWidgets import (
 from photonux import __version__
 from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
+from photonux.core.clipboard import (
+    CUT_NAME, PASTE_NAME, VIA_COPY_NAME, VIA_CUT_NAME, NewLayerFromPixelsCommand,
+    merged_pixels, paste_position, selected_pixels,
+)
 from photonux.core.commands import Command, FlipCommand, RotateCommand
+from photonux.core.fill import fill_selection
+from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.brush_presets import PresetList, parse_presets
@@ -47,6 +54,7 @@ LAYOUT_VERSION = 2  # 2 — додано «Зразки», «Пензель», �
 MAX_RECENT_FILES = 10
 
 TR = "MainWindow"
+CLIPBOARD_ORIGIN = "application/x-photonux-origin"   # звідки скопійовано (для «Вставити на місце»)
 
 # Клавіші з Shift і дужками на різних розкладках приходять по-різному
 # (Shift+] часто означає «}»), тому для них реєструємо кілька варіантів.
@@ -76,11 +84,17 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "Step &Forward"), "Shift+Ctrl+Z", "step_forward"),
         (QT_TRANSLATE_NOOP("MainWindow", "Step &Backward"), "Alt+Ctrl+Z", "step_backward"),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Cu&t"), "Ctrl+X", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Copy"), "Ctrl+C", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Paste"), "Ctrl+V", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Cu&t"), "Ctrl+X", "cut"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Copy"), "Ctrl+C", "copy"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Copy &Merged"), "Shift+Ctrl+C", "copy_merged"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Paste"), "Ctrl+V", "paste"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Paste &Special"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "Paste in &Place"), "Shift+Ctrl+V",
+             "paste_in_place"),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "Cl&ear"), "Delete", "clear_selection"),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", "free_transform"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Pre&ferences..."), "Ctrl+K", None),
     ]),
@@ -110,6 +124,7 @@ MENUS = [
              "layer_from_background"),
             "-",
             (QT_TRANSLATE_NOOP("MainWindow", "Layer via &Copy"), "Ctrl+J", "layer_via_copy"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Layer via C&ut"), "Shift+Ctrl+J", "layer_via_cut"),
         ]),
         (QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer"), None, "duplicate_layer"),
         (QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer"), None, "delete_layer"),
@@ -128,10 +143,10 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Flatten Image"), None, "flatten_image"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Select"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&All"), "Ctrl+A", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Deselect"), "Ctrl+D", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Reselect"), "Shift+Ctrl+D", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&All"), "Ctrl+A", "select_all"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Deselect"), "Ctrl+D", "deselect"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Reselect"), "Shift+Ctrl+D", "reselect"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", "select_inverse"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "Fil&ter"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), None, None),
@@ -205,7 +220,39 @@ class MainWindow(QMainWindow):
             if picker is not None:
                 picker.set_presets(self.brush_presets)
                 picker.changed.connect(self._brush_changed)
+        crop = self.options_bar.panels["crop"]
+        crop.is_active = lambda: self.tool_controller.cropping.active()
+        crop.document = self._document
+        crop.ask_color = lambda color: self.ask_color(color, self.tr("Select shield color"))
+        crop.window_update = self._update_canvas_overlay
+        transform = self.options_bar.transform
+        transform.commit_requested.connect(lambda: self.tool_controller.transforming.commit())
+        transform.cancel_requested.connect(lambda: self.tool_controller.transforming.cancel())
+        transform.edited.connect(self._update_canvas_overlay)
+        crop.commit_requested.connect(lambda: self._crop_action(commit=True))
+        crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
         self.addToolBar(Qt.TopToolBarArea, self.options_bar)
+
+    def free_transform(self) -> None:
+        """Редагування → Вільне трансформування (Ctrl+T)."""
+        canvas = self.current_canvas()
+        if canvas is not None:
+            self.tool_controller.transforming.start(canvas)
+
+    def _update_canvas_overlay(self) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.viewport().update()
+
+    def _crop_action(self, commit: bool) -> None:
+        canvas = self.current_canvas()
+        cropping = self.tool_controller.cropping
+        if canvas is None:
+            cropping.cancel()
+        elif commit:
+            cropping.commit(canvas)
+        else:
+            cropping.cancel(canvas)
 
     def _make_dock(self, object_name: str, title: str, widget: QWidget,
                    area: Qt.DockWidgetArea) -> QDockWidget:
@@ -348,6 +395,12 @@ class MainWindow(QMainWindow):
                 action.triggered.connect(
                     lambda _=False, k=key, s=shift: self.toolbox.handle_key(k, s))
                 self.addAction(action)
+        # Заливка виділення: Alt+Backspace — основним, Ctrl+Backspace — фоновим кольором
+        for key, foreground in (("Alt+Backspace", True), ("Ctrl+Backspace", False)):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(lambda _=False, f=foreground: self.fill_with_color(f))
+            self.addAction(action)
         # Вибір шару вище/нижче (Alt+] / Alt+[), як у CS5
         for key, step in (("Alt+]", 1), ("Alt+[", -1)):
             action = QAction(self)
@@ -379,6 +432,7 @@ class MainWindow(QMainWindow):
     # --- інструменти ------------------------------------------------------
 
     def _on_tool_changed(self, tool: Tool) -> None:
+        self.tool_controller.tool_changed()
         self.options_bar.show_tool(tool)
         self.brush_panel.refresh()
         self.brush_presets_panel.refresh()
@@ -668,12 +722,23 @@ class MainWindow(QMainWindow):
     def flip_vertical(self) -> None:
         self._run(FlipCommand(horizontal=False))
 
+    def _end_transform(self) -> bool:
+        """Ctrl+Z під час трансформування спершу скасовує його. True — скасовано."""
+        if self.tool_controller.transforming.active():
+            self.tool_controller.transforming.cancel()
+            return True
+        return False
+
     def toggle_undo(self) -> None:
+        if self._end_transform():
+            return
         canvas = self.current_canvas()
         if canvas is not None:
             canvas.history.toggle_undo()
 
     def step_backward(self) -> None:
+        if self._end_transform():
+            return
         canvas = self.current_canvas()
         if canvas is not None:
             canvas.history.undo()
@@ -696,6 +761,80 @@ class MainWindow(QMainWindow):
         self.layers_panel.set_canvas(canvas)
         self._update_status()
 
+    # --- меню «Виділення» і заливка виділення --------------------------
+
+    def _select(self, name: str, selection) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None and selection is not canvas.document.selection:
+            canvas.history.push(SelectCommand(name, selection))
+
+    def select_all(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Select All"),
+                         Selection.all(doc.width, doc.height))
+
+    def deselect(self) -> None:
+        doc = self._document()
+        if doc is not None and doc.selection is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Deselect"), None)
+
+    def reselect(self) -> None:
+        doc = self._document()
+        if doc is not None and doc.last_selection is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Reselect"), doc.last_selection)
+
+    def select_inverse(self) -> None:
+        doc = self._document()
+        if doc is not None and doc.selection is not None:
+            self._select(QT_TRANSLATE_NOOP("Commands", "Inverse"),
+                         doc.selection.inverse(doc.width, doc.height))
+
+    def _can_change_pixels(self, doc) -> bool:
+        layer = doc.layers[doc.active]
+        if layer.lock_all or not layer.visible:
+            reason = "locked" if layer.lock_all else "hidden"
+            self.show_error(self.layer_blocked_text(reason))
+            return False
+        return True
+
+    def layer_blocked_text(self, reason: str) -> str:
+        if reason == "locked":
+            return self.tr("Could not complete your request because the layer is locked.")
+        return self.tr("Could not complete your request because the target layer is hidden.")
+
+    def clear_selection(self) -> None:
+        """Delete: очистити виділене (на «Фоні» — залити фоновим кольором, як у CS5)."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        controller = self.tool_controller
+        if controller.selecting.busy():
+            controller.key(canvas, Qt.Key_Delete, Qt.NoModifier)  # багатокутне ласо
+            return
+        doc = canvas.document
+        if not self._can_change_pixels(doc):
+            return
+        layer = doc.layers[doc.active]
+        color = self.colors.background if (layer.is_background or layer.lock_transparency) \
+            else None
+        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color,
+                                           QT_TRANSLATE_NOOP("Commands", "Clear")))
+
+    def fill_with_color(self, foreground: bool) -> None:
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        if self.tool_controller.selecting.busy():
+            self.tool_controller.key(canvas, Qt.Key_Backspace, Qt.NoModifier)
+            return
+        doc = canvas.document
+        if not self._can_change_pixels(doc):
+            return
+        color = self.colors.foreground if foreground else self.colors.background
+        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color,
+                                           QT_TRANSLATE_NOOP("Commands", "Fill")))
+
     # --- меню «Шар» -------------------------------------------------------
 
     def _document(self) -> Document | None:
@@ -712,8 +851,99 @@ class MainWindow(QMainWindow):
             self._run(lc.NewLayerCommand())
 
     def layer_via_copy(self) -> None:
-        if self._document() is not None:
+        """Ctrl+J: без виділення — копія шару, з виділенням — лише виділене."""
+        doc = self._document()
+        if doc is None:
+            return
+        if doc.selection is None:
             self._run(lc.LayerViaCopyCommand())
+            return
+        part, x, y = selected_pixels(doc.layers[doc.active].pixels, doc.selection)
+        self._run(NewLayerFromPixelsCommand(VIA_COPY_NAME, part, x, y))
+
+    def layer_via_cut(self) -> None:
+        """Shift+Ctrl+J: виділене переходить на новий шар (лише з виділенням)."""
+        doc = self._document()
+        if doc is None or doc.selection is None or not self._can_change_pixels(doc):
+            return
+        part, x, y = selected_pixels(doc.layers[doc.active].pixels, doc.selection)
+        self._run(NewLayerFromPixelsCommand(VIA_CUT_NAME, part, x, y, cut=True,
+                                            background_color=self.colors.background))
+
+    # --- буфер обміну -----------------------------------------------------
+
+    def _put_clipboard(self, rgba, x: int, y: int) -> None:
+        """Картинка в системний буфер (щоб вставити в іншу програму) і місце, звідки вона."""
+        h, w = rgba.shape[:2]
+        data = np.ascontiguousarray(rgba)
+        image = QImage(data.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+        mime = QMimeData()
+        mime.setImageData(image)
+        mime.setData(CLIPBOARD_ORIGIN, f"{x},{y}".encode())
+        QApplication.clipboard().setMimeData(mime)
+
+    def copy(self) -> None:
+        doc = self._document()
+        if doc is None or doc.selection is None:
+            return
+        layer = doc.layers[doc.active]
+        if not layer.visible:
+            self.show_error(self.layer_blocked_text("hidden"))
+            return
+        self._put_clipboard(*selected_pixels(layer.pixels, doc.selection))
+
+    def copy_merged(self) -> None:
+        doc = self._document()
+        if doc is None or doc.selection is None:
+            return
+        self._put_clipboard(*selected_pixels(merged_pixels(doc), doc.selection))
+
+    def cut(self) -> None:
+        canvas = self.current_canvas()
+        doc = self._document()
+        if doc is None or doc.selection is None or not self._can_change_pixels(doc):
+            return
+        layer = doc.layers[doc.active]
+        self._put_clipboard(*selected_pixels(layer.pixels, doc.selection))
+        color = self.colors.background if (layer.is_background or layer.lock_transparency) \
+            else None
+        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color, CUT_NAME))
+
+    def clipboard_image(self):
+        """Картинка з буфера: (rgba, x, y звідки скопійовано або None) чи None."""
+        mime = QApplication.clipboard().mimeData()
+        if mime is None or not mime.hasImage():
+            return None
+        image = QImage(mime.imageData()).convertToFormat(QImage.Format_RGBA8888)
+        if image.isNull():
+            return None
+        w, h = image.width(), image.height()
+        rgba = np.frombuffer(image.constBits(), np.uint8,
+                             count=image.bytesPerLine() * h).reshape(h, image.bytesPerLine())
+        rgba = rgba[:, :w * 4].reshape(h, w, 4).copy()
+        origin = None
+        if mime.hasFormat(CLIPBOARD_ORIGIN):
+            try:
+                ox, oy = bytes(mime.data(CLIPBOARD_ORIGIN)).decode().split(",")
+                origin = (int(ox), int(oy))
+            except ValueError:
+                origin = None
+        return rgba, origin
+
+    def paste(self, in_place: bool = False) -> None:
+        doc = self._document()
+        if doc is None:
+            return
+        data = self.clipboard_image()
+        if data is None:
+            return
+        rgba, origin = data
+        h, w = rgba.shape[:2]
+        x, y = origin if (in_place and origin is not None) else paste_position(doc, w, h)
+        self._run(NewLayerFromPixelsCommand(PASTE_NAME, rgba, x, y))
+
+    def paste_in_place(self) -> None:
+        self.paste(in_place=True)
 
     def duplicate_layer(self) -> None:
         if self._document() is not None:

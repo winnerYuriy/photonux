@@ -64,7 +64,10 @@ def _default_groups() -> list[ToolGroup]:
             t("rect_marquee", QT_TRANSLATE_NOOP("Tools", "Rectangular Marquee Tool"), "M"),
             t("elliptical_marquee", QT_TRANSLATE_NOOP("Tools", "Elliptical Marquee Tool"), "M"),
         ]),
-        ToolGroup([t("lasso", QT_TRANSLATE_NOOP("Tools", "Lasso Tool"), "L")]),
+        ToolGroup([
+            t("lasso", QT_TRANSLATE_NOOP("Tools", "Lasso Tool"), "L"),
+            t("polygonal_lasso", QT_TRANSLATE_NOOP("Tools", "Polygonal Lasso Tool"), "L"),
+        ]),
         ToolGroup([t("crop", QT_TRANSLATE_NOOP("Tools", "Crop Tool"), "C")]),
         ToolGroup([t("eyedropper", QT_TRANSLATE_NOOP("Tools", "Eyedropper Tool"), "I")]),
         ToolGroup([
