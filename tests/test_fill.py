@@ -117,3 +117,30 @@ def test_large_area_fast_path_matches_full_calculation():
             visible = slow[..., 3] > 0
             assert (fast[..., 3] == slow[..., 3]).all()
             assert np.abs(fast[visible].astype(int) - slow[visible]).max() <= 1
+
+
+def test_fill_only_inside_selection():
+    from photonux.core.selection import Selection
+    doc = two_halves()
+    sel = Selection.rect(0, 0, 3, 6, 10, 6)
+    fill(doc, 0, 1, 1, (255, 0, 0), FillSettings(anti_alias=False), selection=sel).do(doc)
+    assert tuple(doc.layers[0].pixels[1, 1]) == (255, 0, 0, 255)
+    assert tuple(doc.layers[0].pixels[1, 4]) == (255, 255, 255, 255)
+
+
+def test_fill_and_clear_selection():
+    from photonux.core import layer_commands as lc
+    from photonux.core.fill import fill_selection
+    from photonux.core.selection import Selection
+    doc = two_halves()
+    hist = History(doc, "Новий")
+    sel = Selection.rect(0, 0, 2, 2, 10, 6)
+    hist.push(fill_selection(doc, 0, sel, (255, 0, 0), "Fill"))
+    assert tuple(doc.layers[0].pixels[1, 1]) == (255, 0, 0, 255)
+    assert tuple(doc.layers[0].pixels[3, 3]) == (255, 255, 255, 255)
+    hist.push(lc.NewLayerCommand())
+    doc.layers[1].pixels[:] = (0, 0, 255, 255)
+    hist.push(fill_selection(doc, 1, sel, None, "Clear"))
+    assert doc.layers[1].pixels[1, 1, 3] == 0 and doc.layers[1].pixels[3, 3, 3] == 255
+    hist.push(fill_selection(doc, 1, None, None, "Clear"))  # без виділення — увесь шар
+    assert (doc.layers[1].pixels[..., 3] == 0).all()
