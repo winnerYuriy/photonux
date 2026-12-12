@@ -10,12 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from photonux.core.brush import MAX_SIZE, BrushSettings
+from photonux.core.clone import SAMPLE_CURRENT, CloneSources
 from photonux.core.fill import FillSettings
 
 # Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
 SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
 
-BRUSH_TOOLS = ("brush", "pencil", "eraser")
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser")
 
 
 def next_size(size: int, bigger: bool) -> int:
@@ -38,6 +39,17 @@ class ToolSettings:
     pencil_auto_erase: bool = False
     eraser: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
     eraser_mode: str = "brush"          # "brush", "pencil" або "block"
+    # Штамп: пензель, «Вирівн.», «Зразок», джерела й накладання палітри «Джерело клонування»
+    clone_stamp: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    clone_aligned: bool = True
+    clone_sample: str = SAMPLE_CURRENT
+    clone_sources: CloneSources = field(default_factory=CloneSources, compare=False)
+    clone_overlay: bool = True          # «Показати накладання»
+    clone_overlay_opacity: float = 1.0
+    clone_overlay_clipped: bool = True  # «Обрізано» — лише всередині пензля
+    clone_overlay_auto_hide: bool = False
+    clone_overlay_invert: bool = False
+    clone_overlay_mode: str = "normal"  # "normal", "darken", "lighten", "difference"
     fill: FillSettings = field(default_factory=FillSettings)
     sample_size: str = "point"
     sample_all_layers: bool = True
@@ -64,7 +76,8 @@ class ToolSettings:
 
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""
-        return {"brush": self.brush, "pencil": self.pencil, "eraser": self.eraser}.get(tool_id)
+        return {"brush": self.brush, "pencil": self.pencil, "eraser": self.eraser,
+                "clone_stamp": self.clone_stamp}.get(tool_id)
 
     def brush_for(self, tool_id: str) -> BrushSettings:
         """Параметри для мазка з урахуванням режиму гумки."""
