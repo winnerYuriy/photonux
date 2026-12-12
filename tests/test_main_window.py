@@ -59,7 +59,8 @@ def test_toolbox_columns_toggle(window):
 
 def test_right_panels_exist(window):
     titles = [d.windowTitle() for d in window.right_docks()]
-    assert titles == ["Колір", "Зразки", "Історія", "Пензель", "Набори пензлів", "Маски",
+    assert titles == ["Колір", "Зразки", "Історія", "Пензель", "Набори пензлів",
+                      "Джерело клонування", "Маски",
                       "Шари"]
 
 
