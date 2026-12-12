@@ -37,8 +37,9 @@ def test_legacy_brightness_shifts_and_clips():
 def test_contrast():
     lut = aj.brightness_contrast_lut(0, 60, False)
     assert lut[64] < 64 and lut[192] > 192 and lut[0] == 0 and lut[255] == 255
+    # Як в еталоні: менший контраст стискає середні тони, чорне й біле лишаються
     lut = aj.brightness_contrast_lut(0, -50, False)
-    assert lut[0] > 0 and lut[255] < 255
+    assert lut[64] > 64 and lut[192] < 192 and lut[0] == 0 and lut[255] == 255
     lut = aj.brightness_contrast_lut(0, 100, True)
     assert lut[100] == 0 and lut[160] == 255
 
