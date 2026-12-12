@@ -208,7 +208,9 @@ class MergeDownCommand(Command):
         if i < 1 or i >= len(doc.layers):
             return False
         upper, lower = doc.layers[i], doc.layers[i - 1]
-        return upper.visible and lower.visible and not lower.lock_all
+        # Як у CS5: на коригувальний шар об'єднати не можна (у нього немає пікселів)
+        return upper.visible and lower.visible and not lower.lock_all \
+            and not lower.is_adjustment
 
     def do(self, doc: Document) -> None:
         i = doc.active

@@ -16,19 +16,26 @@ from __future__ import annotations
 import os
 
 import numpy as np
-from PySide6.QtCore import QEvent, QObject, QPointF, QStandardPaths, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+    QApplication, QBoxLayout, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QRadioButton,
     QToolButton, QVBoxLayout, QWidget,
 )
 
 from photonux.core import adjust as aj
+from photonux.core.adjust_layer import Adjustment, ModifyAdjustmentCommand
+from photonux.core.compositor import composite_region
 from photonux.core.mask import current_mask
 from photonux.core.render import Preview
 from photonux.core.sample import SAMPLE_SIZES, sample_color
 from photonux.ui.icons import icon
+
+# Через скільки після останньої зміни в палітрі «Коригування» записати крок «Історії»
+COMMIT_DELAY_MS = 600
+# Скільки пікселів зведення під коригувальним шаром брати для гістограми й «Авто»
+HISTOGRAM_PIXELS = 2_000_000
 
 PRESET_DEFAULT = "default"
 PRESET_CUSTOM = "custom"
@@ -49,13 +56,18 @@ class CanvasPicker(QObject):
     BLOCKED = {QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseButtonDblClick,
                QEvent.MouseMove, QEvent.KeyPress, QEvent.KeyRelease, QEvent.ContextMenu}
 
-    def __init__(self, dialog: "AdjustDialog") -> None:
+    def __init__(self, dialog: "AdjustDialog", block: bool = True) -> None:
         super().__init__(dialog)
         self.dialog = dialog
+        # block=False — палітра «Коригування»: клацання по фото йдуть у неї лише тоді,
+        # коли вибрано піпетку чи інструмент «на зображенні», решта вікна працює
+        self.block = block
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
         kind = event.type()
         if kind not in self.BLOCKED or not isinstance(obj, QWidget):
+            return False
+        if not self.block and not self.dialog.wants_picks():
             return False
         canvas = self.dialog.canvas
         if obj is canvas.viewport() and kind in (QEvent.MouseButtonPress, QEvent.MouseMove,
@@ -69,6 +81,8 @@ class CanvasPicker(QObject):
             elif kind == QEvent.MouseButtonRelease:
                 self.dialog.image_released()
             return True
+        if not self.block:
+            return False
         window = obj.window()
         if window is self.dialog.window_ and window is not self.dialog:
             # Смуги прокрутки полотна лишаємо робочими
@@ -165,18 +179,32 @@ class AdjustDialog(QDialog):
     name = ""          # назва кроку «Історії»
     presets: list = []
 
-    def __init__(self, window, canvas, settings, title: str) -> None:
-        super().__init__(window)
+    def __init__(self, window, canvas, settings, title: str, layer=None,
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent if parent is not None else window)
         self.window_ = window
         self.canvas = canvas
         self.doc = canvas.document
         self.setWindowTitle(title)
         self.settings = settings
         self.initial = settings.copy()
-        target = current_mask(self.doc)
-        self.target = "layer" if target is None else (
-            "quick" if getattr(self.doc, "quick_mask", None) is not None else "mask")
-        self.gray = self.target != "layer"
+        # layer — коригувальний шар (етап 8): діалог вбудовано в палітру «Коригування»,
+        # зміни одразу йдуть у шар, а в «Історію» — коли користувач зупиниться
+        self.layer = layer
+        self.layer_mode = layer is not None
+        if self.layer_mode:
+            self.setWindowFlags(Qt.Widget)
+            self.committed = settings.copy()
+            self._commit_timer = QTimer(self)
+            self._commit_timer.setSingleShot(True)
+            self._commit_timer.setInterval(COMMIT_DELAY_MS)
+            self._commit_timer.timeout.connect(self.commit)
+            self.target = "adjustment"
+        else:
+            target = current_mask(self.doc)
+            self.target = "layer" if target is None else (
+                "quick" if getattr(self.doc, "quick_mask", None) is not None else "mask")
+        self.gray = self.target not in ("layer", "adjustment")
         self.eyedropper: str | None = None
         self.eyedropper_targets = {"black": (0, 0, 0), "gray": (128, 128, 128),
                                    "white": (255, 255, 255)}
@@ -247,7 +275,19 @@ class AdjustDialog(QDialog):
         if self.gray:
             # На масці кольорові піпетки й «Авто» недоречні: лише відтінки сірого
             self.eyedropper_buttons["gray"].setEnabled(False)
+        if self.layer_mode:
+            # У палітрі немає «Так», «Скасувати» й «Перегляду»: зміни видно одразу
+            for w in (self.ok_button, self.cancel_button, self.preview_check):
+                w.hide()
 
+
+    def body_layout(self) -> QBoxLayout:
+        """Розкладка «параметри + кнопки праворуч»; у вузькій палітрі «Коригування»
+        кнопки стають рядком під параметрами."""
+        if self.layer_mode:
+            self.buttons.setDirection(QBoxLayout.LeftToRight)
+            return QVBoxLayout()
+        return QHBoxLayout()
 
     @property
     def histograms(self) -> dict:
@@ -292,6 +332,13 @@ class AdjustDialog(QDialog):
 
     def start(self) -> None:
         """Показати діалог (поки він відкритий, решта вікна не реагує)."""
+        if self.layer_mode:
+            self._picker = CanvasPicker(self, block=False)
+            QApplication.instance().installEventFilter(self._picker)
+            self.finished.connect(self._cleanup)
+            self.show_settings()
+            self.show()
+            return
         self._picker = CanvasPicker(self)
         QApplication.instance().installEventFilter(self._picker)
         self.canvas.viewport().setCursor(QCursor(Qt.CrossCursor))
@@ -300,10 +347,23 @@ class AdjustDialog(QDialog):
         self.update_preview()
         self.show()
 
+    def stop(self) -> None:
+        """Палітра закриває вбудований діалог: зберегти зміни в «Історію» й прибрати фільтр."""
+        if self.layer_mode:
+            self.commit()
+        self._cleanup()
+
+    def wants_picks(self) -> bool:
+        """Чи потрібні зараз клацання по фото (піпетка чи інструмент «на зображенні»)."""
+        on_image = getattr(self, "on_image", None)
+        return self.eyedropper is not None or (on_image is not None and on_image.isChecked())
+
     def _cleanup(self) -> None:
         if self._picker is not None:
             QApplication.instance().removeEventFilter(self._picker)
             self._picker = None
+        if self.layer_mode:
+            return
         self.canvas.viewport().unsetCursor()
         self.canvas.document_item.renderer.preview = None
         self.canvas.viewport().update()
@@ -338,7 +398,29 @@ class AdjustDialog(QDialog):
         for w in widgets:
             w.hide()
 
+    def _below_layers(self) -> list:
+        index = self.layer_index()
+        return [] if index is None else self.doc.layers[:index]
+
+    def _below_pixels(self) -> np.ndarray:
+        """Зменшене зведення шарів під коригувальним шаром (для гістограми й «Авто»):
+        кожен step-ий піксель, щоб на 24 Мп не зводити все (кілька секунд)."""
+        cache = getattr(self, "_below_cache", None)
+        if cache is None:
+            step = max(1, int(np.ceil(np.sqrt(self.doc.width * self.doc.height
+                                              / HISTOGRAM_PIXELS))))
+            cache = composite_region(self._below_layers(), slice(None, None, step),
+                                     slice(None, None, step))
+            self._below_cache = cache
+        return cache
+
+    def _selection(self):
+        """Виділення для гістограми: у палітрі — без нього (зведення зменшене)."""
+        return None if self.layer_mode else self.doc.selection
+
     def _target_pixels(self) -> np.ndarray:
+        if self.layer_mode:
+            return self._below_pixels()
         target = current_mask(self.doc)
         if target is not None:
             m = target.mask
@@ -346,9 +428,12 @@ class AdjustDialog(QDialog):
         return self.doc.layers[self.doc.active].pixels
 
     def _histograms(self) -> dict:
-        return aj.histogram(self._target_pixels(), self.doc.selection)
+        return aj.histogram(self._target_pixels(), self._selection())
 
     def update_preview(self) -> None:
+        if self.layer_mode:
+            self._apply_to_layer()
+            return
         renderer = self.canvas.document_item.renderer
         if self.preview_check.isChecked():
             renderer.preview = self.make_preview()
@@ -362,6 +447,65 @@ class AdjustDialog(QDialog):
             lut = luts[0]
             return Preview(lambda px: lut[px], self.target, self.doc.selection)
         return Preview(lambda px: aj.apply_luts(px, luts), "layer", self.doc.selection)
+
+    # --- коригувальний шар (палітра «Коригування») -----------------------------------
+
+    def _apply_to_layer(self) -> None:
+        """Показати зміни одразу на фото; крок «Історії» — трохи згодом (commit)."""
+        self.layer.adjustment.set_settings(self.settings.copy())
+        self.canvas.viewport().update()
+        self._commit_timer.start()
+
+    def commit(self) -> None:
+        """Записати зміни параметрів у «Історію» одним кроком."""
+        if not self.layer_mode:
+            return
+        self._commit_timer.stop()
+        index = self.layer_index()
+        if index is None:
+            return
+        kind = self.layer.adjustment.kind
+        if Adjustment(kind, self.committed).to_dict() == Adjustment(kind, self.settings).to_dict():
+            return
+        command = ModifyAdjustmentCommand(index, kind, self.committed, self.settings)
+        self.committed = self.settings.copy()
+        self.canvas.history.push(command)
+
+    def layer_index(self) -> int | None:
+        """Номер шару в документі (шукаємо сам об'єкт, а не рівний йому)."""
+        for i, layer in enumerate(self.doc.layers):
+            if layer is self.layer:
+                return i
+        return None
+
+    def reload_from_layer(self, layer=None) -> None:
+        """Після «Скасувати»/«Повторити»: показати параметри, які зараз у шарі.
+
+        layer — той самий шар після відновлення з «Історії» (там копія об'єкта)."""
+        self._commit_timer.stop()
+        if layer is not None:
+            self.layer = layer
+        self.settings = self.layer.adjustment.settings.copy()
+        self.committed = self.settings.copy()
+        self._histograms_cache = None
+        self._below_cache = None
+        self._updating = True
+        self.show_settings()
+        self._updating = False
+        default = Adjustment(self.layer.adjustment.kind, type(self.settings)()).to_dict()
+        same = Adjustment(self.layer.adjustment.kind, self.settings).to_dict() == default
+        self._select_preset(PRESET_DEFAULT if same else PRESET_CUSTOM)
+
+    def show_previous(self, on: bool) -> None:
+        """Кнопка «Попередній стан»: поки натиснута — шар з параметрами, з якими
+        його відкрили в палітрі."""
+        self.layer.adjustment.set_settings((self.initial if on else self.settings).copy())
+        self.canvas.viewport().update()
+
+    def reset_to_defaults(self) -> None:
+        """Кнопка «Скинути до типових значень коригування»."""
+        self.set_settings(type(self.settings)())
+        self._select_preset(PRESET_DEFAULT)
 
     def settings_changed(self) -> None:
         """Параметри змінено в діалозі — набір стає «Власний», оновити перегляд."""
@@ -385,7 +529,7 @@ class AdjustDialog(QDialog):
             options = aj.AutoOptions(**{**vars(options), "algorithm": aj.AUTO_MONOCHROMATIC,
                                         "snap_neutral": False})
         return aj.auto_levels(self.histograms, options, self._target_pixels(),
-                              self.doc.selection)
+                              self._selection())
 
     def auto(self) -> None:
         raise NotImplementedError
@@ -409,7 +553,7 @@ class AdjustDialog(QDialog):
         """Колір під курсором (розмір зразка й «Зразок» — з параметрів піпетки)."""
         settings = self.window_.tool_settings
         ix, iy = int(np.floor(x)), int(np.floor(y))
-        target = current_mask(self.doc)
+        target = None if self.layer_mode else current_mask(self.doc)
         if target is not None:
             if not (0 <= ix < self.doc.width and 0 <= iy < self.doc.height):
                 return None
@@ -417,6 +561,15 @@ class AdjustDialog(QDialog):
             part = target.mask[max(0, iy - half):iy + half + 1, max(0, ix - half):ix + half + 1]
             v = int(round(part.mean()))
             return v, v, v
+        if self.layer_mode:
+            # Колір зведення під коригувальним шаром
+            if not (0 <= ix < self.doc.width and 0 <= iy < self.doc.height):
+                return None
+            half = SAMPLE_SIZES[settings.sample_size] // 2
+            part = composite_region(self._below_layers(),
+                                    slice(max(0, iy - half), iy + half + 1),
+                                    slice(max(0, ix - half), ix + half + 1))[..., :3]
+            return tuple(int(round(v)) for v in part.reshape(-1, 3).mean(axis=0))
         return sample_color(self.doc, ix, iy, settings.sample_size, settings.sample_all_layers)
 
     def image_pressed(self, x: float, y: float, modifiers) -> None:

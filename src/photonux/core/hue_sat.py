@@ -241,27 +241,20 @@ def _apply_rgb(rgb8: np.ndarray, s: HueSaturation) -> np.ndarray:
 
 # --- набори (власний формат Photonux: JSON) ------------------------------------------
 
-def save_preset(settings: HueSaturation, path) -> None:
+def to_dict(settings: HueSaturation) -> dict:
+    """Параметри як словник (для файлів наборів і коригувальних шарів)."""
     def adj(a: HueAdjust) -> dict:
         d = {"hue": a.hue, "saturation": a.saturation, "lightness": a.lightness}
         if a.range is not None:
             d["range"] = [a.range.a, a.range.b, a.range.c, a.range.d]
         return d
-    data = {"format": "photonux-hue-saturation", "version": 1,
-            "master": adj(settings.master), "ranges": [adj(r) for r in settings.ranges],
+    return {"master": adj(settings.master), "ranges": [adj(r) for r in settings.ranges],
             "colorize": settings.colorize,
             "colorize_values": [settings.colorize_hue, settings.colorize_saturation,
                                 settings.colorize_lightness]}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
 
 
-def load_preset(path) -> HueSaturation:
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    if data.get("format") != "photonux-hue-saturation":
-        raise ValueError("not a hue/saturation preset")
-
+def from_dict(data: dict) -> HueSaturation:
     def adj(d: dict, index: int | None) -> HueAdjust:
         r = d.get("range")
         rng = HueRange(*r) if r else (default_range(index) if index is not None else None)
@@ -271,6 +264,20 @@ def load_preset(path) -> HueSaturation:
     s.colorize = bool(data.get("colorize", False))
     s.colorize_hue, s.colorize_saturation, s.colorize_lightness = data["colorize_values"]
     return s
+
+
+def save_preset(settings: HueSaturation, path) -> None:
+    data = {"format": "photonux-hue-saturation", "version": 1, **to_dict(settings)}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+
+
+def load_preset(path) -> HueSaturation:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("format") != "photonux-hue-saturation":
+        raise ValueError("not a hue/saturation preset")
+    return from_dict(data)
 
 
 def _preset(master=(0, 0, 0), colorize=None, **ranges) -> HueSaturation:

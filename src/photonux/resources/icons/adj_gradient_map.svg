@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d4d4d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Власна іконка Photonux: «Карта градієнта» -->
+  <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#202020" /><stop offset="1" stop-color="#ffffff" /></linearGradient></defs>
+  <rect x="3" y="7" width="18" height="10" rx="1" fill="url(#g)" />
+</svg>

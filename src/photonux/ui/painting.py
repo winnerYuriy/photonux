@@ -33,6 +33,8 @@ STEP_NAMES = {
 LOCKED_MESSAGE = QT_TRANSLATE_NOOP("Painting", "Could not use the %1 because the layer is locked.")
 HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
                                    "Could not use the %1 because the target layer is hidden.")
+NOT_EDITABLE_MESSAGE = QT_TRANSLATE_NOOP(
+    "Painting", "Could not use the %1 because the content of the layer is not directly editable.")
 
 BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
@@ -288,7 +290,8 @@ class ToolController:
         if reason is None:
             return True
         tool = self.window.tool_title(self.tool_id)
-        message = LOCKED_MESSAGE if reason == "locked" else HIDDEN_MESSAGE
+        message = {"locked": LOCKED_MESSAGE, "not_editable": NOT_EDITABLE_MESSAGE}.get(
+            reason, HIDDEN_MESSAGE)
         text = QCoreApplication.translate("Painting", message)
         self.window.show_error(text.replace("%1", tool))
         return False

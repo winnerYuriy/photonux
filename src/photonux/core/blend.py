@@ -144,14 +144,32 @@ def composite_over(dst_rgb: np.ndarray, dst_a: np.ndarray,
     np.copyto(dst_a, out_a)
 
 
+def _adjust_over(rgb: np.ndarray, adjustment, opacity: float, mode: str,
+                 mask: np.ndarray | None) -> None:
+    """Коригувальний шар (етап 8): змінює кольори зведеного під ним, прозорість та сама.
+    Сила дії — непрозорість × маска, режим накладання — між старим і новим кольором."""
+    if mask is not None and not mask.any():
+        return
+    new = adjustment.adjust_rgb(rgb)
+    if mode != "normal":
+        new = blend_rgb(mode, rgb, new)
+    new -= rgb
+    if mask is None:
+        new *= np.float32(opacity)
+    else:
+        new *= mask[..., None].astype(np.float32) * np.float32(opacity / 255)
+    rgb += new
+
+
 def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.ndarray:
     """Звести шматок: sources — список (пікселі uint8 RGBA, непрозорість, режим[, маска]),
     base — уже зведена основа (uint8 RGBA) або None (прозоро). Результат — uint8 RGBA.
 
+    Замість пікселів може бути корекція (core.adjust_layer.Adjustment) — коригувальний шар.
     Маска — шматок маски шару (uint8, висота × ширина) або None: прозорість шару
     множиться на маску / 255."""
     h, w = shape
-    if base is None and len(sources) == 1:
+    if base is None and len(sources) == 1 and isinstance(sources[0][0], np.ndarray):
         pixels, opacity = sources[0][:2]
         mask = sources[0][3] if len(sources[0]) > 3 else None
         if opacity >= 1.0 and mask is None:
@@ -170,6 +188,9 @@ def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.
     for source in sources:
         pixels, opacity, mode = source[:3]
         mask = source[3] if len(source) > 3 else None
+        if not isinstance(pixels, np.ndarray):
+            _adjust_over(rgb, pixels, opacity, mode, mask)
+            continue
         a8 = pixels[..., 3:4]
         if not a8.any() or (mask is not None and not mask.any()):
             continue  # порожній (або повністю прихований маскою) шматок нічого не змінює
