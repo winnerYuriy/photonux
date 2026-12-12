@@ -18,10 +18,13 @@ def open_file(path: Path) -> Document:
     return images.load(path)
 
 
-def save_file(doc: Document, path: Path, jpeg_quality: int = images.DEFAULT_JPEG_QUALITY) -> None:
+def save_file(doc: Document, path: Path, jpeg_quality: int = images.DEFAULT_JPEG_QUALITY,
+              maximize: bool = True) -> None:
     """Зберегти документ; формат визначається розширенням."""
     path = Path(path)
     if path.suffix.lower() == pnx.EXTENSION:
         pnx.save(doc, path)
+    elif path.suffix.lower() == psd.EXTENSION:
+        psd.save(doc, path, maximize)
     else:
         images.save(doc, path, jpeg_quality)

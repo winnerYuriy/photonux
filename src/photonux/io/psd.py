@@ -1,4 +1,4 @@
-"""Відкриття файлів PSD (етап 7а).
+"""Відкриття (етап 7а) і збереження (етап 7б) файлів PSD.
 
 Розбір файлу робить бібліотека psd-tools (MIT). Тут — перенесення
 шарів PSD у документ Photonux: назви, видимість, непрозорість, режими
@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,7 @@ from psd_tools.api import adjustments
 from psd_tools.api.layers import (
     AdjustmentLayer, FillLayer, Group, PixelLayer, ShapeLayer, SmartObjectLayer, TypeLayer,
 )
+from psd_tools.compression import encode_rle
 from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, Tag
 
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
@@ -194,16 +196,15 @@ def _convert(record, width: int, height: int, notes: list[str]) -> Layer | None:
 def _convert_mask(record, layer: Layer, width: int, height: int) -> None:
     """Маска шару: усе полотно заповнюємо кольором тла маски, а зверху кладемо
     збережений прямокутник."""
-    if not record.has_mask():
-        return
+    channels = {info.id for info in record._record.channel_info}
+    if not record.has_mask() or ChannelID.USER_LAYER_MASK not in channels:
+        return  # маски немає або вона лише векторна
     mask = record.mask
-    image = mask.topil()
-    if image is None:  # лише векторна маска
-        return
     default = int(mask.background_color) & 255
     data = np.full((height, width), default, np.uint8)
-    array = np.asarray(image.convert("L"))
-    _place(data, array, mask.left, mask.top)
+    image = mask.topil() if mask.width and mask.height else None
+    if image is not None:  # порожній прямокутник — уся маска кольору тла
+        _place(data, np.asarray(image.convert("L")), mask.left, mask.top)
     layer.mask = data
     layer.mask_default = default
     layer.mask_enabled = not mask.disabled
@@ -285,3 +286,174 @@ def _group_changes_look(group: Group) -> bool:
 
 def _unique(notes: list[str]) -> list[str]:
     return list(dict.fromkeys(notes))
+
+
+# === Збереження (етап 7б) ============================================================
+#
+# Файл пишемо самі за відкритою специфікацією формату: так маємо повний контроль
+# над «Фоном», юнікодними назвами й масками. Стиснення рядків (RLE) бере
+# psd-tools (швидка реалізація на C).
+
+_LAYER_STATE = 1024
+_VERSION_INFO = 1057
+_EXIF = 1058
+_RESOLUTION = 1005
+
+
+def save(doc: Document, path: Path, maximize: bool = True) -> None:
+    """Зберегти документ у PSD (8 біт RGB) з шарами.
+
+    maximize — «Максимальна сумісність» CS5: записати справжнє злите зображення,
+    щоб файл могли переглянути програми, які не розуміють шарів."""
+    path = Path(path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    has_background = bool(doc.layers) and doc.layers[0].is_background
+    channels = 3 if has_background else 4
+    with open(tmp, "wb") as fp:
+        fp.write(b"8BPS" + struct.pack(">H6xHIIHH", 1, channels, doc.height, doc.width, 8,
+                                       int(ColorMode.RGB)))
+        fp.write(struct.pack(">I", 0))                       # дані колірного режиму
+        resources = _resources(doc, maximize)
+        fp.write(struct.pack(">I", len(resources)) + resources)
+        layers = _layer_info(doc, has_background)
+        fp.write(struct.pack(">I", len(layers) + 8) + struct.pack(">I", len(layers)) + layers)
+        fp.write(struct.pack(">I", 0))                       # глобальна маска — порожня
+        fp.write(_merged(doc, channels, maximize))
+    tmp.replace(path)
+
+
+def _resource(key: int, data: bytes) -> bytes:
+    block = b"8BIM" + struct.pack(">H", key) + b"\0\0" + struct.pack(">I", len(data)) + data
+    return block + (b"\0" if len(data) % 2 else b"")
+
+
+def _unicode(text: str) -> bytes:
+    return struct.pack(">I", len(text)) + text.encode("utf-16-be")
+
+
+def _resources(doc: Document, maximize: bool) -> bytes:
+    res = int(round(doc.resolution * 65536))
+    out = _resource(_RESOLUTION, struct.pack(">IHHIHH", res, 1, 1, res, 1, 1))
+    out += _resource(_LAYER_STATE, struct.pack(">H", max(0, doc.active)))
+    out += _resource(_VERSION_INFO, struct.pack(">I?", 1, maximize) + _unicode("Photonux")
+                     + _unicode("Photonux") + struct.pack(">I", 1))
+    if doc.exif:
+        out += _resource(_EXIF, doc.exif)
+    return out
+
+
+def _rle(plane: np.ndarray) -> tuple[bytes, bytes]:
+    """Стиснути площину (висота × ширина) → (довжини рядків, дані)."""
+    h, w = plane.shape
+    if h == 0 or w == 0:
+        return b"", b""
+    encoded = encode_rle(np.ascontiguousarray(plane).tobytes(), w, h, 8, 1)
+    return encoded[:2 * h], encoded[2 * h:]
+
+
+def _channel(plane: np.ndarray) -> bytes:
+    if plane.size == 0:
+        return struct.pack(">H", 0)                          # без даних
+    counts, data = _rle(plane)
+    return struct.pack(">H", 1) + counts + data
+
+
+def _bbox(alpha: np.ndarray) -> tuple[int, int, int, int]:
+    """(top, left, bottom, right) непрозорих пікселів; (0,0,0,0) — шар порожній."""
+    rows = np.flatnonzero(alpha.any(axis=1))
+    if rows.size == 0:
+        return 0, 0, 0, 0
+    cols = np.flatnonzero(alpha.any(axis=0))
+    return int(rows[0]), int(cols[0]), int(rows[-1]) + 1, int(cols[-1]) + 1
+
+
+def _pascal(name: str) -> bytes:
+    raw = name.encode("mac_roman", errors="replace")[:255]
+    data = bytes([len(raw)]) + raw
+    return data + b"\0" * (-len(data) % 4)
+
+
+def _tagged(key: bytes, data: bytes) -> bytes:
+    data += b"\0" * (-len(data) % 2)
+    return b"8BIM" + key + struct.pack(">I", len(data)) + data
+
+
+def _layer_info(doc: Document, has_background: bool) -> bytes:
+    records, images = [], []
+    for index, layer in enumerate(doc.layers):
+        background = has_background and index == 0
+        pixels = layer.pixels
+        if background:
+            top, left, bottom, right = 0, 0, doc.height, doc.width
+        else:
+            top, left, bottom, right = _bbox(pixels[..., 3])
+        crop = pixels[top:bottom, left:right]
+        planes = [] if background else [(-1, crop[..., 3])]
+        planes += [(0, crop[..., 0]), (1, crop[..., 1]), (2, crop[..., 2])]
+
+        mask_block = b""
+        if layer.mask is not None:
+            mask = layer.mask
+            mt, ml, mb, mr = _bbox(mask != layer.mask_default)
+            planes.append((-2, mask[mt:mb, ml:mr]))
+            flags = (2 if not layer.mask_enabled else 0)
+            params = b""
+            density = int(round(layer.mask_density * 255))
+            if density < 255 or layer.mask_feather > 0:
+                flags |= 16
+                which = (1 if density < 255 else 0) | (2 if layer.mask_feather > 0 else 0)
+                params = bytes([which])
+                if density < 255:
+                    params += bytes([density])
+                if layer.mask_feather > 0:
+                    params += struct.pack(">d", float(layer.mask_feather))
+            mask_block = struct.pack(">4iBB", mt, ml, mb, mr, layer.mask_default & 255,
+                                     flags) + params
+            mask_block += b"\0" * max(0, 20 - len(mask_block))
+            mask_block += b"\0" * (-len(mask_block) % 2)
+
+        datas = [_channel(plane) for _, plane in planes]
+        record = struct.pack(">4iH", top, left, bottom, right, len(planes))
+        for (cid, _), data in zip(planes, datas):
+            record += struct.pack(">hI", cid, len(data))
+        mode = PSD_BLEND_MODES.get(layer.blend_mode, BlendMode.NORMAL)
+        flags = (1 if layer.lock_transparency else 0) | (0 if layer.visible else 2) | 8
+        record += b"8BIM" + mode.value + struct.pack(">BBBx", int(round(layer.opacity * 255)),
+                                                     0, flags)
+        locks = (1 if layer.lock_transparency else 0) | (0x80000000 if layer.lock_all else 0)
+        extra = struct.pack(">I", len(mask_block)) + mask_block
+        extra += struct.pack(">I", 0)                         # діапазони накладання
+        extra += _pascal(layer.name)
+        extra += _tagged(b"luni", _unicode(layer.name))
+        extra += _tagged(b"lyid", struct.pack(">I", index + 1))
+        extra += _tagged(b"lspf", struct.pack(">I", locks))
+        record += struct.pack(">I", len(extra)) + extra
+        records.append(record)
+        images.extend(datas)
+
+    count = len(doc.layers) if has_background else -len(doc.layers)
+    body = struct.pack(">h", count) + b"".join(records) + b"".join(images)
+    return body + b"\0" * (-len(body) % 4)
+
+
+def _merged(doc: Document, channels: int, maximize: bool) -> bytes:
+    """Злите зображення в кінці файлу. Прозорі ділянки CS5 зводить на білому тлі."""
+    h, w = doc.height, doc.width
+    if maximize:
+        rgba = doc.composite()
+        if channels == 3:
+            rgb = rgba[..., :3]
+        else:
+            a = rgba[..., 3:4].astype(np.uint16)
+            rgb = ((rgba[..., :3].astype(np.uint16) * a + 255 * (255 - a) + 127) // 255
+                   ).astype(np.uint8)
+        planes = [rgb[..., 0], rgb[..., 1], rgb[..., 2]]
+        if channels == 4:
+            planes.append(rgba[..., 3])
+    else:
+        # Без «Максимальної сумісності» CS5 пише порожнє (біле) зображення
+        white = np.full((h, w), 255, np.uint8)
+        planes = [white] * 3 + ([np.zeros((h, w), np.uint8)] if channels == 4 else [])
+    encoded = [_rle(plane) for plane in planes]
+    return (struct.pack(">H", 1) + b"".join(c for c, _ in encoded)
+            + b"".join(d for _, d in encoded))

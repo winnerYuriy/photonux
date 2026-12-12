@@ -38,6 +38,7 @@ from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
 from photonux.io import images, open_file, pnx, psd, save_file
+
 from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
@@ -81,9 +82,13 @@ SHORTCUT_VARIANTS = {
     "Shift+Ctrl+[": ["Shift+Ctrl+[", "Ctrl+{", "Shift+Ctrl+{"],
 }
 
+# Розширення, у які «Зберегти» пише без «Зберегти як»
+SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
+
 # Опис меню. Кожен пункт: (текст, гаряча клавіша, назва методу або None).
 # Пункти без методу поки неактивні — вони з'являться на наступних етапах.
 # "-" — роздільник; (назва, [пункти]) — підменю.
+
 MENUS = [
     (QT_TRANSLATE_NOOP("MainWindow", "&File"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&New..."), "Ctrl+N", "new_document"),
@@ -666,7 +671,7 @@ class MainWindow(QMainWindow):
         if canvas is None:
             return False
         path = canvas.document.path
-        if path is None or path.suffix.lower() not in (pnx.EXTENSION, *images.SAVE_EXTENSIONS):
+        if path is None or path.suffix.lower() not in SAVE_EXTENSIONS:
             return self.save_document_as()
         return self._save(canvas, path)
 
@@ -685,6 +690,7 @@ class MainWindow(QMainWindow):
         filters = {
             self.tr("Photonux (*.pnx)"): pnx.EXTENSION,
             self.tr("PNG (*.png)"): ".png",
+            self.tr("PSD (*.psd)"): psd.EXTENSION,
             self.tr("JPEG (*.jpg *.jpeg)"): ".jpg",
         }
         start_dir = Path(QSettings().value("files/last_dir", str(Path.home())))
@@ -694,26 +700,38 @@ class MainWindow(QMainWindow):
         if not path:
             return None
         path = Path(path)
-        if path.suffix.lower() not in (pnx.EXTENSION, *images.SAVE_EXTENSIONS):
+        if path.suffix.lower() not in SAVE_EXTENSIONS:
             path = path.with_suffix(filters.get(chosen, pnx.EXTENSION))
         return path
 
     def _save(self, canvas: CanvasView, path: Path) -> bool:
+        document = canvas.document
+        if (document.import_notes and path.suffix.lower() == psd.EXTENSION
+                and document.path is not None and Path(path).resolve() == document.path.resolve()
+                and not self.confirm_lossy_save(document.name)):
+            return False
         quality = images.DEFAULT_JPEG_QUALITY
         if path.suffix.lower() in (".jpg", ".jpeg"):
             asked = self.ask_jpeg_quality()
             if asked is None:
                 return False
             quality = asked
+        maximize = True
+        if path.suffix.lower() == psd.EXTENSION:
+            asked = self.ask_maximize_compatibility()
+            if asked is None:
+                return False
+            maximize = asked
         try:
             with busy_cursor():
-                save_file(canvas.document, path, quality)
+                save_file(canvas.document, path, quality, maximize)
         except Exception as error:
             self.show_error(self.tr("Could not save “%1”:\n%2")
                             .replace("%1", path.name).replace("%2", str(error)))
             return False
         canvas.document.path = path.resolve()
         canvas.document.name = path.name
+        canvas.document.import_notes = []  # у збереженому файлі вже нічого не втрачено
         canvas.history.mark_saved()
         self._remember_file(path)
         return True
@@ -779,6 +797,25 @@ class MainWindow(QMainWindow):
                                    self.tr("Color Picker (Background Color)"))
             if color is not None:
                 self.colors.set_background(color)
+
+    def ask_maximize_compatibility(self) -> bool | None:
+        """«Максимальна сумісність» для PSD; None — скасовано."""
+        from photonux.ui.psd_dialog import MaximizeCompatibilityDialog, remembered_choice
+        choice = remembered_choice()
+        if choice is not None:
+            return choice
+        dialog = MaximizeCompatibilityDialog(self)
+        return dialog.maximize.isChecked() if dialog.exec() == QDialog.Accepted else None
+
+    def confirm_lossy_save(self, name: str) -> bool:
+        """Перезапис PSD, з якого під час відкриття дещо прибрано (групи, текст…)."""
+        answer = QMessageBox.warning(
+            self, "Photonux",
+            self.tr("When “%1” was opened, some of its features were changed or removed. "
+                    "Saving over the original file will lose them for good.\n\n"
+                    "Save anyway?").replace("%1", name),
+            QMessageBox.Save | QMessageBox.Cancel, QMessageBox.Cancel)
+        return answer == QMessageBox.Save
 
     def ask_jpeg_quality(self) -> int | None:
         dialog = JpegDialog(self)

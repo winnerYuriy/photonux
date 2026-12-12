@@ -34,6 +34,8 @@ def window(qtbot):
     # У тестах ніколи не показуємо модальні вікна: вони б зупинили тест
     win.ask_save_changes = lambda name: "discard"
     win.ask_jpeg_quality = lambda: 10
+    win.ask_maximize_compatibility = lambda: True
+    win.confirm_lossy_save = lambda name: True
     win.show_error = lambda text: None
     win.ask_color = lambda color, title: None
     qtbot.addWidget(win)
