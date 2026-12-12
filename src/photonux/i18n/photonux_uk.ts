@@ -2458,6 +2458,21 @@
         <translation>&amp;Скасувати</translation>
     </message>
     <message>
+        <location filename="../ui/main_window.py" line="79" />
+        <source>&amp;Undo %1</source>
+        <translation>&amp;Скасувати: %1</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="80" />
+        <source>&amp;Redo %1</source>
+        <translation>&amp;Повторити: %1</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="81" />
+        <source>Can&apos;t &amp;Undo</source>
+        <translation>Неможливо &amp;скасувати</translation>
+    </message>
+    <message>
         <location filename="../ui/main_window.py" line="109" />
         <source>Step &amp;Forward</source>
         <translation>Крок &amp;вперед</translation>

@@ -113,6 +113,11 @@ class History:
     def can_redo(self) -> bool:
         return self.position < len(self.steps)
 
+    @property
+    def toggled(self) -> bool:
+        """Останнім був Ctrl+Z, що скасував крок: наступний Ctrl+Z його поверне."""
+        return self._toggled
+
     def undo(self) -> None:
         """Крок назад (Alt+Ctrl+Z)."""
         self._flush()
