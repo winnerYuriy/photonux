@@ -30,3 +30,13 @@ def test_listener():
     pair.swap()
     pair.reset()
     assert len(calls) == 2
+
+
+def test_set_colors_notify():
+    pair = ColorPair()
+    calls = []
+    pair.add_listener(lambda: calls.append(1))
+    pair.set_foreground((1, 2, 3))
+    pair.set_background((4, 5, 6))
+    assert pair.foreground == (1, 2, 3) and pair.background == (4, 5, 6)
+    assert len(calls) == 2

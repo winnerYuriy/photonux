@@ -86,3 +86,26 @@ def test_downscaled_level_close_to_downscaled_composite():
     assert got.shape == expected.shape
     # Зменшені шари зводяться трохи інакше, ніж зменшене зведення, — допуск невеликий
     assert np.abs(got.astype(int) - expected).mean() < 20
+
+
+def test_dirty_rect_updates_only_touched_tiles_and_levels():
+    doc, _ = make(w=600, h=300, n=1)
+    r = TileRenderer(doc)
+    far = r.tile(0, 2, 1)
+    near = r.tile(0, 0, 0)
+    r.tile(2, 0, 0)
+    doc.layers[1].pixels[10:20, 10:20] = (0, 0, 0, 255)
+    doc.layers[1].blend_mode = "normal"
+    doc.active = 1
+    r.clear()
+    far = r.tile(0, 2, 1)
+    near = r.tile(0, 0, 0)
+    small = r.tile(2, 0, 0)
+    doc.layers[1].pixels[10:20, 10:20] = (255, 255, 255, 255)
+    doc.layers[1].touch((10, 10, 10, 10))
+    assert r.tile(0, 2, 1) is far           # далека плитка не перераховується
+    assert r.tile(0, 0, 0) is not near
+    assert tuple(r.tile(0, 0, 0)[15, 15]) == (255, 255, 255, 255)
+    assert r.tile(2, 0, 0) is not small
+    assert tuple(r.tile(2, 0, 0)[4, 4]) == (255, 255, 255, 255)
+    assert (assemble(r, 0, doc) == composite(doc)).all()

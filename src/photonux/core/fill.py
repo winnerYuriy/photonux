@@ -1,0 +1,123 @@
+"""Заливка (G): залити схожі за кольором пікселі основним кольором.
+
+Параметри як у CS5: допуск, «Суміжні пікселі», «Згладжування», «Усі шари»,
+непрозорість і режим.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from photonux.core.commands import PatchCommand
+from photonux.core.compositor import composite_list
+from photonux.core.document import Document
+from photonux.core.paint import apply_color
+
+
+@dataclass
+class FillSettings:
+    tolerance: int = 32          # 0–255, як у CS5 за замовчуванням
+    contiguous: bool = True
+    anti_alias: bool = True
+    all_layers: bool = False
+    opacity: float = 1.0
+    mode: str = "normal"
+
+
+def _similar(image: np.ndarray, x: int, y: int, tolerance: int) -> np.ndarray:
+    """Пікселі, що відрізняються від (x, y) не більше ніж на допуск у кожному каналі."""
+    result = None
+    for channel in range(image.shape[2]):
+        values = image[..., channel]
+        seed = image[y, x, channel]
+        # |значення − зразок| без переходу до більших типів (економить пам'ять і час)
+        diff = np.maximum(values, seed) - np.minimum(values, seed)
+        ok = diff <= tolerance
+        result = ok if result is None else (result & ok)
+    return result
+
+
+def _run_ids(mask: np.ndarray) -> np.ndarray:
+    """Номер горизонтального відрізка (суцільної ділянки в рядку) для кожного пікселя."""
+    starts = mask.copy()
+    starts[:, 1:] &= ~mask[:, :-1]
+    return np.cumsum(starts.ravel(), dtype=np.int32).reshape(mask.shape)
+
+
+def _components(n: int, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Зв'язні групи вузлів 0..n-1 за ребрами (a[i], b[i]): номер «кореня» для кожного."""
+    parent = np.arange(n, dtype=np.int32)
+    while True:
+        pa, pb = parent[a], parent[b]
+        lo, hi = np.minimum(pa, pb), np.maximum(pa, pb)
+        differ = lo != hi
+        if not differ.any():
+            return parent
+        np.minimum.at(parent, hi[differ], lo[differ])
+        # стиснення шляхів: кожен вузол указує одразу на корінь
+        while True:
+            jumped = parent[parent]
+            if np.array_equal(jumped, parent):
+                break
+            parent = jumped
+
+
+def flood_mask(image: np.ndarray, x: int, y: int, tolerance: int,
+               contiguous: bool) -> np.ndarray:
+    """Маска пікселів, які заливаються при кліку в (x, y)."""
+    similar = _similar(image, x, y, tolerance)
+    if not contiguous:
+        return similar
+    # Суцільні відрізки в рядках з'єднуються, якщо перекриваються з відрізками
+    # сусіднього рядка; заливаються всі відрізки групи, до якої належить клік.
+    ids = _run_ids(similar)
+    both = similar[:-1] & similar[1:]
+    overlap_starts = both.copy()
+    overlap_starts[:, 1:] &= ~both[:, :-1]
+    a = ids[:-1][overlap_starts]
+    b = ids[1:][overlap_starts]
+    roots = _components(int(ids[-1, -1]) + 1, a, b)
+    seed_root = roots[ids[y, x]]
+    return similar & (roots[ids] == seed_root)
+
+
+def _soften(mask: np.ndarray) -> np.ndarray:
+    """Згладжування: пікселі на межі зачіпаються частково."""
+    m = mask.astype(np.float32)
+    padded = np.pad(m, 1, mode="edge")
+    box = sum(padded[dy:dy + m.shape[0], dx:dx + m.shape[1]]
+              for dy in range(3) for dx in range(3)) / 9.0
+    return np.where(mask, 1.0, box).astype(np.float32)
+
+
+def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int, int],
+         settings: FillSettings, name: str = "Paint Bucket",
+         selection: np.ndarray | None = None) -> PatchCommand | None:
+    """Обчислити заливку. Повертає крок історії (його ще треба виконати) або None."""
+    if not (0 <= x < doc.width and 0 <= y < doc.height):
+        return None
+    layer = doc.layers[layer_index]
+    source = composite_list(doc.layers, doc.width, doc.height) if settings.all_layers \
+        else layer.pixels
+    mask = flood_mask(source, x, y, settings.tolerance, settings.contiguous)
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    if rows.size == 0:
+        return None
+    # Ділянка заливки (+1 піксель на згладжений край)
+    y0, y1 = max(0, rows[0] - 1), min(doc.height, rows[-1] + 2)
+    x0, x1 = max(0, cols[0] - 1), min(doc.width, cols[-1] + 2)
+    part = mask[y0:y1, x0:x1]
+    alpha = _soften(part) if settings.anti_alias else part.astype(np.float32)
+    if selection is not None:
+        alpha = alpha * selection[y0:y1, x0:x1]
+    if not alpha.any():
+        return None
+    before = layer.pixels[y0:y1, x0:x1].copy()
+    after = np.empty_like(before)
+    keep_alpha = layer.is_background or layer.lock_transparency
+    apply_color(before, after, alpha * settings.opacity,
+                np.array(color, np.float32) / 255.0, settings.mode, keep_alpha)
+    return PatchCommand(name, layer_index, int(x0), int(y0), before, after)
