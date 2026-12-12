@@ -40,6 +40,8 @@ class Document:
     active: int = 0
     # Поточне виділення (core.selection.Selection) або None — нічого не виділено
     selection: object = None
+    # «Швидка маска» (core.quick_mask.QuickMask) або None — режим вимкнено
+    quick_mask: object = field(default=None, repr=False, compare=False)
     # Останнє зняте виділення — для «Виділення → Виділити знову»
     last_selection: object = field(default=None, repr=False, compare=False)
     # Кеш зведення шарів під активним (див. core.compositor)
