@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d4d4d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Власна іконка Photonux: «Джерело клонування» (дві рамки й стрілка від джерела) -->
+  <rect x="2.5" y="3" width="9" height="9" rx="1.5" />
+  <rect x="12.5" y="12" width="9" height="9" rx="1.5" stroke-dasharray="2 2" />
+  <path d="M8 8l8 8" />
+  <path d="M16 12v4h-4" />
+</svg>

@@ -1,0 +1,183 @@
+"""Штамп на полотні: Alt+клік — джерело, мазок, накладання й хрестик джерела.
+
+Накладання (палітра «Джерело клонування» → «Показати накладання») — як у CS5:
+напівпрозорий показ пікселів джерела там, куди їх покладе штамп.
+«Обрізано» — лише всередині кола пензля; «Автоприховування» — ховати під час
+мазка; «Інвертувати» — інвертовані кольори; режим — «Звичайний»,
+«Затемнення», «Освітлення», «Різниця».
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QPointF, QRectF
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTransform
+
+from photonux.core.clone import CloneStroke, gray_image, sample_image
+from photonux.core.mask import MaskStroke, current_mask
+
+NO_SOURCE_MESSAGE = QT_TRANSLATE_NOOP(
+    "Painting", "Could not use the clone stamp because the area to clone has not been defined "
+                "(Alt-click to define a source point).")
+
+OVERLAY_MODES = {
+    "normal": QPainter.CompositionMode_SourceOver,
+    "darken": QPainter.CompositionMode_Darken,
+    "lighten": QPainter.CompositionMode_Lighten,
+    "difference": QPainter.CompositionMode_Difference,
+}
+
+
+class CloneHandler:
+    """Усе, що штамп робить на полотні (поведінку мазка див. core.clone)."""
+
+    def __init__(self, window) -> None:
+        self.window = window
+        self._cache_key = None
+        self._cache_image = None
+
+    @property
+    def settings(self):
+        return self.window.tool_settings
+
+    @property
+    def source(self):
+        return self.settings.clone_sources.active
+
+    # --- джерело й мазок --------------------------------------------------
+
+    def set_source(self, canvas, x: float, y: float) -> None:
+        """Alt+клік: джерело — ця точка вибраного шару цього документа."""
+        doc = canvas.document
+        self.source.set_point(doc, doc.active, x, y)
+        self.window.clone_source_changed()
+
+    def new_stroke(self, canvas, x: float, y: float):
+        """Мазок штампа або None (джерело не задано — повідомлення, як у CS5)."""
+        s = self.settings
+        src = self.source
+        if not src.is_set:
+            self.window.show_error(QCoreApplication.translate("Painting", NO_SOURCE_MESSAGE))
+            return None
+        doc = canvas.document
+        image = sample_image(src, s.clone_sample, doc, doc.active)
+        brush = s.brush_for("clone_stamp")
+        aligned = s.clone_aligned
+        if current_mask(doc) is None:
+            stroke = CloneStroke(doc, doc.active, brush, src, (x, y), aligned, image,
+                                 selection=doc.selection)
+        else:
+            # По масці (і «Швидкій масці») — відтінки сірого
+            stroke = MaskStroke(doc, doc.active, (0, 0, 0), brush, make_stroke=lambda proxy:
+                                CloneStroke(proxy, 0, brush, src, (x, y), aligned,
+                                            gray_image(image), selection=doc.selection))
+        self.window.clone_source_changed()
+        return stroke
+
+    # --- що малювати поверх полотна -------------------------------------------
+
+    def _anchor(self, cursor: QPointF | None, stroke) -> tuple[float, float] | None:
+        """Точка полотна, що відповідає точці джерела."""
+        clone = getattr(stroke, "stroke", stroke)
+        if isinstance(clone, CloneStroke):
+            return clone.anchor
+        src = self.source
+        if src.offset is not None and self.settings.clone_aligned:
+            return src.x + src.offset[0], src.y + src.offset[1]
+        if cursor is None:
+            return None
+        return cursor.x(), cursor.y()   # до мазка джерело «прикладено» до курсора
+
+    def _overlay_pixels(self, canvas) -> np.ndarray | None:
+        """Пікселі джерела для накладання (кешуються до зміни документа)."""
+        src = self.source
+        doc = src.document
+        if doc is None:
+            return None
+        key = (id(doc), tuple((id(l.pixels), l.revision, l.visible, l.opacity)
+                              for l in doc.layers),
+               self.settings.clone_sample, src.layer, canvas.document.active)
+        if key != self._cache_key:
+            image = sample_image(src, self.settings.clone_sample, canvas.document,
+                                 canvas.document.active)
+            if image is None:
+                image = canvas.document.layers[canvas.document.active].pixels
+            self._cache_key, self._cache_image = key, image
+        return self._cache_image
+
+    def draw_overlay(self, canvas, painter: QPainter, stroke) -> None:
+        cursor = canvas._mouse_doc
+        src = self.source
+        if not src.is_set:
+            return
+        s = self.settings
+        anchor = self._anchor(cursor, stroke)
+        if anchor is None:
+            return
+        size = s.clone_stamp.size
+        hide = s.clone_overlay_auto_hide and stroke is not None
+        if s.clone_overlay and not hide and cursor is not None:
+            self._draw_source(canvas, painter, anchor, cursor, size)
+        clone = getattr(stroke, "stroke", stroke)
+        if isinstance(clone, CloneStroke) and cursor is not None:
+            # Хрестик там, звідки зараз береться зразок
+            sx, sy = clone.sample_point(cursor.x(), cursor.y())
+            self._draw_cross(canvas, painter, sx, sy)
+
+    def _draw_source(self, canvas, painter: QPainter, anchor, cursor: QPointF,
+                     size: float) -> None:
+        s = self.settings
+        src = self.source
+        pixels = self._overlay_pixels(canvas)
+        if pixels is None:
+            return
+        m = src.matrix()
+        h, w = pixels.shape[:2]
+        if s.clone_overlay_clipped:
+            # Лише частина джерела під колом пензля
+            r = size / 2 + 2
+            corners = [src.source_point(cursor.x() + dx, cursor.y() + dy, anchor)
+                       for dx in (-r, r) for dy in (-r, r)]
+            x0 = max(0, int(math.floor(min(c[0] for c in corners))))
+            y0 = max(0, int(math.floor(min(c[1] for c in corners))))
+            x1 = min(w, int(math.ceil(max(c[0] for c in corners))))
+            y1 = min(h, int(math.ceil(max(c[1] for c in corners))))
+        else:
+            x0, y0, x1, y1 = 0, 0, w, h
+        if x1 <= x0 or y1 <= y0:
+            return
+        part = np.ascontiguousarray(pixels[y0:y1, x0:x1])
+        if s.clone_overlay_invert:
+            part = part.copy()
+            part[..., :3] = 255 - part[..., :3]
+        image = QImage(part.data, x1 - x0, y1 - y0, (x1 - x0) * 4, QImage.Format_RGBA8888)
+        painter.save()
+        if s.clone_overlay_clipped:
+            path = QPainterPath()
+            path.addEllipse(cursor, size / 2, size / 2)
+            painter.setClipPath(path)
+        # Джерело → полотно: anchor + M · (точка − джерело)
+        transform = QTransform(m[0, 0], m[1, 0], m[0, 1], m[1, 1],
+                               anchor[0] - (m[0, 0] * src.x + m[0, 1] * src.y),
+                               anchor[1] - (m[1, 0] * src.x + m[1, 1] * src.y))
+        painter.setTransform(transform, True)
+        painter.setOpacity(s.clone_overlay_opacity)
+        painter.setCompositionMode(OVERLAY_MODES.get(s.clone_overlay_mode,
+                                                     QPainter.CompositionMode_SourceOver))
+        painter.setRenderHint(QPainter.SmoothPixmapTransform, not src.is_identity())
+        painter.drawImage(QRectF(x0, y0, x1 - x0, y1 - y0), image)
+        painter.restore()
+
+    def _draw_cross(self, canvas, painter: QPainter, x: float, y: float) -> None:
+        arm = 8 / max(canvas.zoom, 1e-6)
+        painter.save()
+        for color, width in ((QColor(0, 0, 0, 180), 3.0), (QColor(255, 255, 255, 230), 1.0)):
+            pen = QPen(color, width)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(x - arm, y), QPointF(x + arm, y))
+            painter.drawLine(QPointF(x, y - arm), QPointF(x, y + arm))
+        painter.restore()
+

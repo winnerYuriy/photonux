@@ -414,7 +414,9 @@ class MaskStroke:
     """Мазок пензля чи гумки по масці: той самий Stroke, але на «замісникові»."""
 
     def __init__(self, doc: Document, layer_index: int, color, settings, erase: bool = False,
-                 background_color=(0, 0, 0), selection=None, seed: int | None = None) -> None:
+                 background_color=(0, 0, 0), selection=None, seed: int | None = None,
+                 make_stroke=None) -> None:
+        """make_stroke(proxy) — свій мазок на «замісникові» (штамп); None — пензель."""
         from photonux.core.brush import Stroke
 
         self.index = layer_index
@@ -423,6 +425,9 @@ class MaskStroke:
         # Малюємо по «Швидкій масці», якщо вона ввімкнена, інакше — по масці шару
         self.layer = quick if self.quick else doc.layers[layer_index]
         self.proxy = proxy_document(doc, target=self.layer)
+        if make_stroke is not None:
+            self.stroke = make_stroke(self.proxy)
+            return
         # На масці малюємо лише відтінками сірого
         self.stroke = Stroke(self.proxy, 0, gray_color(color), settings, erase,
                              gray_color(background_color), selection, seed)
