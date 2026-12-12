@@ -206,3 +206,30 @@ def test_not_rgb_file_skips_adjustments(tmp_path):
     notes = []
     assert psdio._convert(record, doc.width, doc.height, notes, rgb=False) is None
     assert notes == [psdio.NOTE_ADJUSTMENTS]
+
+
+# --- сумісність із CS5: як пише сама програма-еталон ------------------------------
+
+@pytest.mark.parametrize("kind", list(SETTINGS))
+def test_blocks_padded_to_four_bytes(kind):
+    """Блоки коригувань у файлах Photoshop завжди кратні 4 байтам (levl — 632)."""
+    layer = add_adjustment(photo_doc(), kind, SETTINGS[kind]())
+    for key, data in psd_adjust.blocks(layer.adjustment):
+        assert len(data) % 4 == 0, key
+
+
+def test_levels_block_size_as_photoshop():
+    layer = add_adjustment(photo_doc(), al.LEVELS, levels_settings())
+    [(key, data)] = psd_adjust.blocks(layer.adjustment)
+    assert key == b"levl" and len(data) == 632
+
+
+def test_adjustment_layer_flags_pixel_data_irrelevant(tmp_path):
+    """Прапорці шару: біт 4 «пікселі не впливають на вигляд» (0x18), як у Photoshop."""
+    doc = photo_doc()
+    add_adjustment(doc, al.INVERT)
+    path = tmp_path / "a.psd"
+    save_file(doc, path)
+    records = PSDImage.open(path)._record.layer_and_mask_information.layer_info.layer_records
+    assert not records[0].flags.pixel_data_irrelevant                       # фон
+    assert records[1].flags.photoshop_v5_later and records[1].flags.pixel_data_irrelevant
