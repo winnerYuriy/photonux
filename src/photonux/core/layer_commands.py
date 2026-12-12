@@ -16,6 +16,7 @@ from photonux.core.commands import Command
 from photonux.core.compositor import composite_list
 from photonux.core.document import Document
 from photonux.core.layer import Layer, background_name, copy_name, layer_name
+from photonux.core.mask import apply_mask_to_pixels, effective_mask
 
 
 def next_layer_number(doc: Document) -> int:
@@ -214,13 +215,27 @@ class MergeDownCommand(Command):
         lower = doc.layers[i - 1]
         self.upper = doc.layers.pop(i)
         self.lower_pixels = lower.pixels
-        base = Layer("", lower.pixels)  # нижній шар як є: 100%, «Звичайний»
+        self.lower_mask = (lower.mask, lower.mask_props(), lower.edit_mask)
+        # Нижній шар як є: 100%, «Звичайний»; його маска (як і маска верхнього)
+        # застосовується, щоб результат виглядав так само
+        base = Layer("", lower.pixels)
+        mask = effective_mask(lower)
+        if mask is not None:
+            base.pixels = apply_mask_to_pixels(lower.pixels, mask)
         lower.pixels = composite_list([base, self.upper], doc.width, doc.height)
+        lower.mask = None
+        lower.edit_mask = False
+        lower.touch_mask()
         doc.active = i - 1
 
     def undo(self, doc: Document) -> None:
         i = doc.active
-        doc.layers[i].pixels = self.lower_pixels
+        lower = doc.layers[i]
+        lower.pixels = self.lower_pixels
+        lower.mask, props, lower.edit_mask = self.lower_mask
+        for key, value in props.items():
+            setattr(lower, key, value)
+        lower.touch_mask()
         doc.layers.insert(i + 1, self.upper)
         doc.active = i + 1
 

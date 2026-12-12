@@ -57,6 +57,10 @@ class ToolSettings:
     crop_shield: bool = True
     crop_shield_color: tuple = (0, 0, 0)
     crop_shield_opacity: float = 0.75
+    # «Параметри швидкої маски» (як у CS5: «Масковані області», червоний, 50 %)
+    quick_mask_masked_areas: bool = True
+    quick_mask_color: tuple = (255, 0, 0)
+    quick_mask_opacity: float = 0.5
 
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""

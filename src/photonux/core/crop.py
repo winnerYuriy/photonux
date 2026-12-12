@@ -23,7 +23,7 @@ def crop_pixels(pixels: np.ndarray, x: int, y: int, w: int, h: int,
                 fill: tuple[int, int, int, int]) -> np.ndarray:
     """Вирізати (x, y, w, h); те, що поза межами, заповнити кольором fill."""
     ph, pw = pixels.shape[:2]
-    out = np.empty((h, w, 4), np.uint8)
+    out = np.empty((h, w) + pixels.shape[2:], np.uint8)
     out[...] = fill
     sx0, sy0 = max(0, x), max(0, y)
     sx1, sy1 = min(pw, x + w), min(ph, y + h)
@@ -38,6 +38,14 @@ def resample(pixels: np.ndarray, w: int, h: int) -> np.ndarray:
         return pixels
     image = Image.fromarray(pixels, "RGBA").convert("RGBa")
     image = image.resize((w, h), Image.Resampling.BICUBIC).convert("RGBA")
+    return np.asarray(image).copy()
+
+
+def resample_mask(mask: np.ndarray, w: int, h: int) -> np.ndarray:
+    """Змінити розмір маски (бікубічно)."""
+    if mask.shape[1] == w and mask.shape[0] == h:
+        return mask
+    image = Image.fromarray(mask, "L").resize((w, h), Image.Resampling.BICUBIC)
     return np.asarray(image).copy()
 
 
@@ -56,7 +64,7 @@ class CropCommand(Command):
 
     def do(self, doc: Document) -> None:
         self.before = ([layer.pixels for layer in doc.layers], doc.width, doc.height,
-                       doc.resolution, doc.selection)
+                       doc.resolution, doc.selection, [layer.mask for layer in doc.layers])
         x, y, w, h = self.rect
         for layer in doc.layers:
             fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
@@ -64,24 +72,34 @@ class CropCommand(Command):
             if self.size is not None:
                 pixels = resample(pixels, *self.size)
             layer.pixels = pixels
-            layer.touch()
+            if layer.mask is not None:
+                # Маска обрізається разом із шаром; нове місце — її значення за межами
+                mask = crop_pixels(layer.mask, x, y, w, h, layer.mask_default)
+                if self.size is not None:
+                    mask = resample_mask(mask, *self.size)
+                layer.mask = mask
+            layer.touch_mask()
         doc.sync_size()
         if self.resolution:
             doc.resolution = float(self.resolution)
         doc.selection = None
 
     def undo(self, doc: Document) -> None:
-        pixels, w, h, resolution, selection = self.before
-        for layer, old in zip(doc.layers, pixels):
+        pixels, w, h, resolution, selection, masks = self.before
+        for layer, old, mask in zip(doc.layers, pixels, masks):
             layer.pixels = old
-            layer.touch()
+            layer.mask = mask
+            layer.touch_mask()
         doc.sync_size()
         doc.resolution = resolution
         doc.selection = selection
 
     def memory_bytes(self) -> int:
         before = getattr(self, "before", None)
-        return sum(p.nbytes for p in before[0]) if before else 0
+        if not before:
+            return 0
+        return sum(p.nbytes for p in before[0]) + sum(m.nbytes for m in before[5]
+                                                       if m is not None)
 
 
 def normalize(start, end, ratio: float | None = None):

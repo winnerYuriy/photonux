@@ -16,7 +16,7 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPen, QPolygonF, QTransform
 
-from photonux.core.transform import Transformer, can_transform
+from photonux.core.mask_tools import new_transformer, transform_blocked
 
 HANDLE = 7
 
@@ -24,7 +24,7 @@ HANDLE = 7
 class TransformHandler:
     def __init__(self, window) -> None:
         self.window = window
-        self.transformer: Transformer | None = None
+        self.transformer = None
         self.canvas = None
         self.image: QImage | None = None
         self._drag = None
@@ -42,12 +42,12 @@ class TransformHandler:
         if self.active():
             return True
         doc = canvas.document
-        reason = can_transform(doc, doc.active, doc.selection)
+        reason = transform_blocked(doc, doc.active, doc.selection)
         if reason is not None:
             self.window.show_error(self.window.layer_blocked_text(reason))
             return False
-        self.transformer = Transformer(doc, doc.active, doc.selection,
-                                       self.window.colors.background)
+        self.transformer = new_transformer(doc, doc.active, doc.selection,
+                                           self.window.colors.background)
         self.canvas = canvas
         f = np.ascontiguousarray(self.transformer.floating)
         h, w = f.shape[:2]

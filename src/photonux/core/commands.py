@@ -51,6 +51,9 @@ class RotateCommand(Command):
         k = {90: -1, -90: 1, 180: 2}[degrees]
         for layer in doc.layers:
             layer.pixels = np.ascontiguousarray(np.rot90(layer.pixels, k))
+            if layer.mask is not None:
+                layer.mask = np.ascontiguousarray(np.rot90(layer.mask, k))
+            layer.touch_mask()
         doc.sync_size()
 
     def do(self, doc: Document) -> None:
@@ -72,6 +75,9 @@ class FlipCommand(Command):
         axis = 1 if self.horizontal else 0
         for layer in doc.layers:
             layer.pixels = np.ascontiguousarray(np.flip(layer.pixels, axis))
+            if layer.mask is not None:
+                layer.mask = np.ascontiguousarray(np.flip(layer.mask, axis))
+            layer.touch_mask()
 
     undo = do  # віддзеркалення скасовується ним самим
 

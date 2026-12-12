@@ -6,11 +6,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt
+from PySide6.QtCore import (QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt,
+                            QTimer)
 from PySide6.QtGui import QAction, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
-    QTabWidget, QWidget,
+    QScrollArea, QTabBar, QTabWidget, QWidget,
 )
 
 from photonux import __version__
@@ -22,6 +23,11 @@ from photonux.core.clipboard import (
 )
 from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.fill import fill_selection
+from photonux.core.quick_mask import (CHANNEL_NAME as QUICK_MASK_CHANNEL,
+                                      EnterQuickMaskCommand, ExitQuickMaskCommand)
+from photonux.core import mask as mk
+from photonux.core.mask import (current_mask, editing_mask, gray_color, gray_to_rgba,
+                                paste_into_mask, patch_for, proxy_for)
 from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
 from photonux.core.history import History
@@ -38,6 +44,8 @@ from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.layers_panel import LayersPanel
+from photonux.ui.masks_panel import MasksPanel
+from photonux.ui.quick_mask_dialog import QuickMaskDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.painting import ToolController
@@ -49,9 +57,15 @@ PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
-LAYOUT_VERSION = 2  # 2 — додано «Зразки», «Пензель», «Набори пензлів»
+LAYOUT_VERSION = 3  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»
 
 MAX_RECENT_FILES = 10
+
+# Пункти «Шар → Маска шару», що змінюють текст (як у CS5)
+MASK_ENABLE = QT_TRANSLATE_NOOP("MainWindow", "Ena&ble")
+MASK_DISABLE = QT_TRANSLATE_NOOP("MainWindow", "Disa&ble")
+MASK_LINK = QT_TRANSLATE_NOOP("MainWindow", "&Link")
+MASK_UNLINK = QT_TRANSLATE_NOOP("MainWindow", "Unlin&k")
 
 TR = "MainWindow"
 CLIPBOARD_ORIGIN = "application/x-photonux-origin"   # звідки скопійовано (для «Вставити на місце»)
@@ -129,7 +143,20 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer"), None, "duplicate_layer"),
         (QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer"), None, "delete_layer"),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Layer &Mask"), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Layer &Mask"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Reveal All"), None, "mask_reveal_all"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Hide All"), None, "mask_hide_all"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Reveal &Selection"), None,
+             "mask_reveal_selection"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Hide S&election"), None, "mask_hide_selection"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Delete"), None, "mask_delete"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Apply"), None, "mask_apply"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "Disa&ble"), None, "mask_toggle_enabled"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "Unlin&k"), None, "mask_toggle_linked"),
+        ]),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "&Arrange"), [
             (QT_TRANSLATE_NOOP("MainWindow", "Bring to &Front"), "Shift+Ctrl+]", "bring_to_front"),
@@ -267,6 +294,8 @@ class MainWindow(QMainWindow):
     def _build_docks(self) -> None:
         self.toolbox_widget = ToolboxWidget(self.toolbox, self.colors)
         self.toolbox_widget.swatches.pick_requested.connect(self.pick_color)
+        self.toolbox_widget.quick_mask_clicked.connect(self.toggle_quick_mask)
+        self.toolbox_widget.quick_mask_options.connect(self.quick_mask_options)
         self.tools_dock = self._make_dock("tools_dock", self.tr("Tools"),
                                           self.toolbox_widget, Qt.LeftDockWidgetArea)
 
@@ -288,8 +317,13 @@ class MainWindow(QMainWindow):
         # «Пензель» (F5) і «Набори пензлів» — одна група вкладок поруч з «Історією»
         self.brush_panel = BrushPanel(self.current_brush, self.brush_presets)
         self.brush_panel.changed.connect(self._brush_changed)
+        # Палітра «Пензель» висока: у прокрутці, щоб її група не забирала місце «Масок» і «Шарів»
+        brush_scroll = QScrollArea()
+        brush_scroll.setWidget(self.brush_panel)
+        brush_scroll.setWidgetResizable(True)
+        brush_scroll.setFrameShape(QScrollArea.NoFrame)
         self.brush_dock = self._make_dock(
-            "brush_dock", self.tr("Brush"), self.brush_panel, Qt.RightDockWidgetArea)
+            "brush_dock", self.tr("Brush"), brush_scroll, Qt.RightDockWidgetArea)
         self.brush_presets_panel = BrushPresetsPanel(self.current_brush, self.brush_presets)
         self.brush_presets_panel.changed.connect(self._brush_changed)
         self.brush_presets_dock = self._make_dock(
@@ -301,13 +335,19 @@ class MainWindow(QMainWindow):
         self.brush_panel.presets_requested.connect(lambda: self._show_dock(
             self.brush_presets_dock))
         self.brush_presets_panel.brush_panel_requested.connect(self.toggle_brush_panel)
+        # Як у CS5: палітра «Маски» — окрема група над «Шарами»
+        self.masks_panel = MasksPanel()
+        self.masks_panel.mask_changed.connect(self._mask_target_changed)
+        self.masks_dock = self._make_dock(
+            "masks_dock", self.tr("Masks"), self.masks_panel, Qt.RightDockWidgetArea)
         self.layers_panel = LayersPanel()
+        self.layers_panel.target_changed.connect(self._mask_target_changed)
         self.layers_dock = self._make_dock(
             "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
 
     def right_docks(self) -> list[QDockWidget]:
         return [self.color_dock, self.swatches_dock, self.history_dock, self.brush_dock,
-                self.brush_presets_dock, self.layers_dock]
+                self.brush_presets_dock, self.masks_dock, self.layers_dock]
 
     def _show_dock(self, dock: QDockWidget) -> None:
         dock.show()
@@ -423,7 +463,16 @@ class MainWindow(QMainWindow):
             action.setShortcuts([QKeySequence(k) for k in keys])
             action.triggered.connect(lambda _=False, m=method, a=arg: m(a))
             self.addAction(action)
-        for key, method in (("D", self.colors.reset), ("X", self.colors.swap)):
+        # Маски, як у CS5: \ — червона плівка, Ctrl+\ — вибрати маску, Ctrl+2 — зображення
+        for key, method in (("\\", self.toggle_mask_overlay),
+                            ("Ctrl+\\", lambda: self.target_mask(True)),
+                            ("Ctrl+2", lambda: self.target_mask(False))):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(method)
+            self.addAction(action)
+        for key, method in (("D", self.colors.reset), ("X", self.colors.swap),
+                            ("Q", self.toggle_quick_mask)):
             action = QAction(self)
             action.setShortcut(QKeySequence(key))
             action.triggered.connect(method)
@@ -754,11 +803,14 @@ class MainWindow(QMainWindow):
         if canvas is self.current_canvas():
             self.history_panel.refresh()
             self.layers_panel.refresh()
+            self._mask_target_changed()
 
     def _current_tab_changed(self) -> None:
         canvas = self.current_canvas()
         self.history_panel.set_history(canvas.history if canvas else None)
         self.layers_panel.set_canvas(canvas)
+        self.masks_panel.set_canvas(canvas)
+        self._mask_target_changed()
         self._update_status()
 
     # --- меню «Виділення» і заливка виділення --------------------------
@@ -816,10 +868,24 @@ class MainWindow(QMainWindow):
         if not self._can_change_pixels(doc):
             return
         layer = doc.layers[doc.active]
-        color = self.colors.background if (layer.is_background or layer.lock_transparency) \
-            else None
-        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color,
-                                           QT_TRANSLATE_NOOP("Commands", "Clear")))
+        color = self.colors.background if (layer.is_background or layer.lock_transparency
+                                           or current_mask(doc) is not None) else None
+        self._fill_target(canvas, color, QT_TRANSLATE_NOOP("Commands", "Clear"))
+
+    def _fill_target(self, canvas, color, name: str) -> None:
+        """Залити виділення на шарі або (якщо вибрано маску) на масці."""
+        doc = canvas.document
+        if current_mask(doc) is not None:
+            command = patch_for(doc, fill_selection(
+                proxy_for(doc), 0, doc.selection, gray_color(color or (0, 0, 0)), name))
+        else:
+            command = fill_selection(doc, doc.active, doc.selection, color, name)
+        canvas.history.push(command)
+
+    def _target_pixels(self, doc) -> np.ndarray:
+        """Пікселі, з якими працює буфер обміну: шар або (вибрано маску) сама маска."""
+        target = current_mask(doc)
+        return gray_to_rgba(target.mask) if target is not None else doc.layers[doc.active].pixels
 
     def fill_with_color(self, foreground: bool) -> None:
         canvas = self.current_canvas()
@@ -832,8 +898,7 @@ class MainWindow(QMainWindow):
         if not self._can_change_pixels(doc):
             return
         color = self.colors.foreground if foreground else self.colors.background
-        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color,
-                                           QT_TRANSLATE_NOOP("Commands", "Fill")))
+        self._fill_target(canvas, color, QT_TRANSLATE_NOOP("Commands", "Fill"))
 
     # --- меню «Шар» -------------------------------------------------------
 
@@ -890,7 +955,7 @@ class MainWindow(QMainWindow):
         if not layer.visible:
             self.show_error(self.layer_blocked_text("hidden"))
             return
-        self._put_clipboard(*selected_pixels(layer.pixels, doc.selection))
+        self._put_clipboard(*selected_pixels(self._target_pixels(doc), doc.selection))
 
     def copy_merged(self) -> None:
         doc = self._document()
@@ -904,10 +969,10 @@ class MainWindow(QMainWindow):
         if doc is None or doc.selection is None or not self._can_change_pixels(doc):
             return
         layer = doc.layers[doc.active]
-        self._put_clipboard(*selected_pixels(layer.pixels, doc.selection))
-        color = self.colors.background if (layer.is_background or layer.lock_transparency) \
-            else None
-        canvas.history.push(fill_selection(doc, doc.active, doc.selection, color, CUT_NAME))
+        self._put_clipboard(*selected_pixels(self._target_pixels(doc), doc.selection))
+        color = self.colors.background if (layer.is_background or layer.lock_transparency
+                                           or current_mask(doc) is not None) else None
+        self._fill_target(canvas, color, CUT_NAME)
 
     def clipboard_image(self):
         """Картинка з буфера: (rgba, x, y звідки скопійовано або None) чи None."""
@@ -940,10 +1005,150 @@ class MainWindow(QMainWindow):
         rgba, origin = data
         h, w = rgba.shape[:2]
         x, y = origin if (in_place and origin is not None) else paste_position(doc, w, h)
+        canvas = self.current_canvas()
+        if editing_mask(doc) and canvas.mask_view == "mask":
+            # Як у CS5: коли маску показано (Alt+клік), вставлення йде в саму маску
+            self._run(paste_into_mask(doc, rgba, x, y, PASTE_NAME))
+            return
         self._run(NewLayerFromPixelsCommand(PASTE_NAME, rgba, x, y))
 
     def paste_in_place(self) -> None:
         self.paste(in_place=True)
+
+    # --- маски шарів ------------------------------------------------------
+
+    def _add_mask(self, mode: str) -> None:
+        doc = self._document()
+        if doc is None or not mk.can_add_mask(doc):
+            return
+        if mode in (mk.REVEAL_SELECTION, mk.HIDE_SELECTION) and doc.selection is None:
+            return
+        self._run(mk.AddMaskCommand(mode))
+        self._mask_target_changed()
+
+    def mask_reveal_all(self) -> None:
+        self._add_mask(mk.REVEAL_ALL)
+
+    def mask_hide_all(self) -> None:
+        self._add_mask(mk.HIDE_ALL)
+
+    def mask_reveal_selection(self) -> None:
+        self._add_mask(mk.REVEAL_SELECTION)
+
+    def mask_hide_selection(self) -> None:
+        self._add_mask(mk.HIDE_SELECTION)
+
+    def _masked_layer(self):
+        doc = self._document()
+        if doc is None or doc.layers[doc.active].mask is None:
+            return None, None
+        return doc, doc.layers[doc.active]
+
+    def mask_delete(self) -> None:
+        doc, layer = self._masked_layer()
+        if layer is not None:
+            self._end_mask_view()
+            self._run(mk.DeleteMaskCommand())
+
+    def mask_apply(self) -> None:
+        doc, layer = self._masked_layer()
+        if layer is not None and mk.ApplyMaskCommand.allowed(doc):
+            self._end_mask_view()
+            self._run(mk.ApplyMaskCommand())
+
+    def mask_toggle_enabled(self) -> None:
+        doc, layer = self._masked_layer()
+        if layer is not None:
+            self._run(mk.MaskPropsCommand(doc.active, mask_enabled=not layer.mask_enabled))
+
+    def mask_toggle_linked(self) -> None:
+        doc, layer = self._masked_layer()
+        if layer is not None:
+            self._run(mk.MaskPropsCommand(doc.active, mask_linked=not layer.mask_linked))
+
+    def target_mask(self, on_mask: bool) -> None:
+        """Ctrl+\\ — малювати по масці, Ctrl+2 — по зображенню шару."""
+        doc = self._document()
+        if doc is None:
+            return
+        layer = doc.layers[doc.active]
+        if on_mask and layer.mask is None:
+            return
+        self.layers_panel.set_target(doc.active, on_mask)
+
+    def toggle_mask_overlay(self) -> None:
+        """Клавіша \\: червона плівка маски поверх зображення."""
+        canvas = self.current_canvas()
+        if canvas is None or canvas.document.layers[canvas.document.active].mask is None:
+            return
+        canvas.set_mask_view(None if canvas.mask_view == "overlay" else "overlay")
+
+    def _end_mask_view(self) -> None:
+        canvas = self.current_canvas()
+        if canvas is not None:
+            canvas.set_mask_view(None)
+
+    def _channel_title(self, doc) -> str:
+        """Що зараз редагуємо — для заголовка вкладки, як у CS5:
+        «RGB», «Швидка маска» або «Шар 1, Маска шару»."""
+        if doc.quick_mask is not None:
+            return QCoreApplication.translate("Channels", QUICK_MASK_CHANNEL)
+        if editing_mask(doc):
+            return self.tr("%1, Layer Mask").replace("%1", doc.layers[doc.active].name)
+        return "RGB"
+
+    # --- «Швидка маска» --------------------------------------------------------
+
+    def toggle_quick_mask(self) -> None:
+        """Клавіша Q і кнопка під кольорами: увімкнути/вимкнути «Швидку маску»."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        self.tool_controller.transforming.commit()
+        doc = canvas.document
+        if doc.quick_mask is None:
+            s = self.tool_settings
+            canvas.history.push(EnterQuickMaskCommand(
+                s.quick_mask_masked_areas, s.quick_mask_color, s.quick_mask_opacity))
+        else:
+            canvas.history.push(ExitQuickMaskCommand())
+        self._mask_target_changed()
+
+    def quick_mask_options(self) -> None:
+        """Подвійний клік по кнопці: «Параметри швидкої маски»."""
+        dialog = QuickMaskDialog(self.tool_settings, self)
+        if dialog.exec() != QuickMaskDialog.Accepted:
+            return
+        dialog.apply()
+        canvas = self.current_canvas()
+        quick = canvas.document.quick_mask if canvas is not None else None
+        if quick is not None:
+            s = self.tool_settings
+            if quick.masked_areas != s.quick_mask_masked_areas:
+                # Як у CS5: зміна «Колір показує» інвертує маску, виділення те саме
+                quick.mask = 255 - quick.mask
+                quick.touch_mask()
+            quick.masked_areas = s.quick_mask_masked_areas
+            quick.color = s.quick_mask_color
+            quick.opacity = s.quick_mask_opacity
+            canvas.viewport().update()
+
+    def _mask_target_changed(self) -> None:
+        """Вибрано шар чи маску: кольори для маски — лише сірі (як у CS5)."""
+        doc = self._document()
+        on_mask = doc is not None and current_mask(doc) is not None
+        self.colors.set_mask_mode(on_mask)
+        self.toolbox_widget.set_quick_mask(doc is not None and doc.quick_mask is not None)
+        canvas = self.current_canvas()
+        if canvas is not None:
+            self._update_tab_title(canvas)
+        canvas = self.current_canvas()
+        if canvas is not None and canvas.mask_view is not None and (
+                doc.layers[doc.active].mask is None):
+            canvas.set_mask_view(None)
+        panel = getattr(self, "masks_panel", None)
+        if panel is not None:
+            panel.refresh()
 
     def duplicate_layer(self) -> None:
         if self._document() is not None:
@@ -1037,6 +1242,22 @@ class MainWindow(QMainWindow):
             "merge_visible": doc is not None and lc.MergeVisibleCommand.allowed(doc),
             "flatten_image": doc is not None and len(doc.layers) > 1,
         }
+        can_add = doc is not None and mk.can_add_mask(doc)
+        has_sel = doc is not None and doc.selection is not None
+        layer = doc.layers[doc.active] if doc is not None else None
+        has_mask = layer is not None and layer.mask is not None
+        checks.update({
+            "mask_reveal_all": can_add, "mask_hide_all": can_add,
+            "mask_reveal_selection": can_add and has_sel,
+            "mask_hide_selection": can_add and has_sel,
+            "mask_delete": has_mask, "mask_apply": has_mask and not layer.lock_all,
+            "mask_toggle_enabled": has_mask, "mask_toggle_linked": has_mask,
+        })
+        # Як у CS5: пункт показує, що станеться («Вимкнути» / «Увімкнути»)
+        self.menu_actions["mask_toggle_enabled"].setText(
+            tr(MASK_ENABLE) if has_mask and not layer.mask_enabled else tr(MASK_DISABLE))
+        self.menu_actions["mask_toggle_linked"].setText(
+            tr(MASK_LINK) if has_mask and not layer.mask_linked else tr(MASK_UNLINK))
         for name in ("bring_to_front", "bring_forward", "send_backward", "send_to_back"):
             checks[name] = doc is not None and not doc.layers[doc.active].is_background
         for name, enabled in checks.items():
@@ -1047,7 +1268,10 @@ class MainWindow(QMainWindow):
         (метод сам перевіряє, чи дія можлива)."""
         for name in ("new_layer", "layer_via_copy", "duplicate_layer", "delete_layer",
                      "layer_from_background", "merge_down", "merge_visible", "flatten_image",
-                     "bring_to_front", "bring_forward", "send_backward", "send_to_back"):
+                     "bring_to_front", "bring_forward", "send_backward", "send_to_back",
+                     "mask_reveal_all", "mask_hide_all", "mask_reveal_selection",
+                     "mask_hide_selection", "mask_delete", "mask_apply",
+                     "mask_toggle_enabled", "mask_toggle_linked"):
             self.menu_actions[name].setEnabled(True)
 
     def _update_tab_title(self, canvas: CanvasView) -> None:
@@ -1056,7 +1280,8 @@ class MainWindow(QMainWindow):
             # Як у класичних редакторах: «Назва @ 100% (RGB/8) *»
             mark = " *" if canvas.history.dirty else ""
             self.tabs.setTabText(
-                index, f"{canvas.document.name} @ {format_zoom(canvas.zoom)} (RGB/8){mark}")
+                index, f"{canvas.document.name} @ {format_zoom(canvas.zoom)} "
+                       f"({self._channel_title(canvas.document)}/8){mark}")
         self._update_status()
 
     def _update_status(self) -> None:
@@ -1107,9 +1332,28 @@ class MainWindow(QMainWindow):
         state = settings.value("window/state")
         if geometry is not None:
             self.restoreGeometry(geometry)
-        if state is not None:
-            self.restoreState(state, LAYOUT_VERSION)
+        if state is None or not self.restoreState(state, LAYOUT_VERSION):
+            QTimer.singleShot(0, self._default_dock_sizes)
         self.toolbox_widget.set_columns(int(settings.value("toolbox/columns", 1)))
+
+    def _default_dock_sizes(self) -> None:
+        """Висоти груп праворуч за замовчуванням: «Шари» — найвища, «Історія»
+        з пензлями поступається «Маскам» (як у CS5)."""
+        self.resizeDocks([self.color_dock, self.history_dock, self.masks_dock, self.layers_dock],
+                         [170, 150, 220, 330], Qt.Vertical)
+        self._hide_stale_tab_bars()
+
+    def _hide_stale_tab_bars(self) -> None:
+        """Сховати зайву смугу вкладок, яку Qt інколи лишає від групи «Історія»
+        (у ній частина вкладок справжньої групи, і вона перекриває «Маски»)."""
+        bars = [b for b in self.findChildren(QTabBar)
+                if b.parent() is self and b.isVisible()]
+        tabs = {b: [b.tabText(i) for i in range(b.count())] for b in bars}
+        for bar in bars:
+            mine = tabs[bar]
+            if any(other is not bar and len(tabs[other]) > len(mine)
+                   and tabs[other][:len(mine)] == mine for other in bars):
+                bar.hide()
 
     def save_layout(self) -> None:
         settings = QSettings()
@@ -1126,6 +1370,7 @@ class MainWindow(QMainWindow):
             dock.show()
         self.options_bar.show()
         self.toolbox_widget.set_columns(1)
+        self._default_dock_sizes()
 
     def closeEvent(self, event) -> None:  # noqa: N802
         # Спершу питаємо про незбережені документи; «Скасувати» зупиняє вихід
