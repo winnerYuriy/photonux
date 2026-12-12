@@ -72,9 +72,10 @@ class BrightnessContrastDialog(AdjustDialog):
     kind = "brightness_contrast"
     name = aj.BRIGHTNESS_CONTRAST_NAME
 
-    def __init__(self, window, canvas, settings: aj.BrightnessContrast | None = None) -> None:
+    def __init__(self, window, canvas, settings: aj.BrightnessContrast | None = None,
+                 layer=None, parent=None) -> None:
         super().__init__(window, canvas, settings or aj.BrightnessContrast(),
-                         self.tr("Brightness/Contrast"))
+                         self.tr("Brightness/Contrast"), layer, parent)
         self.hide_extras()
         self.brightness = SliderField(self.tr("Brightness:"), -150, 150, "brightness", self)
         self.contrast = SliderField(self.tr("Contrast:"), -50, 100, "contrast", self)
@@ -92,7 +93,8 @@ class BrightnessContrastDialog(AdjustDialog):
         body = QHBoxLayout(self)
         body.addLayout(left, 1)
         body.addLayout(self.buttons)
-        self.setMinimumWidth(380)
+        if not self.layer_mode:
+            self.setMinimumWidth(380)
 
     def show_settings(self) -> None:
         self.brightness.set_value(self.settings.brightness)

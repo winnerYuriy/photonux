@@ -4,6 +4,7 @@
     document.json   — розмір, роздільна здатність, список шарів, версія формату
     layers/0.png    — пікселі першого (нижнього) шару, далі 1.png, 2.png…
     masks/0.png     — маска шару 0 (відтінки сірого), лише в шарів із маскою (версія 2)
+    коригувальний шар (версія 3) — без файлу пікселів, у document.json поле "adjustment"
     exif.bin        — метадані фото (якщо є)
 
 Правило сумісності: нова версія Photonux завжди відкриває файли
@@ -22,10 +23,11 @@ import numpy as np
 from PIL import Image
 
 from photonux.core.document import Document
-from photonux.core.layer import MASK_PROPS, Layer
+from photonux.core.adjust_layer import Adjustment
+from photonux.core.layer import MASK_PROPS, Layer, empty_pixels
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 2  # 2 — маски шарів (етап 5)
+FORMAT_VERSION = 3  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8)
 EXTENSION = ".pnx"
 
 
@@ -48,10 +50,12 @@ def save(doc: Document, path: Path) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
         for i, layer in enumerate(doc.layers):
-            name = f"layers/{i}.png"
-            buf = io.BytesIO()
-            Image.fromarray(layer.pixels, "RGBA").save(buf, "PNG", compress_level=1)
-            z.writestr(name, buf.getvalue())
+            name = None
+            if not layer.is_adjustment:
+                name = f"layers/{i}.png"
+                buf = io.BytesIO()
+                Image.fromarray(layer.pixels, "RGBA").save(buf, "PNG", compress_level=1)
+                z.writestr(name, buf.getvalue())
             info = {
                 "name": layer.name,
                 "file": name,
@@ -62,6 +66,8 @@ def save(doc: Document, path: Path) -> None:
                 "lock_transparency": layer.lock_transparency,
                 "lock_all": layer.lock_all,
             }
+            if layer.is_adjustment:
+                info["adjustment"] = layer.adjustment.to_dict()
             if layer.mask is not None:
                 mask_name = f"masks/{i}.png"
                 buf = io.BytesIO()
@@ -88,8 +94,13 @@ def load(path: Path) -> Document:
             doc = Document(path.name, int(meta["width"]), int(meta["height"]),
                            resolution=float(meta.get("resolution", 72)), path=path)
             for info in meta["layers"]:
-                with Image.open(io.BytesIO(z.read(info["file"]))) as img:
-                    pixels = np.asarray(img.convert("RGBA")).copy()
+                adjustment = None
+                if info.get("adjustment"):   # з'явилося у версії 3
+                    adjustment = Adjustment.from_dict(info["adjustment"])
+                    pixels = empty_pixels(doc.width, doc.height)
+                else:
+                    with Image.open(io.BytesIO(z.read(info["file"]))) as img:
+                        pixels = np.asarray(img.convert("RGBA")).copy()
                 layer = Layer(
                     name=info.get("name", ""),
                     pixels=pixels,
@@ -100,6 +111,9 @@ def load(path: Path) -> Document:
                     lock_transparency=bool(info.get("lock_transparency", False)),
                     lock_all=bool(info.get("lock_all", False)),
                 )
+                if adjustment is not None:
+                    layer.adjustment = adjustment
+                    layer.edit_mask = True   # на коригувальному шарі малюємо лише в маску
                 mask_info = info.get("mask")  # з'явилося у версії 2
                 if mask_info:
                     with Image.open(io.BytesIO(z.read(mask_info["file"]))) as img:

@@ -43,7 +43,7 @@ class HueRangeBar(QWidget):
         self.shift = 0                         # зсув «Колірного тону»
         self.range: hs.HueRange | None = None
         self._drag: int | None = None
-        self.setMinimumWidth(360 + 2 * PAD)
+        self.setMinimumWidth(240 + 2 * PAD)  # вужча — для палітри «Коригування»
         self.setFixedHeight(64)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
@@ -124,9 +124,10 @@ class HueSaturationDialog(AdjustDialog):
     name = hs.HUE_SAT_NAME
     presets = hs.PRESETS
 
-    def __init__(self, window, canvas, settings: hs.HueSaturation | None = None) -> None:
+    def __init__(self, window, canvas, settings: hs.HueSaturation | None = None,
+                 layer=None, parent=None) -> None:
         super().__init__(window, canvas, settings or hs.HueSaturation(),
-                         self.tr("Hue/Saturation"))
+                         self.tr("Hue/Saturation"), layer, parent)
         self.hide_extras(presets=False)
         self.edit_index = hs.MASTER
         self.edit = QComboBox(self)
@@ -192,7 +193,7 @@ class HueSaturationDialog(AdjustDialog):
         left.addWidget(self.bar)
         self.buttons.addStretch(1)
         self.buttons.insertWidget(self.buttons.count() - 2, self.colorize)
-        body = QHBoxLayout()
+        body = self.body_layout()
         body.addLayout(left, 1)
         body.addLayout(self.buttons)
         layout = QVBoxLayout(self)

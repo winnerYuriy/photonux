@@ -21,8 +21,9 @@ DEFAULT_CHUNK_ROWS = 64
 
 def _layer_key(layer):
     """Усе, від чого залежить внесок шару в зведення."""
+    adjustment = None if layer.adjustment is None else layer.adjustment.stamp
     return (weakref.ref(layer.pixels), layer.revision, layer.visible, layer.opacity,
-            layer.blend_mode, mask_key(layer))
+            layer.blend_mode, mask_key(layer), adjustment)
 
 
 def _same(keys_a, keys_b) -> bool:
@@ -40,7 +41,8 @@ def _blend_rows(layers, base: np.ndarray | None, y0: int, y1: int, width: int) -
     sources = []
     for layer in layers:
         mask = effective_mask(layer)
-        sources.append((layer.pixels[y0:y1], layer.opacity, layer.blend_mode,
+        pixels = layer.adjustment if layer.is_adjustment else layer.pixels[y0:y1]
+        sources.append((pixels, layer.opacity, layer.blend_mode,
                         None if mask is None else mask[y0:y1]))
     return blend_stack(sources, None if base is None else base[y0:y1], (y1 - y0, width))
 
@@ -63,7 +65,7 @@ def _visible(layers):
 
 def _as_is(layer) -> bool:
     """Шар, який у зведенні дорівнює своїм пікселям (можна не копіювати)."""
-    return layer.opacity >= 1.0 and not layer.mask_active
+    return layer.opacity >= 1.0 and not layer.mask_active and not layer.is_adjustment
 
 
 def composite_list(layers, width: int, height: int,
@@ -73,6 +75,34 @@ def composite_list(layers, width: int, height: int,
     if result is None:
         return np.zeros((height, width, 4), np.uint8)
     return result
+
+
+def composite_region(layers, rows: slice, cols: slice) -> np.ndarray:
+    """Звести лише частину полотна: rows/cols — зрізи (можна з кроком).
+
+    Для піпеток і гістограм коригувального шару: звести все під ним на
+    24 Мп — кілька секунд, а клаптик чи кожен 4-й піксель — миттєво.
+    """
+    sources = []
+    shape = None
+    for layer in _visible(layers):
+        mask = effective_mask(layer)
+        if layer.is_adjustment:
+            pixels = layer.adjustment
+        else:
+            pixels = layer.pixels[rows, cols]
+            shape = pixels.shape[:2]
+        if mask is not None:
+            mask = mask[rows, cols]
+            shape = mask.shape
+        sources.append((pixels, layer.opacity, layer.blend_mode, mask))
+    if shape is None:
+        if not layers:
+            return np.zeros((0, 0, 4), np.uint8)
+        shape = layers[0].pixels[rows, cols].shape[:2]
+    if not sources:
+        return np.zeros((*shape, 4), np.uint8)
+    return blend_stack(sources, None, shape)
 
 
 def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:

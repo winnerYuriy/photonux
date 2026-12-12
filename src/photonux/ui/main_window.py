@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from photonux import __version__
 from photonux.core import adjust as aj
+from photonux.core import adjust_layer as al
 from photonux.core.adjust import AutoOptions
 from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
@@ -46,6 +47,7 @@ from photonux.ui.color_picker import ColorPickerDialog
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.jpeg_dialog import JpegDialog
+from photonux.ui.adjustments_panel import AdjustmentsPanel
 from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.clone_source_panel import CloneSourcePanel
 from photonux.ui.masks_panel import MasksPanel
@@ -61,8 +63,8 @@ PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
-LAYOUT_VERSION = 4  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»;
-# 4 — «Джерело клонування»
+LAYOUT_VERSION = 5  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»;
+# 4 — «Джерело клонування»; 5 — «Коригування»
 
 MAX_RECENT_FILES = 10
 
@@ -178,6 +180,35 @@ MENUS = [
         ]),
         (QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer"), None, "duplicate_layer"),
         (QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer"), None, "delete_layer"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "New Fi&ll Layer"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Solid Color..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Gradient..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Pattern..."), None, None),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "New &Adjustment Layer"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None,
+             "new_adjustment_layer:brightness_contrast"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Levels..."), None, "new_adjustment_layer:levels"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Curves..."), None, "new_adjustment_layer:curves"),
+            (QT_TRANSLATE_NOOP("MainWindow", "E&xposure..."), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Vibrance..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Hue/Saturation..."), None,
+             "new_adjustment_layer:hue_saturation"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Color B&alance..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Black && &White..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Photo Filter..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Channel &Mixer..."), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Invert..."), None, "new_adjustment_layer:invert"),
+            (QT_TRANSLATE_NOOP("MainWindow", "P&osterize..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Threshold..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Gradient Ma&p..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Selective Co&lor..."), None, None),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "Layer C&ontent Options..."), None,
+         "layer_content_options"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Layer &Mask"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Reveal All"), None, "mask_reveal_all"),
@@ -389,14 +420,25 @@ class MainWindow(QMainWindow):
         self.masks_panel.mask_changed.connect(self._mask_target_changed)
         self.masks_dock = self._make_dock(
             "masks_dock", self.tr("Masks"), self.masks_panel, Qt.RightDockWidgetArea)
+        # Як у CS5: «Коригування» і «Маски» — вкладки однієї групи
+        self.adjustments_panel = AdjustmentsPanel(self)
+        self.adjustments_dock = self._make_dock(
+            "adjustments_dock", self.tr("Adjustments"), self.adjustments_panel,
+            Qt.RightDockWidgetArea)
+        self.tabifyDockWidget(self.masks_dock, self.adjustments_dock)
+        self.adjustments_dock.raise_()
         self.layers_panel = LayersPanel()
         self.layers_panel.target_changed.connect(self._mask_target_changed)
+        self.layers_panel.adjustment_requested.connect(
+            lambda kind: self.new_adjustment_layer(kind, ask=False))
+        self.layers_panel.adjustment_edit_requested.connect(self.layer_content_options)
         self.layers_dock = self._make_dock(
             "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
 
     def right_docks(self) -> list[QDockWidget]:
         return [self.color_dock, self.swatches_dock, self.history_dock, self.brush_dock,
-                self.brush_presets_dock, self.clone_dock, self.masks_dock, self.layers_dock]
+                self.brush_presets_dock, self.clone_dock, self.adjustments_dock, self.masks_dock,
+                self.layers_dock]
 
     def _show_dock(self, dock: QDockWidget) -> None:
         dock.show()
@@ -469,7 +511,10 @@ class MainWindow(QMainWindow):
             if handler:
                 self.menu_actions[handler] = action
             if handler:
-                action.triggered.connect(lambda _=False, h=handler: getattr(self, h)())
+                # "метод:аргумент" — один метод для кількох пунктів
+                name, _, arg = handler.partition(":")
+                action.triggered.connect(
+                    lambda _=False, n=name, a=arg: getattr(self, n)(a) if a else getattr(self, n)())
             else:
                 action.setEnabled(False)
 
@@ -924,6 +969,7 @@ class MainWindow(QMainWindow):
         self.history_panel.set_history(canvas.history if canvas else None)
         self.layers_panel.set_canvas(canvas)
         self.masks_panel.set_canvas(canvas)
+        self.adjustments_panel.set_canvas(canvas)
         self._mask_target_changed()
         self._update_status()
 
@@ -962,11 +1008,17 @@ class MainWindow(QMainWindow):
             reason = "locked" if layer.lock_all else "hidden"
             self.show_error(self.layer_blocked_text(reason))
             return False
+        if layer.is_adjustment and current_mask(doc) is None:
+            self.show_error(self.layer_blocked_text("not_editable"))
+            return False
         return True
 
     def layer_blocked_text(self, reason: str) -> str:
         if reason == "locked":
             return self.tr("Could not complete your request because the layer is locked.")
+        if reason == "not_editable":
+            return self.tr("Could not complete your request because the content of the layer "
+                           "is not directly editable.")
         return self.tr("Could not complete your request because the target layer is hidden.")
 
     # --- меню «Зображення → Корекція» ---------------------------------------------
@@ -1140,6 +1192,9 @@ class MainWindow(QMainWindow):
         if doc.selection is None:
             self._run(lc.LayerViaCopyCommand())
             return
+        if doc.layers[doc.active].is_adjustment:
+            self.show_error(self.layer_blocked_text("not_editable"))
+            return
         part, x, y = selected_pixels(doc.layers[doc.active].pixels, doc.selection)
         self._run(NewLayerFromPixelsCommand(VIA_COPY_NAME, part, x, y))
 
@@ -1147,6 +1202,9 @@ class MainWindow(QMainWindow):
         """Shift+Ctrl+J: виділене переходить на новий шар (лише з виділенням)."""
         doc = self._document()
         if doc is None or doc.selection is None or not self._can_change_pixels(doc):
+            return
+        if doc.layers[doc.active].is_adjustment:
+            self.show_error(self.layer_blocked_text("not_editable"))
             return
         part, x, y = selected_pixels(doc.layers[doc.active].pixels, doc.selection)
         self._run(NewLayerFromPixelsCommand(VIA_CUT_NAME, part, x, y, cut=True,
@@ -1366,6 +1424,45 @@ class MainWindow(QMainWindow):
         panel = getattr(self, "masks_panel", None)
         if panel is not None:
             panel.refresh()
+        panel = getattr(self, "adjustments_panel", None)
+        if panel is not None:
+            panel.sync()
+
+    # --- коригувальні шари (етап 8) ----------------------------------------
+
+    def ask_new_layer(self, name: str):
+        """Діалог «Новий шар»: (ім'я, режим, непрозорість) або None (у тестах підміняється)."""
+        from photonux.ui.new_layer_dialog import NewLayerDialog
+        dialog = NewLayerDialog(name, self)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.values()
+
+    def new_adjustment_layer(self, kind: str, ask: bool = True, settings=None) -> None:
+        """«Шар → Новий коригувальний шар → …» (ask — спершу діалог «Новий шар», як у CS5;
+        кнопки палітр «Коригування» і «Шари» створюють шар одразу)."""
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return
+        doc = canvas.document
+        name, mode, opacity = None, "normal", 1.0
+        if ask:
+            default = al.default_name(doc, kind)
+            answer = self.ask_new_layer(default)
+            if answer is None:
+                return
+            name, mode, opacity = answer
+            name = name or default
+        canvas.history.push(al.NewAdjustmentLayerCommand(kind, name, opacity, mode, settings))
+        self._show_dock(self.adjustments_dock)
+        self.adjustments_panel.edit_active()
+
+    def layer_content_options(self) -> None:
+        """«Шар → Параметри вмісту шару…»: параметри коригувального шару в палітрі."""
+        doc = self._document()
+        if doc is not None and doc.layers[doc.active].is_adjustment:
+            self._show_dock(self.adjustments_dock)
+            self.adjustments_panel.edit_active()
 
     def duplicate_layer(self) -> None:
         if self._document() is not None:
@@ -1458,6 +1555,7 @@ class MainWindow(QMainWindow):
             "merge_down": doc is not None and lc.MergeDownCommand.allowed(doc),
             "merge_visible": doc is not None and lc.MergeVisibleCommand.allowed(doc),
             "flatten_image": doc is not None and len(doc.layers) > 1,
+            "layer_content_options": doc is not None and doc.layers[doc.active].is_adjustment,
         }
         can_add = doc is not None and mk.can_add_mask(doc)
         has_sel = doc is not None and doc.selection is not None
@@ -1467,7 +1565,8 @@ class MainWindow(QMainWindow):
             "mask_reveal_all": can_add, "mask_hide_all": can_add,
             "mask_reveal_selection": can_add and has_sel,
             "mask_hide_selection": can_add and has_sel,
-            "mask_delete": has_mask, "mask_apply": has_mask and not layer.lock_all,
+            "mask_delete": has_mask,
+            "mask_apply": doc is not None and has_mask and mk.ApplyMaskCommand.allowed(doc),
             "mask_toggle_enabled": has_mask, "mask_toggle_linked": has_mask,
         })
         # Як у CS5: пункт показує, що станеться («Вимкнути» / «Увімкнути»)
@@ -1488,7 +1587,7 @@ class MainWindow(QMainWindow):
                      "bring_to_front", "bring_forward", "send_backward", "send_to_back",
                      "mask_reveal_all", "mask_hide_all", "mask_reveal_selection",
                      "mask_hide_selection", "mask_delete", "mask_apply",
-                     "mask_toggle_enabled", "mask_toggle_linked"):
+                     "mask_toggle_enabled", "mask_toggle_linked", "layer_content_options"):
             self.menu_actions[name].setEnabled(True)
 
     def _update_tab_title(self, canvas: CanvasView) -> None:
@@ -1554,10 +1653,11 @@ class MainWindow(QMainWindow):
         self.toolbox_widget.set_columns(int(settings.value("toolbox/columns", 1)))
 
     def _default_dock_sizes(self) -> None:
-        """Висоти груп праворуч за замовчуванням: «Шари» — найвища, «Історія»
-        з пензлями поступається «Маскам» (як у CS5)."""
-        self.resizeDocks([self.color_dock, self.history_dock, self.masks_dock, self.layers_dock],
-                         [170, 150, 220, 330], Qt.Vertical)
+        """Висоти груп праворуч за замовчуванням: «Коригування»/«Маски» і «Шари» — найвищі,
+        «Історія» з пензлями поступається їм (як у CS5)."""
+        self.resizeDocks([self.color_dock, self.history_dock, self.adjustments_dock,
+                          self.layers_dock],
+                         [150, 110, 330, 300], Qt.Vertical)
         self._hide_stale_tab_bars()
 
     def _hide_stale_tab_bars(self) -> None:

@@ -15,6 +15,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 from photonux.core.commands import Command
 from photonux.core.document import Document
+from photonux.core.layer import empty_pixels
 
 CROP_NAME = QT_TRANSLATE_NOOP("Commands", "Crop")
 
@@ -68,10 +69,13 @@ class CropCommand(Command):
         x, y, w, h = self.rect
         for layer in doc.layers:
             fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
-            pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
-            if self.size is not None:
-                pixels = resample(pixels, *self.size)
-            layer.pixels = pixels
+            if layer.is_adjustment:   # коригувальний шар: лише новий розмір, без пам'яті
+                layer.pixels = empty_pixels(*(self.size or (w, h)))
+            else:
+                pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
+                if self.size is not None:
+                    pixels = resample(pixels, *self.size)
+                layer.pixels = pixels
             if layer.mask is not None:
                 # Маска обрізається разом із шаром; нове місце — її значення за межами
                 mask = crop_pixels(layer.mask, x, y, w, h, layer.mask_default)
