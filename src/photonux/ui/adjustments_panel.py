@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from photonux.core import adjust as aj
 from photonux.core import adjust_layer as al
 from photonux.core import hue_sat as hs
+from photonux.core import group_commands as gc
 from photonux.core import layer_commands as lc
 from photonux.ui.adjust_dialog import presets_dir
 from photonux.ui.icons import icon
@@ -115,7 +116,11 @@ class AdjustmentsPanel(QWidget):
         self.back_button.clicked.connect(self._back_clicked)
         self.clip_button = self._tool_button(
             "adj_clip", self.tr("Click to clip to layer (affects only the layer below)"))
-        self.clip_button.setEnabled(False)  # обтравлювальні маски — разом із групами
+        self.clip_button.setObjectName("adj_clip")
+        self.clip_button.setCheckable(True)
+        self.clip_button.clicked.connect(self._clip_clicked)
+        # Як у CS5: у списку корекцій кнопка задає, чи обтравлювати нові коригувальні шари
+        self.clip_new = False
         self.eye_button = self._tool_button("eye", self.tr("Toggle layer visibility"))
         self.eye_button.setObjectName("adj_visibility")
         self.eye_button.setCheckable(True)
@@ -388,6 +393,11 @@ class AdjustmentsPanel(QWidget):
         for button in (self.eye_button, self.previous_button, self.reset_button,
                        self.delete_button):
             button.setEnabled(False)
+        self.clip_button.setEnabled(self.canvas is not None)
+        self.clip_button.setChecked(self.clip_new)
+        self.clip_button.setToolTip(
+            self.tr("Click to clip to layer (affects only the layer below)") if not self.clip_new
+            else self.tr("Click to make new adjustment layers affect all layers below"))
 
     def _show_edit(self, layer) -> None:
         self.stack.setCurrentIndex(1)
@@ -398,6 +408,12 @@ class AdjustmentsPanel(QWidget):
         self.back_button.setToolTip(self.tr("Return to adjustment list"))
         self.eye_button.setEnabled(True)
         self.eye_button.setChecked(layer.visible)
+        doc = self.document
+        self.clip_button.setChecked(layer.clipped)
+        self.clip_button.setEnabled(layer.clipped or gc.can_clip(doc, doc.active))
+        self.clip_button.setToolTip(
+            self.tr("Click to affect all layers below") if layer.clipped
+            else self.tr("Click to clip to layer (affects only the layer below)"))
         has_settings = self.dialog is not None
         self.previous_button.setEnabled(has_settings)
         self.reset_button.setEnabled(has_settings)
@@ -417,6 +433,20 @@ class AdjustmentsPanel(QWidget):
         else:
             self._list_for = None
             self.sync()
+
+    def _clip_clicked(self, on: bool) -> None:
+        """Кнопка «Обтравити до шару»: на сторінці параметрів — для цього коригувального
+        шару (Alt+Ctrl+G), у списку — для нових коригувальних шарів."""
+        doc = self.document
+        layer = self.active_layer()
+        if doc is not None and self.stack.currentIndex() == 1 and layer is not None \
+                and layer.is_adjustment:
+            if gc.ClippingMaskCommand.allowed(doc, [doc.active], on):
+                self.canvas.history.push(gc.ClippingMaskCommand([doc.active], on))
+            self.sync()
+            return
+        self.clip_new = on
+        self._show_list()
 
     def _toggle_visibility(self) -> None:
         doc = self.document

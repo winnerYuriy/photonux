@@ -211,9 +211,11 @@ class Transformer:
 
 def can_transform(doc, index: int, selection) -> str | None:
     """Чому не можна трансформувати: "locked", "hidden" або None."""
+    from photonux.core import groups as gr
+
     layer = doc.layers[index]
-    if layer.lock_all or (layer.is_background and selection is None):
+    if gr.is_locked(doc.layers, index) or (layer.is_background and selection is None):
         return "locked"
-    if not layer.visible:
+    if not gr.is_shown(doc.layers, index):
         return "hidden"
     return None
