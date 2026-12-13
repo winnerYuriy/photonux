@@ -52,6 +52,10 @@ class Document:
     # самі об'єкти шарів, тож номери можуть змінюватися. Діє, лише поки серед
     # них є активний шар: дія, що вибрала інший шар, сама скидає вибір кількох.
     picked: list = field(default_factory=list, repr=False, compare=False)
+    # «Шар → Стиль шару → Глобальне освітлення…» (етап 11): кут і висота світла
+    # для всіх ефектів із галочкою «Глобальне освітлення»
+    global_angle: int = 120
+    global_altitude: int = 30
     # Кеш зведення шарів під активним (див. core.compositor)
     _below_cache: object = field(default=None, init=False, repr=False, compare=False)
 

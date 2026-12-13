@@ -12,7 +12,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 from photonux.core import groups as gr
 from photonux.core.commands import Command
-from photonux.core.compositor import composite_list
+from photonux.core.compositor import composite_list, doc_light
 from photonux.core.document import Document
 from photonux.core.layer import Layer, copy_name
 from photonux.core.mask import apply_mask_to_pixels, effective_mask
@@ -530,7 +530,7 @@ class _MergeCommand(StructureCommand):
             # Обтравлений шар без своєї основи серед об'єднуваних — як звичайний
             stack.append(_relevel(layers[i], layers[i].depth, False)
                          if base is not None and base not in chosen else layers[i])
-        pixels = composite_list(stack, doc.width, doc.height)
+        pixels = composite_list(stack, doc.width, doc.height, light=doc_light(doc))
         if background:
             from photonux.core.layer_commands import flatten_pixels
             pixels = flatten_pixels(pixels)
@@ -614,7 +614,7 @@ class MergeClippingMaskCommand(StructureCommand):
         shown = [c for c in clipped if c.visible]
         stack = [plain] + [_relevel(c, 0, True) for c in shown]
         merged = base.copy()
-        merged.pixels = composite_list(stack, doc.width, doc.height)
+        merged.pixels = composite_list(stack, doc.width, doc.height, light=doc_light(doc))
         merged.mask = None
         merged.edit_mask = False
         merged.clipped = base.clipped

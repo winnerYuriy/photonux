@@ -13,7 +13,7 @@ import numpy as np
 from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 from photonux.core.commands import PatchCommand
-from photonux.core.compositor import composite_list
+from photonux.core.compositor import composite_list, doc_light
 from photonux.core.document import Document
 from photonux.core.paint import apply_color
 
@@ -101,8 +101,10 @@ def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int,
     if not (0 <= x < doc.width and 0 <= y < doc.height):
         return None
     layer = doc.layers[layer_index]
-    source = composite_list(doc.layers, doc.width, doc.height) if settings.all_layers \
-        else layer.pixels
+    if settings.all_layers:
+        source = composite_list(doc.layers, doc.width, doc.height, light=doc_light(doc))
+    else:
+        source = layer.pixels
     mask = flood_mask(source, x, y, settings.tolerance, settings.contiguous)
     rows = np.flatnonzero(mask.any(axis=1))
     cols = np.flatnonzero(mask.any(axis=0))
