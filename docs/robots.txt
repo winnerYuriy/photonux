@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://winneryuriy.github.io/photonux/sitemap.xml
