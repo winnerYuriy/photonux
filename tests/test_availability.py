@@ -139,3 +139,18 @@ def test_busy_transform_leaves_only_undo_view_and_exit():
     result = states(doc, hist, clipboard=True, busy=True)
     assert enabled(result) == set(ALWAYS) - {"new_document", "open_document"} | {
         "toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels"}
+
+
+def test_filters_last_filter_and_fade():
+    from photonux.core import filters as fl
+    assert not states()["apply_filter:gaussian_blur"] and not states()["fade"]
+    doc, hist = make()
+    result = states(doc, hist)
+    assert all(result[f"apply_filter:{key}"] for key in fl.FILTERS)
+    assert not result["last_filter_again"] and not result["fade"]
+    assert action_states(EditorState(doc, hist, last_filter=True))["last_filter_again"]
+    hist.push(fl.filter_command(doc, fl.BLUR))
+    assert states(doc, hist)["fade"]
+    hist.undo()
+    assert not states(doc, hist)["fade"]
+    assert not states(doc, hist, busy=True)["apply_filter:blur"]

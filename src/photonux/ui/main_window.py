@@ -28,6 +28,7 @@ from photonux.core.clipboard import (
 )
 from photonux.core.commands import Command, FlipCommand, RotateCommand
 from photonux.core.fill import fill_selection
+from photonux.core import filters as fl
 from photonux.core.quick_mask import (CHANNEL_NAME as QUICK_MASK_CHANNEL,
                                       EnterQuickMaskCommand, ExitQuickMaskCommand)
 from photonux.core import mask as mk
@@ -84,6 +85,8 @@ MASK_UNLINK = QT_TRANSLATE_NOOP("MainWindow", "Unlin&k")
 UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Undo %1")
 REDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Redo %1")
 CANT_UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Can't &Undo")
+# Перший пункт меню «Фільтр», поки фільтрів ще не застосовували
+LAST_FILTER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Last Filter")
 
 TR = "MainWindow"
 CLIPBOARD_ORIGIN = "application/x-photonux-origin"   # звідки скопійовано (для «Вставити на місце»)
@@ -123,6 +126,8 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Undo"), "Ctrl+Z", "toggle_undo"),
         (QT_TRANSLATE_NOOP("MainWindow", "Step &Forward"), "Shift+Ctrl+Z", "step_forward"),
         (QT_TRANSLATE_NOOP("MainWindow", "Step &Backward"), "Alt+Ctrl+Z", "step_backward"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Fade..."), "Shift+Ctrl+F", "fade"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Cu&t"), "Ctrl+X", "cut"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Copy"), "Ctrl+C", "copy"),
@@ -258,8 +263,55 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", "select_inverse"),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "Fil&ter"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), None, None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Sharpen"), None, None),
+        # Текст першого пункту — назва останнього фільтра (див. _update_last_filter_text)
+        (LAST_FILTER_TEXT, "Ctrl+F", "last_filter_again"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Convert for Smart Filters"), None, None),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Filter &Gallery..."), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Lens Correct&ion..."), "Shift+Ctrl+R", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Liquify..."), "Shift+Ctrl+X", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Vanishing Point..."), "Alt+Ctrl+V", None),
+        "-",
+        # Категорії, фільтрів яких у Photonux ще немає, — сірі підменю
+        (QT_TRANSLATE_NOOP("MainWindow", "&Artistic"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Average"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), None, "apply_filter:blur"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Blur &More"), None, "apply_filter:blur_more"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Bo&x Blur..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Gaussian Blur..."), None,
+             "apply_filter:gaussian_blur"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Lens Blur..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "M&otion Blur..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Radial Blur..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Shape Blur..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Smar&t Blur..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "S&urface Blur..."), None, None),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "Brush &Strokes"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Distort"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Noise"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Add Noise..."), None, "apply_filter:add_noise"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Despeckle"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "D&ust && Scratches..."), None, "apply_filter:dust_and_scratches"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Median..."), None, "apply_filter:median"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Reduce Noise..."), None, None),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Pixelate"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Render"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "S&harpen"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Sharpen"), None, "apply_filter:sharpen"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Sharpen &Edges"), None, "apply_filter:sharpen_edges"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Sharpen &More"), None, "apply_filter:sharpen_more"),
+            (QT_TRANSLATE_NOOP("MainWindow", "S&mart Sharpen..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Unsharp Mask..."), None, "apply_filter:unsharp_mask"),
+        ]),
+        (QT_TRANSLATE_NOOP("MainWindow", "S&ketch"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "St&ylize"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Texture"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Video"), []),
+        (QT_TRANSLATE_NOOP("MainWindow", "Ot&her"), []),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&View"), [
         (QT_TRANSLATE_NOOP("MainWindow", "Zoom &In"), "Ctrl+=", "zoom_in"),
@@ -294,6 +346,9 @@ class MainWindow(QMainWindow):
         self.adjust_settings: dict = {}
         self.auto_options = AutoOptions()
         self.adjust_dialog = None
+        # Фільтри: останній (Ctrl+F) і останні параметри кожного вікна фільтра
+        self.last_filter: tuple[str, dict] | None = None
+        self.filter_settings: dict[str, dict] = {}
         self.brush_presets = load_saved_presets()
         self.brush_presets.add_listener(lambda: save_presets_setting(self.brush_presets))
         self.tool_controller = ToolController(self)
@@ -579,6 +634,11 @@ class MainWindow(QMainWindow):
             action.setShortcut(QKeySequence(key))
             action.triggered.connect(lambda _=False, m=method: m(last=True))
             self.addAction(action)
+        # Alt+Ctrl+F — останній фільтр із вікном параметрів (як у CS5)
+        action = QAction(self)
+        action.setShortcut(QKeySequence("Alt+Ctrl+F"))
+        action.triggered.connect(lambda _=False: self.last_filter_again(dialog=True))
+        self.addAction(action)
         # Вибір шару вище/нижче (Alt+] / Alt+[), як у CS5
         for key, step in (("Alt+]", 1), ("Alt+[", -1)):
             action = QAction(self)
@@ -1168,6 +1228,83 @@ class MainWindow(QMainWindow):
     def auto_color(self) -> None:
         self._run_adjust_command(lambda doc: aj.auto_command(doc, aj.AUTO_COLOR))
 
+    # --- меню «Фільтр» і «Редагування → Ослабити…» -------------------------------
+
+    def _filter_canvas(self):
+        """Полотно, до якого можна застосувати фільтр (None — не можна, з поясненням)."""
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return None
+        doc = canvas.document
+        if current_mask(doc) is None and not self._can_change_pixels(doc):
+            return None
+        return canvas
+
+    def apply_filter(self, key: str, params: dict | None = None, dialog: bool = True):
+        """Пункт меню фільтра: вікно параметрів («...») або одразу результат."""
+        canvas = self._filter_canvas()
+        if canvas is None:
+            return None
+        spec = fl.FILTERS[key]
+        if spec.dialog and dialog:
+            from photonux.ui.filter_dialog import FilterDialog
+            if params is None:
+                params = self.filter_settings.get(key)
+            window_ = FilterDialog(self, canvas, key, params)
+            self._open_modal(window_)
+            return window_
+        params = dict(params or spec.defaults)
+        if key == fl.ADD_NOISE:
+            # Ctrl+F з «Додати шум» дає новий шум, як у CS5
+            params["seed"] = int(np.random.default_rng().integers(0, 2**31))
+        with busy_cursor():
+            command = fl.filter_command(canvas.document, key, params)
+        if command is not None:
+            canvas.history.push(command)
+        self.remember_filter(key, params)
+        return None
+
+    def _open_modal(self, dialog) -> None:
+        self.adjust_dialog = dialog
+        dialog.finished.connect(lambda _r: setattr(self, "adjust_dialog", None))
+        dialog.start()
+
+    def remember_filter(self, key: str, params: dict) -> None:
+        """Запам'ятати фільтр для Ctrl+F і параметри для наступного відкриття вікна."""
+        self.last_filter = (key, dict(params))
+        if fl.FILTERS[key].dialog:
+            self.filter_settings[key] = dict(params)
+        self.update_actions()
+
+    def last_filter_again(self, dialog: bool = False):
+        """Ctrl+F — повторити останній фільтр; Alt+Ctrl+F — з вікном параметрів."""
+        if self.last_filter is None or not self.menu_actions["last_filter_again"].isEnabled():
+            return None
+        key, params = self.last_filter
+        return self.apply_filter(key, dict(params), dialog=dialog)
+
+    def fade(self):
+        """Shift+Ctrl+F — «Ослабити…» щойно застосованої дії."""
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return None
+        from photonux.core.fade import can_fade
+        if not can_fade(canvas.history):
+            return None
+        from photonux.ui.filter_dialog import FadeDialog
+        dialog = FadeDialog(self, canvas)
+        self._open_modal(dialog)
+        return dialog
+
+    def _update_last_filter_text(self) -> None:
+        """Як у CS5: перший пункт меню «Фільтр» — назва останнього фільтра."""
+        action = self.menu_actions["last_filter_again"]
+        if self.last_filter is None:
+            action.setText(tr(LAST_FILTER_TEXT))
+        else:
+            name = fl.NAMES[self.last_filter[0]]
+            action.setText(QCoreApplication.translate("Commands", name))
+
     # --- «Розмір зображення» і «Розмір полотна» --------------------------------------
 
     def exec_dialog(self, dialog) -> bool:
@@ -1636,17 +1773,23 @@ class MainWindow(QMainWindow):
         history = canvas.history if canvas is not None else None
         controller = self.tool_controller
         busy = controller.transforming.active() or controller.cropping.active()
-        states = action_states(EditorState(doc, history, self._clipboard_has_image(), busy))
+        states = action_states(EditorState(doc, history, self._clipboard_has_image(), busy,
+                                           last_filter=self.last_filter is not None))
         for name, action in self.menu_actions.items():
             action.setEnabled(states.get(name, True))
         self._update_undo_text(history)
         self._update_mask_texts(doc)
+        self._update_last_filter_text()
         for menu in self._menus:
             self._update_submenus(menu)
 
     def _update_undo_text(self, history) -> None:
-        kind, name = undo_label(history)
-        step = QCoreApplication.translate("Commands", name)
+        kind, _name = undo_label(history)
+        step = ""
+        if kind != "none":
+            # Назву бере сам крок: «Ослабити: …» складається з двох назв
+            index = history.position if kind == "redo" else history.position - 1
+            step = history.steps[index].title()
         text = {"undo": tr(UNDO_TEXT), "redo": tr(REDO_TEXT)}.get(kind, tr(CANT_UNDO_TEXT))
         self.menu_actions["toggle_undo"].setText(text.replace("%1", step))
 

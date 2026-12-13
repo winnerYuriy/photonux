@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 
 from photonux.core.document import Document
 from photonux.core.layer import empty_pixels
@@ -29,6 +29,10 @@ class Command:
     def memory_bytes(self) -> int:
         """Скільки пам'яті займає крок в історії."""
         return 0
+
+    def title(self) -> str:
+        """Назва кроку для «Історії» й «Скасувати …» (перекладена)."""
+        return QCoreApplication.translate("Commands", self.name)
 
 
 class RotateCommand(Command):
