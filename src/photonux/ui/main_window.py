@@ -27,6 +27,7 @@ from photonux.core.clipboard import (
     merged_pixels, paste_position, selected_pixels,
 )
 from photonux.core.commands import Command, FlipCommand, RotateCommand
+from photonux.core import fill as fill_core
 from photonux.core.fill import fill_selection
 from photonux.core import filters as fl
 from photonux.core.quick_mask import (CHANNEL_NAME as QUICK_MASK_CHANNEL,
@@ -139,6 +140,11 @@ MENUS = [
         ]),
         (QT_TRANSLATE_NOOP("MainWindow", "Cl&ear"), "Delete", "clear_selection"),
         "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "F&ill..."), "Shift+F5", "fill_dialog"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Stroke..."), None, None),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Content-Aware &Scale"), "Alt+Shift+Ctrl+C", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Pu&ppet Warp"), None, None),
         (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", "free_transform"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Pre&ferences..."), "Ctrl+K", None),
@@ -349,6 +355,8 @@ class MainWindow(QMainWindow):
         # Фільтри: останній (Ctrl+F) і останні параметри кожного вікна фільтра
         self.last_filter: tuple[str, dict] | None = None
         self.filter_settings: dict[str, dict] = {}
+        from photonux.ui.fill_dialog import FillOptions
+        self.fill_options = FillOptions()   # останні значення «Виконати заливку»
         self.brush_presets = load_saved_presets()
         self.brush_presets.add_listener(lambda: save_presets_setting(self.brush_presets))
         self.tool_controller = ToolController(self)
@@ -634,6 +642,12 @@ class MainWindow(QMainWindow):
             action.setShortcut(QKeySequence(key))
             action.triggered.connect(lambda _=False, m=method: m(last=True))
             self.addAction(action)
+        # Shift+Backspace — «Виконати заливку…» (як Shift+F5, у CS5 обидві клавіші)
+        action = QAction(self)
+        action.setShortcut(QKeySequence("Shift+Backspace"))
+        action.triggered.connect(
+            lambda _=False: self.menu_actions["fill_dialog"].isEnabled() and self.fill_dialog())
+        self.addAction(action)
         # Alt+Ctrl+F — останній фільтр із вікном параметрів (як у CS5)
         action = QAction(self)
         action.setShortcut(QKeySequence("Alt+Ctrl+F"))
@@ -1383,6 +1397,36 @@ class MainWindow(QMainWindow):
             return
         color = self.colors.foreground if foreground else self.colors.background
         self._fill_target(canvas, color, QT_TRANSLATE_NOOP("Commands", "Fill"))
+
+    def fill_dialog(self):
+        """Shift+F5 / Shift+Backspace — «Редагування → Виконати заливку…», як у CS5."""
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return None
+        doc = canvas.document
+        if current_mask(doc) is None and not self._can_change_pixels(doc):
+            return None
+        from photonux.ui.fill_dialog import FillDialog
+        on_mask = current_mask(doc) is not None
+        layer = doc.layers[doc.active]
+        dialog = FillDialog(self, self.fill_options, doc.selection is not None,
+                            preserve_allowed=not on_mask and not layer.is_background)
+        if not self.exec_dialog(dialog):
+            return dialog
+        options = dialog.options()
+        self.fill_options = options
+        colors = {fill_core.FOREGROUND: self.colors.foreground,
+                  fill_core.BACKGROUND: self.colors.background,
+                  fill_core.COLOR: options.color}
+        # Повторна заливка того самого виділення дає новий варіант, як у CS5
+        seed = int(np.random.default_rng().integers(0, 2**31))
+        with busy_cursor():
+            command = fill_core.fill_command(doc, options.use, colors.get(options.use),
+                                       options.opacity / 100, options.mode, options.preserve,
+                                       seed)
+        if command is not None:
+            canvas.history.push(command)
+        return dialog
 
     # --- меню «Шар» -------------------------------------------------------
 

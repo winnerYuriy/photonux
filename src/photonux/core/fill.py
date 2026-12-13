@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from PySide6.QtCore import QT_TRANSLATE_NOOP
+
 from photonux.core.commands import PatchCommand
 from photonux.core.compositor import composite_list
 from photonux.core.document import Document
@@ -124,11 +126,13 @@ def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int,
 
 
 def fill_selection(doc: Document, layer_index: int, selection, color, name: str,
-                   opacity: float = 1.0, mode: str = "normal") -> PatchCommand | None:
+                   opacity: float = 1.0, mode: str = "normal",
+                   preserve: bool = False) -> PatchCommand | None:
     """Залити виділення кольором (Alt/Ctrl+Backspace) або очистити (Delete, color=None).
 
     Без виділення — увесь шар. На «Фоні» й шарі із замком прозорості очищення
-    неможливе — викликач має передати фоновий колір.
+    неможливе — викликач має передати фоновий колір. preserve — «Зберегти
+    прозорість» вікна «Виконати заливку»: прозорість пікселів не змінюється.
     """
     layer = doc.layers[layer_index]
     if selection is None:
@@ -140,7 +144,81 @@ def fill_selection(doc: Document, layer_index: int, selection, color, name: str,
         alpha = selection.crop(x0, y0, x1, y1)
     before = layer.pixels[y0:y1, x0:x1].copy()
     after = np.empty_like(before)
-    keep_alpha = layer.is_background or layer.lock_transparency
+    keep_alpha = layer.is_background or layer.lock_transparency or preserve
     paint = np.zeros(3, np.float32) if color is None else np.array(color, np.float32) / 255.0
     apply_color(before, after, alpha * opacity, paint, mode, keep_alpha, erase=color is None)
     return PatchCommand(name, layer_index, x0, y0, before, after)
+
+
+# --- «Редагування → Виконати заливку…» (Shift+F5), як у CS5 ---------------------
+
+FILL_NAME = QT_TRANSLATE_NOOP("Commands", "Fill")
+CONTENT_AWARE_FILL_NAME = QT_TRANSLATE_NOOP("Commands", "Content-Aware Fill")
+
+# Що заливати («Використати»), у порядку CS5
+FOREGROUND = "foreground"
+BACKGROUND = "background"
+COLOR = "color"
+CONTENT_AWARE = "content_aware"
+PATTERN = "pattern"          # візерунків ще немає — пункт сірий
+HISTORY = "history"          # «Архівного пензля» ще немає — пункт сірий
+BLACK = "black"
+GRAY = "gray"
+WHITE = "white"
+FILL_USES = (FOREGROUND, BACKGROUND, COLOR, CONTENT_AWARE, PATTERN, HISTORY, BLACK, GRAY,
+             WHITE)
+FIXED_COLORS = {BLACK: (0, 0, 0), GRAY: (128, 128, 128), WHITE: (255, 255, 255)}
+
+
+def content_aware_patch(doc: Document, layer_index: int, selection, name: str,
+                        opacity: float = 1.0, mode: str = "normal", preserve: bool = False,
+                        seed: int = 0) -> PatchCommand | None:
+    """Заливка виділення «З урахуванням вмісту» на шарі layer_index (крок ще не виконано)."""
+    from photonux.core.content_aware import content_aware_window
+    from photonux.core.fade import faded
+
+    if selection is None:
+        return None
+    layer = doc.layers[layer_index]
+    hole_mask = selection.full_mask()
+    hole = hole_mask > 0
+    if not hole.any():
+        return None
+    x0, y0, w, h = selection.bounds()
+    wx, wy, window = content_aware_window(layer.pixels, hole, seed)
+    filled = window[y0 - wy:y0 - wy + h, x0 - wx:x0 - wx + w]
+    before = layer.pixels[y0:y0 + h, x0:x0 + w].copy()
+    after = faded(before, filled, opacity, mode)
+    if layer.is_background or layer.lock_transparency or preserve:
+        after[..., 3] = before[..., 3]
+    alpha = selection.crop(x0, y0, x0 + w, y0 + h)[..., None]
+    mixed = before + (after.astype(np.float32) - before) * alpha
+    after = np.clip(np.rint(mixed), 0, 255).astype(np.uint8)
+    return PatchCommand(name, layer_index, x0, y0, before, after)
+
+
+def fill_command(doc: Document, use: str, color=None, opacity: float = 1.0,
+                 mode: str = "normal", preserve: bool = False, seed: int = 0):
+    """Крок «Виконати заливку» для вибраного шару або маски (ще не виконаний).
+
+    color — колір для FOREGROUND/BACKGROUND/COLOR (RGB 0..255); для чорного,
+    50 % сірого й білого береться сам. None — заливати нічого."""
+    from photonux.core.mask import current_mask, gray_color, patch_for, proxy_for
+
+    on_mask = current_mask(doc) is not None
+    work = proxy_for(doc) if on_mask else doc
+    index = 0 if on_mask else doc.active
+    if use == CONTENT_AWARE:
+        patch = content_aware_patch(work, index, doc.selection, CONTENT_AWARE_FILL_NAME,
+                                    opacity, mode, preserve, seed)
+    else:
+        color = FIXED_COLORS.get(use, color)
+        if color is None:
+            return None
+        if on_mask:
+            color = gray_color(color)
+        patch = fill_selection(work, index, doc.selection, tuple(color), FILL_NAME,
+                               opacity, mode, preserve)
+    if patch is None:
+        return None
+    return patch_for(doc, patch) if on_mask else patch
