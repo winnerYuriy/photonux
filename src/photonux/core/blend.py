@@ -99,8 +99,58 @@ def _set_lum(c: np.ndarray, lum: np.ndarray) -> np.ndarray:
     return np.nan_to_num(c, nan=0.0)
 
 
+def _sat(c: np.ndarray) -> np.ndarray:
+    return c.max(axis=-1, keepdims=True) - c.min(axis=-1, keepdims=True)
+
+
+def _set_sat(c: np.ndarray, sat: np.ndarray) -> np.ndarray:
+    """Задати насиченість (max − min) кольору, зберігши порядок каналів (W3C SetSat)."""
+    low = c.min(axis=-1, keepdims=True)
+    spread = c.max(axis=-1, keepdims=True) - low
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = np.where(spread > 0, (c - low) * sat / spread, 0.0)
+    return out
+
+
+def _vivid_light(b: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """«Яскраве світло»: затемнення основи до 0.5 і освітлення понад 0.5."""
+    return np.where(s <= 0.5, _color_burn(b, 2 * s), _color_dodge(b, 2 * s - 1))
+
+
+def _divide(b: np.ndarray, s: np.ndarray) -> np.ndarray:
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.minimum(1.0, b / s)
+    return np.where(s <= 0, np.where(b > 0, 1.0, 0.0), r)
+
+
+def _darker_color(b: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """«Темніший колір»: увесь колір того, у кого менша яскравість."""
+    return np.where(_lum(s) < _lum(b), s, b)
+
+
+def _lighter_color(b: np.ndarray, s: np.ndarray) -> np.ndarray:
+    return np.where(_lum(s) > _lum(b), s, b)
+
+
 _FUNCTIONS = {
     "normal": lambda b, s: s,
+    # «Розчинення» змінює прозорість, а не колір (див. composite_over)
+    "dissolve": lambda b, s: s,
+    "linear_burn": lambda b, s: np.clip(b + s - 1, 0, 1),
+    "darker_color": _darker_color,
+    "linear_dodge": lambda b, s: np.minimum(1.0, b + s),
+    "lighter_color": _lighter_color,
+    "vivid_light": _vivid_light,
+    "linear_light": lambda b, s: np.clip(b + 2 * s - 1, 0, 1),
+    "pin_light": lambda b, s: np.where(s <= 0.5, np.minimum(b, 2 * s),
+                                       np.maximum(b, 2 * s - 1)),
+    "hard_mix": lambda b, s: np.where(b + s >= 1, 1.0, 0.0),
+    "exclusion": lambda b, s: b + s - 2 * b * s,
+    "subtract": lambda b, s: np.maximum(0.0, b - s),
+    "divide": _divide,
+    "hue": lambda b, s: _set_lum(_set_sat(s, _sat(b)), _lum(b)),
+    "saturation": lambda b, s: _set_lum(_set_sat(b, _sat(s)), _lum(b)),
+    "color": lambda b, s: _set_lum(s, _lum(b)),
     "darken": np.minimum,
     "multiply": lambda b, s: b * s,
     "color_burn": _color_burn,
@@ -114,7 +164,7 @@ _FUNCTIONS = {
     "luminosity": lambda b, s: _set_lum(b, _lum(s)),
 }
 
-# Режими, які вже працюють, у порядку CS5 (решта поки неактивні у списку)
+# Режими, які вже працюють, у порядку CS5 (з етапу 11 — усі 27)
 IMPLEMENTED: list[str] = [key for key, _ in BLEND_MODES if key in _FUNCTIONS]
 
 
@@ -128,13 +178,30 @@ def blend_rgb(mode: str, b: np.ndarray, s: np.ndarray) -> np.ndarray:
     return function(b, s).astype(np.float32, copy=False)
 
 
+def dissolve_alpha(src_a, noise: np.ndarray | None, shape) -> np.ndarray:
+    """«Розчинення», як у CS5: кожен піксель або повністю видно, або немає.
+    Імовірність, що піксель видно, дорівнює його прозорості.
+
+    noise — шум 0..1 тієї самої форми (висота × ширина × 1), прив'язаний до
+    місця на полотні (core.compositor), щоб візерунок не «мерехтів»; None —
+    шум з фіксованим зерном."""
+    if noise is None:
+        noise = np.random.default_rng(0).random((*shape[:2], 1), dtype=np.float32)
+    return (noise < src_a).astype(np.float32)
+
+
 def composite_over(dst_rgb: np.ndarray, dst_a: np.ndarray,
-                   src_rgb: np.ndarray, src_a: np.ndarray, mode: str) -> None:
+                   src_rgb: np.ndarray, src_a: np.ndarray, mode: str,
+                   noise: np.ndarray | None = None) -> None:
     """Накласти шар на основу на місці (змінює dst_rgb і dst_a).
 
     Кольори не помножені на прозорість; src_a уже враховує непрозорість шару.
     co = cs·as·(1−ab) + cb·ab·(1−as) + as·ab·B(cb, cs);  ao = as + ab·(1−as)
+    noise — шум для «Розчинення» (див. dissolve_alpha).
     """
+    if mode == "dissolve":
+        src_a = dissolve_alpha(src_a, noise, dst_rgb.shape)
+        mode = "normal"
     if mode == "normal":
         mixed = src_rgb
     else:
