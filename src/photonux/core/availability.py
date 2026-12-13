@@ -32,7 +32,7 @@ WHILE_BUSY = ("toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pix
 
 # Пункти, яким потрібен лише відкритий документ
 DOCUMENT = (
-    "close_document", "save_document_as", "print_document", "print_one_copy",
+    "close_document", "save_document_as", "print_document", "print_one_copy", "fill_dialog",
     "select_all",
     "levels", "curves", "brightness_contrast", "hue_saturation", "invert", "desaturate",
     "auto_tone", "auto_contrast", "auto_color",

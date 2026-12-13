@@ -391,7 +391,6 @@ class SpotHealingOptions(ToolOptions):
             group.addButton(button)
             self.row.addWidget(button)
             self.types[key] = button
-        self.types[CONTENT_AWARE].setEnabled(False)   # етап 9в
         self.sample_all = QCheckBox(self.tr("Sample All Layers"), self)
         self.sample_all.toggled.connect(lambda on: setattr(s, "spot_sample_all", on))
         self.row.addWidget(self.sample_all)
