@@ -256,3 +256,28 @@ def test_background_drops_transparency_lock(tmp_path):
     flip_layer_count(path)
     layer = open_file(path).layers[0]
     assert layer.is_background and not layer.lock_transparency
+
+
+def cmyk_with_transparent_layer(tmp_path):
+    """CMYK-файл: синій «Фон» і шар із чорною плашкою на прозорому. Під прозорими
+    пікселями шару лежать дані «без фарби» (білий) — як у файлах із CS5."""
+    psd = PSDImage.new("CMYK", (20, 12))
+    add(psd, Image.new("RGB", (20, 12), (60, 160, 230)), "bg")
+    layer = add(psd, Image.new("RGB", (10, 6), (255, 255, 255)), "text", left=5, top=3)
+    alpha = np.zeros((6, 10), np.uint8)
+    alpha[2:4, 2:8] = 255
+    for info, channel in zip(layer._record.channel_info, layer._channels):
+        if info.id == -1:
+            channel.set_data(alpha.tobytes(), 10, 6, 8)
+            info.length = len(channel.data) + 2
+    return save(psd, tmp_path)
+
+
+def test_cmyk_layer_keeps_transparency(tmp_path):
+    doc = open_file(cmyk_with_transparent_layer(tmp_path))
+    text = doc.layers[1].pixels
+    assert text[3, 5, 3] == 0                 # прозорий край шару, а не біла плашка
+    assert text[5, 7, 3] == 255               # сама «літера» непрозора
+    assert psdio.NOTE_MODE in doc.import_notes
+    composite = doc.composite()
+    assert tuple(composite[3, 5]) == tuple(composite[0, 0])   # під прозорим видно фон
