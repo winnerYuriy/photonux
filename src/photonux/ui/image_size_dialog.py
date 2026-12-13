@@ -109,8 +109,8 @@ class ImageSizeDialog(QDialog):
         grid.addWidget(self.doc_link, 0, 3, 2, 1)
 
         self.scale_styles = QCheckBox(self.tr("Scale Styles"), self)
+        self.scale_styles.setObjectName("scale_styles")
         self.scale_styles.setChecked(True)
-        self.scale_styles.setEnabled(False)   # стилів шарів ще немає
         self.constrain = QCheckBox(self.tr("Constrain Proportions"), self)
         self.constrain.setObjectName("constrain")
         self.constrain.setChecked(True)
@@ -189,6 +189,8 @@ class ImageSizeDialog(QDialog):
         self.px_height_unit.setEnabled(resample)
         self.method.setEnabled(resample)
         self.constrain.setEnabled(resample)
+        # Як у CS5: «Масштабувати стилі» — лише зі збереженням пропорцій
+        self.scale_styles.setEnabled(resample and self.constrain.isChecked())
         linked = self.constrain.isChecked() or not resample
         self.px_link.setVisible(linked and resample)
         self.doc_link.setVisible(linked)
@@ -280,7 +282,9 @@ class ImageSizeDialog(QDialog):
         w, h = max(1, round(self.w_px)), max(1, round(self.h_px))
         if (w, h) == (self.orig_w, self.orig_h) and self.resolution == self.doc.resolution:
             return None
-        return rs.ImageSizeCommand(w, h, self.resolution, self.method.currentData())
+        return rs.ImageSizeCommand(w, h, self.resolution, self.method.currentData(),
+                                   self.scale_styles.isChecked()
+                                   and self.scale_styles.isEnabled())
 
 
 EXTENSION_COLORS = [

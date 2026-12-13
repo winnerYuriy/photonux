@@ -104,18 +104,29 @@ class _WholeDocumentCommand(Command):
 
 
 class ImageSizeCommand(_WholeDocumentCommand):
-    """«Розмір зображення»: новий розмір у пікселях і роздільна здатність (пікс./дюйм)."""
+    """«Розмір зображення»: новий розмір у пікселях і роздільна здатність (пікс./дюйм).
+
+    scale_styles — «Масштабувати стилі»: відстані й розміри ефектів змінюються
+    в стільки ж разів, що й зображення (як у CS5)."""
 
     def __init__(self, width: int, height: int, resolution: float,
-                 method: str = BICUBIC) -> None:
+                 method: str = BICUBIC, scale_styles: bool = True) -> None:
         self.name = IMAGE_SIZE_NAME
         self.width, self.height = int(width), int(height)
         self.resolution = float(resolution)
         self.method = method
+        self.scale_styles = scale_styles
 
     def do(self, doc: Document) -> None:
         self._remember(doc)
+        self.styles_before = [layer.style for layer in doc.layers]
         w, h = self.width, self.height
+        if self.scale_styles and (w, h) != (doc.width, doc.height):
+            # Середнє з двох напрямків (при збереженні пропорцій — те саме число)
+            factor = ((w * h) / (doc.width * doc.height)) ** 0.5
+            for layer in doc.layers:
+                if layer.style is not None:
+                    layer.style = layer.style.scaled(factor)
         if (w, h) != (doc.width, doc.height):
             for layer in doc.layers:
                 layer.pixels = (empty_pixels(w, h) if not layer.has_pixels
@@ -133,6 +144,11 @@ class ImageSizeCommand(_WholeDocumentCommand):
                 doc.selection = Selection._finish(0, 0, full, w, h)
             doc.sync_size()
         doc.resolution = self.resolution
+
+    def undo(self, doc: Document) -> None:
+        super().undo(doc)
+        for layer, style in zip(doc.layers, self.styles_before):
+            layer.style = style
 
 
 def anchor_offset(old: int, new: int, position: int) -> int:

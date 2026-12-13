@@ -210,15 +210,19 @@ def cache_split(layers: list[Layer], active: int) -> int:
     return min(start, base) if base is not None else start
 
 
-def build_sources(layers: list[Layer], leaf, group_mask, lo: int = 0, hi: int | None = None):
+def build_sources(layers: list[Layer], leaf, group_mask, lo: int = 0, hi: int | None = None,
+                  wrap_group=None, noise=None):
     """Список джерел для core.blend.blend_stack з урахуванням груп і обтравлювання.
 
     leaf(layer)       — кортеж джерела для звичайного чи коригувального шару
-                        (пікселі або корекція, непрозорість, режим, маска);
-    group_mask(layer) — шматок маски групи або None.
+                        (пікселі або корекція, непрозорість, режим, маска) або
+                        StyledSource для шару зі стилем (етап 11);
+    group_mask(layer) — шматок маски групи або None;
+    wrap_group(index, source) — група зі стилем: обгорнути GroupSource у StyledSource;
+    noise(layer)      — шум «Розчинення» для групи в цьому режимі (або None).
     Сховані шари й групи (і обтравлені до схованої основи) пропускаються.
     """
-    from photonux.core.blend import ClipSource, GroupSource
+    from photonux.core.blend import ClipSource, GroupSource, StyledSource
 
     if hi is None:
         hi = len(layers)
@@ -231,9 +235,14 @@ def build_sources(layers: list[Layer], leaf, group_mask, lo: int = 0, hi: int | 
         k += 1
         if layer.is_group:
             if layer.visible and layer.opacity > 0:
-                inner = build_sources(layers, leaf, group_mask, subtree_start(layers, i), i)
-                out.append(GroupSource(inner, layer.opacity, layer.blend_mode,
-                                       group_mask(layer)))
+                inner = build_sources(layers, leaf, group_mask, subtree_start(layers, i), i,
+                                      wrap_group, noise)
+                source = GroupSource(inner, layer.opacity, layer.blend_mode,
+                                     group_mask(layer),
+                                     noise(layer) if noise is not None else None)
+                if wrap_group is not None:
+                    source = wrap_group(i, source)
+                out.append(source)
             continue
         # Обтравлені шари над цим (якщо він може бути основою)
         clipped = []
@@ -245,10 +254,14 @@ def build_sources(layers: list[Layer], leaf, group_mask, lo: int = 0, hi: int | 
         if not (layer.visible and layer.opacity > 0):
             continue  # схована основа ховає й обтравлені до неї шари (як у CS5)
         shown = [leaf(c) for c in clipped if c.visible and c.opacity > 0]
-        if shown:
-            out.append(ClipSource(leaf(layer), shown))
+        base = leaf(layer)
+        if shown and isinstance(base, StyledSource):
+            base.clipped = shown    # обтравлені шари лягають на вміст основи під її обведенням
+            out.append(base)
+        elif shown:
+            out.append(ClipSource(base, shown))
         else:
-            out.append(leaf(layer))
+            out.append(base)
     return out
 
 

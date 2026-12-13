@@ -42,6 +42,8 @@ from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.brush_presets import PresetList, parse_presets
+from photonux.core import style_commands as sc
+from photonux.core.style_library import StyleLibrary
 from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
@@ -65,6 +67,7 @@ from photonux.ui.quick_mask_dialog import QuickMaskDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.painting import ToolController
+from photonux.ui.styles_panel import StylesPanel
 from photonux.ui.swatches_panel import SwatchesPanel
 from photonux.ui.toolbox import ToolboxWidget, tool_name
 
@@ -73,8 +76,8 @@ PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
-LAYOUT_VERSION = 5  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»;
-# 4 — «Джерело клонування»; 5 — «Коригування»
+LAYOUT_VERSION = 6  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»;
+# 4 — «Джерело клонування»; 5 — «Коригування»; 6 — «Стилі»
 
 MAX_RECENT_FILES = 10
 
@@ -85,6 +88,8 @@ MASK_LINK = QT_TRANSLATE_NOOP("MainWindow", "&Link")
 MASK_UNLINK = QT_TRANSLATE_NOOP("MainWindow", "Unlin&k")
 
 # Пункти меню «Шар», що змінюють текст за вибраним (як у CS5)
+HIDE_EFFECTS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Hide All Effects")
+SHOW_EFFECTS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Show All Effects")
 DUPLICATE_LAYER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer")
 DUPLICATE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Group")
 DUPLICATE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layers")
@@ -229,6 +234,34 @@ MENUS = [
         (DELETE_LAYER_TEXT, None, "delete_layer"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Layer P&roperties..."), None, "layer_properties"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Layer St&yle"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Blending Options..."), None,
+             "layer_style:blending"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Drop Shadow..."), None, "layer_style:drop_shadow"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Inner Shadow..."), None,
+             "layer_style:inner_shadow"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Outer Glow..."), None, "layer_style:outer_glow"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Inner &Glow..."), None, "layer_style:inner_glow"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Bevel and Emboss..."), None, "layer_style:bevel"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Satin..."), None, "layer_style:satin"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Color Overlay..."), None,
+             "layer_style:color_overlay"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Gradient &Overlay..."), None,
+             "layer_style:gradient_overlay"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Pattern Overlay..."), None,
+             "layer_style:pattern_overlay"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Stro&ke..."), None, "layer_style:stroke"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Copy Layer Style"), None, "copy_layer_style"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Paste Layer Style"), None, "paste_layer_style"),
+            (QT_TRANSLATE_NOOP("MainWindow", "C&lear Layer Style"), None, "clear_layer_style"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "Global &Light..."), None, "global_light"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Create &Layer"), None, "create_layers"),
+            (HIDE_EFFECTS_TEXT, None, "toggle_all_effects"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Scale &Effects..."), None, "scale_effects"),
+        ]),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "New Fi&ll Layer"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Solid Color..."), None, None),
@@ -398,6 +431,7 @@ class MainWindow(QMainWindow):
         self._untitled_counter = 0
 
         self.menu_actions: dict[str, QAction] = {}
+        self.style_clipboard: dict | None = None   # «Копіювати стиль шару»
         self._build_central()
         self._build_options_bar()
         self._build_docks()
@@ -551,13 +585,26 @@ class MainWindow(QMainWindow):
             lambda ask: self.new_group_dialog() if ask else self.new_group())
         self.layers_panel.delete_requested.connect(self.delete_layer)
         self.layers_panel.properties_requested.connect(self.layer_properties)
+        self.layers_panel.style_requested.connect(self.layer_style_at)
+        self.layers_panel.style_moved.connect(self._style_moved)
         self.layers_dock = self._make_dock(
             "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
+        # «Стилі» — вкладка групи «Колір» / «Зразки», як у CS5
+        self.style_library = load_saved_styles()
+        self.style_library.add_listener(lambda: save_styles_setting(self.style_library))
+        self.styles_panel = StylesPanel(self.style_library)
+        self.styles_panel.apply_requested.connect(self.apply_style_preset)
+        self.styles_panel.clear_requested.connect(self.clear_layer_style)
+        self.styles_panel.new_requested.connect(self.new_style_from_layer)
+        self.styles_dock = self._make_dock(
+            "styles_dock", self.tr("Styles"), self.styles_panel, Qt.RightDockWidgetArea)
+        self.tabifyDockWidget(self.color_dock, self.styles_dock)
+        self.color_dock.raise_()
 
     def right_docks(self) -> list[QDockWidget]:
-        return [self.color_dock, self.swatches_dock, self.history_dock, self.brush_dock,
-                self.brush_presets_dock, self.clone_dock, self.adjustments_dock, self.masks_dock,
-                self.layers_dock]
+        return [self.color_dock, self.swatches_dock, self.styles_dock, self.history_dock,
+                self.brush_dock, self.brush_presets_dock, self.clone_dock, self.adjustments_dock,
+                self.masks_dock, self.layers_dock]
 
     def _show_dock(self, dock: QDockWidget) -> None:
         dock.show()
@@ -1998,6 +2045,179 @@ class MainWindow(QMainWindow):
         if props and lc.SetLayerPropsCommand.allowed(doc, doc.active, **props):
             self._run(lc.SetLayerPropsCommand(doc.active, **props))
 
+    # --- стилі шару (етап 11) ---------------------------------------------------
+
+    def layer_style(self, page: str = "blending") -> None:
+        """«Шар → Стиль шару → …»: вікно «Стиль шару» на сторінці page."""
+        doc = self._document()
+        if doc is not None:
+            self.layer_style_at(doc.active, page)
+
+    def ask_layer_style(self, layer, page: str, apply_preview, light):
+        """Показати вікно «Стиль шару»; (стиль, властивості, світло) або None."""
+        from photonux.ui.layer_style_dialog import LayerStyleDialog
+        dialog = LayerStyleDialog(layer, page, apply_preview, self.ask_color,
+                                  self.style_library, light, self)
+        self.layer_style_dialog = dialog
+        try:
+            if not self.exec_dialog(dialog):
+                return None
+            return dialog.result_style(), dialog.result_props(), tuple(dialog.light)
+        finally:
+            self.layer_style_dialog = None
+
+    def layer_style_at(self, index: int, page: str = "blending") -> None:
+        """Подвійне клацання по шару, кнопка fx чи пункт меню: вікно «Стиль шару»."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        doc = canvas.document
+        layer = doc.layers[index]
+        if not sc.can_have_style(layer) or (layer.lock_all and not layer.is_group):
+            return
+        if doc.active != index:
+            self.layers_panel.select_layer(index)
+        before = (layer.style, layer.opacity, layer.blend_mode, layer.fill_opacity,
+                  doc.global_angle, doc.global_altitude)
+
+        def restore() -> None:
+            (layer.style, layer.opacity, layer.blend_mode, layer.fill_opacity,
+             doc.global_angle, doc.global_altitude) = before
+
+        def apply_preview(style, props, light) -> None:
+            restore()
+            if style is not None:
+                layer.style = style
+                for key, value in props.items():
+                    setattr(layer, key, value)
+                doc.global_angle, doc.global_altitude = light
+            canvas.refresh()
+
+        answer = self.ask_layer_style(layer, page, apply_preview,
+                                      (doc.global_angle, doc.global_altitude))
+        restore()
+        canvas.refresh()
+        if answer is None:
+            return
+        style, props, light = answer
+        if light != (doc.global_angle, doc.global_altitude):
+            self._run(sc.GlobalLightCommand(*light))
+        changes = {"style": style}
+        for key, value in props.items():
+            if getattr(layer, key) != value:
+                changes[key] = value
+        if layer.style == style or (layer.style is None and style.is_empty()):
+            del changes["style"]
+        if changes:
+            self._run(sc.SetStyleCommand({index: changes}))
+
+    def copy_layer_style(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            self.style_clipboard = sc.copied_style(doc.layers[doc.active])
+            self.update_actions()
+
+    def paste_layer_style(self) -> None:
+        doc = self._document()
+        if doc is not None and self.style_clipboard is not None:
+            command = sc.paste_style(doc, doc.selected_indices(), self.style_clipboard)
+            if command.changes:
+                self._run(command)
+
+    def clear_layer_style(self) -> None:
+        doc = self._document()
+        if doc is not None:
+            command = sc.clear_style(doc, doc.selected_indices())
+            if command.changes:
+                self._run(command)
+
+    def global_light(self) -> None:
+        """«Глобальне освітлення…»: кут і висота для всіх ефектів документа."""
+        from photonux.ui.layer_style_dialog import GlobalLightDialog
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        doc = canvas.document
+        before = (doc.global_angle, doc.global_altitude)
+        dialog = GlobalLightDialog(*before, self)
+
+        def preview(angle, altitude) -> None:
+            doc.global_angle, doc.global_altitude = angle, altitude
+            canvas.refresh()
+        dialog.changed.connect(preview)
+        accepted = self.exec_dialog(dialog)
+        doc.global_angle, doc.global_altitude = before
+        canvas.refresh()
+        if accepted and dialog.values() != before:
+            self._run(sc.GlobalLightCommand(*dialog.values()))
+
+    def create_layers(self) -> None:
+        doc = self._document()
+        if doc is not None and sc.CreateLayersCommand.allowed(doc):
+            self._run(sc.CreateLayersCommand())
+
+    def toggle_all_effects(self) -> None:
+        doc = self._document()
+        if doc is not None and sc.any_effects(doc):
+            command = sc.show_all_effects(doc, sc.all_effects_hidden(doc))
+            if command.changes:
+                self._run(command)
+
+    def scale_effects(self) -> None:
+        from photonux.ui.layer_style_dialog import ScaleEffectsDialog
+        doc = self._document()
+        if doc is None:
+            return
+        dialog = ScaleEffectsDialog(self)
+        if self.exec_dialog(dialog) and dialog.scale.value() != 100:
+            command = sc.scale_effects(doc, doc.selected_indices(), dialog.scale.value() / 100)
+            if command.changes:
+                self._run(command)
+
+    def apply_style_preset(self, index: int, add: bool) -> None:
+        """Клацання в палітрі «Стилі» (Shift — додати до наявного)."""
+        doc = self._document()
+        if doc is None or not 0 <= index < len(self.style_library.styles):
+            return
+        preset = self.style_library.styles[index]
+        command = sc.apply_preset(doc, doc.selected_indices(), preset.style, add,
+                                  preset.blending)
+        if command.changes:
+            self._run(command)
+
+    def new_style_from_layer(self) -> None:
+        """«Новий стиль…» з палітри «Стилі»: стиль вибраного шару."""
+        from photonux.ui.layer_style_dialog import NewStyleDialog
+        from photonux.core.layer_style import LayerStyle
+        doc = self._document()
+        if doc is None:
+            return
+        layer = doc.layers[doc.active]
+        dialog = NewStyleDialog(self.style_library.next_name(), self)
+        if self.exec_dialog(dialog):
+            style = layer.style if layer.style is not None and dialog.effects.isChecked() \
+                else LayerStyle()
+            blending = {"opacity": layer.opacity, "blend_mode": layer.blend_mode,
+                        "fill_opacity": layer.fill_opacity} if dialog.blending.isChecked() \
+                else None
+            self.style_library.add(dialog.name.text().strip() or self.style_library.next_name(),
+                                   style, blending)
+
+    def _style_moved(self, source: int, target: int, copy: bool) -> None:
+        """Перетягування fx з шару на шар (Alt — копія) чи на кошик (target = -1)."""
+        doc = self._document()
+        if doc is None or doc.layers[source].style is None:
+            return
+        if target < 0:
+            self._run(sc.SetStyleCommand({source: {"style": None}}, sc.CLEAR_STYLE))
+            return
+        if target == source or not sc.can_have_style(doc.layers[target]):
+            return
+        changes = {target: {"style": doc.layers[source].style.copy()}}
+        if not copy:
+            changes[source] = {"style": None}
+        self._run(sc.SetStyleCommand(changes, sc.COPY_STYLE if copy else sc.MOVE_STYLE))
+
     def ask_lock_group(self):
         """Вікно «Заблокувати всі шари в групі»: (прозорість, усе) або None."""
         from photonux.ui.layer_properties_dialog import LockGroupDialog
@@ -2061,12 +2281,17 @@ class MainWindow(QMainWindow):
         controller = self.tool_controller
         busy = controller.transforming.active() or controller.cropping.active()
         states = action_states(EditorState(doc, history, self._clipboard_has_image(), busy,
-                                           last_filter=self.last_filter is not None))
+                                           last_filter=self.last_filter is not None,
+                                           style_clipboard=self.style_clipboard is not None))
         for name, action in self.menu_actions.items():
             action.setEnabled(states.get(name, True))
         self._update_undo_text(history)
         self._update_mask_texts(doc)
         self._update_layer_texts(doc)
+        self.menu_actions["toggle_all_effects"].setText(
+            tr(SHOW_EFFECTS_TEXT) if doc is not None and sc.all_effects_hidden(doc)
+            else tr(HIDE_EFFECTS_TEXT))
+        self.styles_panel.set_enabled_for_document(doc is not None)
         self._update_last_filter_text()
         for menu in self._menus:
             self._update_submenus(menu)
@@ -2250,6 +2475,21 @@ def load_saved_swatches() -> SwatchList:
 
 def save_swatches_setting(swatches: SwatchList) -> None:
     QSettings().setValue("swatches/list", swatches.to_json())
+
+
+def load_saved_styles() -> StyleLibrary:
+    """Набір палітри «Стилі» з налаштувань (або власний набір за замовчуванням)."""
+    text = QSettings().value("styles/library", "")
+    if text:
+        try:
+            return StyleLibrary.from_json(str(text))
+        except (ValueError, KeyError, TypeError):
+            pass
+    return StyleLibrary()
+
+
+def save_styles_setting(library: StyleLibrary) -> None:
+    QSettings().setValue("styles/library", library.to_json())
 
 
 def load_saved_presets() -> PresetList:
