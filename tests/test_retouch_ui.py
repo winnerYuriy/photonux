@@ -77,11 +77,10 @@ def test_options_bar_pages(window):
     sponge = bar.panels["sponge"]
     assert sponge.mode.currentData() == "desaturate"
     assert sponge.flow.value() == 50
-    # «Природна насиченість» — понад CS5, тому вимкнена
-    assert not sponge.vibrance.isChecked()
+    assert sponge.vibrance.isChecked()
     sharpen = bar.panels["sharpen"]
     assert sharpen.strength.value() == 50
-    assert not sharpen.extra.isChecked()      # «Захист деталей» — понад CS5
+    assert sharpen.extra.isChecked()          # «Захист деталей»
     assert not bar.panels["smudge"].extra.isChecked()   # «Малювання пальцем»
     modes = [bar.panels["blur"].mode.itemData(i) for i in range(bar.panels["blur"].mode.count())]
     assert modes == ["normal", "darken", "lighten", "hue", "saturation", "color", "luminosity"]

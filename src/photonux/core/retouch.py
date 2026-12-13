@@ -90,11 +90,10 @@ class RetouchOptions:
     exposure: float = 0.5
     protect_tones: bool = True
     sponge_mode: str = DESATURATE
-    # «Природна насиченість» і «Захист деталей» з'явилися після CS5 [понад CS5],
-    # тож за замовчуванням вимкнені — поведінка як у CS5
-    vibrance: bool = False
+    # «Природна насиченість» (з CS4) і «Захист деталей» (з CS5) у CS5 увімкнені
+    vibrance: bool = True
     strength: float = 0.5
-    protect_detail: bool = False
+    protect_detail: bool = True
     finger_painting: bool = False
     sample_all: bool = False
     foreground: tuple[int, int, int] = (0, 0, 0)
