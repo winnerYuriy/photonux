@@ -114,7 +114,8 @@ def test_background_layer(tmp_path):
     assert doc.layers[0].name == "Фон"
 
 
-def test_fill_opacity_note(tmp_path):
+def test_fill_opacity_kept_separately(tmp_path):
+    """Етап 11б: «Заливка» з PSD — окрема властивість шару, як у CS5."""
     psd = PSDImage.new("RGBA", (8, 8))
     add(psd, rgba(8, 8, (9, 9, 9, 255)), "Низ")
     top = add(psd, rgba(8, 8, (200, 9, 9, 255)), "Верх")
@@ -124,8 +125,9 @@ def test_fill_opacity_note(tmp_path):
     doc = open_file(save(psd, tmp_path))
     assert doc.layers[1].clipped                    # обтравлювання переноситься (етап 10б)
     assert psdio.NOTE_CLIPPING not in doc.import_notes
-    assert psdio.NOTE_FILL_OPACITY in doc.import_notes
-    assert doc.layers[1].opacity == pytest.approx(200 / 255 * 51 / 255)
+    assert doc.import_notes == []
+    assert doc.layers[1].opacity == pytest.approx(200 / 255)
+    assert doc.layers[1].fill_opacity == pytest.approx(51 / 255)
 
 
 def test_pixels_outside_canvas_cropped(tmp_path):
@@ -198,8 +200,7 @@ def test_open_extensions():
 def test_open_in_window_shows_notes(window, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
     psd = PSDImage.new("RGBA", (8, 8))
-    layer = add(psd, rgba(2, 2, (0, 255, 0, 255)), "Шар")
-    layer.tagged_blocks.set_data(psdio.Tag.BLEND_FILL_OPACITY, 51)
+    add(psd, rgba(4, 4, (0, 255, 0, 255)), "Шар", left=6, top=6)   # частково поза полотном
     path = save(psd, tmp_path)
     shown = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: shown.append(args[2]))
@@ -208,7 +209,7 @@ def test_open_in_window_shows_notes(window, tmp_path, monkeypatch):
     assert canvas.document.layers[0].name == "Шар"
     assert canvas.history.names() == ["Відкрити"]
     assert len(shown) == 1 and "t.psd" in shown[0]
-    assert "• Непрозорість заливки" in shown[0]
+    assert "• Пікселі за межами полотна обрізано." in shown[0]
 
 
 def test_open_plain_psd_no_notes(window, tmp_path, monkeypatch):
