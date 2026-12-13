@@ -29,10 +29,12 @@ from photonux.core.document import Document
 from photonux.core.adjust_layer import Adjustment
 from photonux.core.groups import is_valid
 from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
+from photonux.core.layer_style import LayerStyle
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 4  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
-# 4 — групи шарів, обтравлювальні маски й колір шару (етап 10)
+FORMAT_VERSION = 5  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
+# 4 — групи шарів, обтравлювальні маски й колір шару (етап 10),
+# 5 — стилі шару, «Заливка» і глобальне освітлення (етап 11)
 EXTENSION = ".pnx"
 
 
@@ -49,6 +51,7 @@ def save(doc: Document, path: Path) -> None:
         "height": doc.height,
         "resolution": doc.resolution,
         "active": doc.active,
+        "global_light": [doc.global_angle, doc.global_altitude],
         "layers": [],
     }
     # Спершу пишемо у тимчасовий файл, щоб при збої не зіпсувати старий
@@ -79,6 +82,10 @@ def save(doc: Document, path: Path) -> None:
                 info["expanded"] = layer.expanded
             if layer.is_adjustment:
                 info["adjustment"] = layer.adjustment.to_dict()
+            if layer.fill_opacity < 1.0:
+                info["fill_opacity"] = layer.fill_opacity
+            if layer.style is not None:
+                info["style"] = layer.style.to_dict()
             if layer.mask is not None:
                 mask_name = f"masks/{i}.png"
                 buf = io.BytesIO()
@@ -130,6 +137,10 @@ def load(path: Path) -> Document:
                     clipped=bool(info.get("clipped", False)),
                     color=c if (c := str(info.get("color", "none"))) in COLOR_KEYS else "none",
                 )
+                # Версія 5: стиль шару й «Заливка»
+                layer.fill_opacity = float(info.get("fill_opacity", 1.0))
+                if info.get("style"):
+                    layer.style = LayerStyle.from_dict(info["style"])
                 if adjustment is not None:
                     layer.adjustment = adjustment
                     layer.edit_mask = True   # на коригувальному шарі малюємо лише в маску
@@ -145,6 +156,9 @@ def load(path: Path) -> Document:
                 doc.layers.append(layer)
             if not is_valid(doc.layers):
                 raise FormatError("Файл пошкоджено: неправильна будова груп шарів")
+            light = meta.get("global_light")
+            if light:
+                doc.global_angle, doc.global_altitude = int(light[0]), int(light[1])
             doc.active = int(meta.get("active", len(doc.layers) - 1))
             doc.clamp_active()
             if "exif.bin" in z.namelist():
