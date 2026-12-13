@@ -22,7 +22,9 @@ from photonux.core import group_commands as gc
 from photonux.core import groups as gr
 from photonux.core import layer_commands as lc
 from photonux.core import mask as mk
+from photonux.core import style_commands as sc
 from photonux.core.fade import can_fade
+from photonux.core.layer_style import EFFECT_KEYS, NEEDS_STAGE_12
 
 # Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux»
 ALWAYS = ("new_document", "open_document", "close", "show_about")
@@ -67,13 +69,14 @@ class EditorState:
     doc — вибраний документ (None — жодного не відкрито); history — його «Історія»;
     clipboard_has_image — у буфері обміну є зображення; busy — триває вільне
     трансформування або рамка; last_filter — у цьому сеансі вже застосовано фільтр
-    (для Ctrl+F).
+    (для Ctrl+F); style_clipboard — скопійовано стиль шару («Вставити стиль шару»).
     """
     doc: object = None
     history: object = None
     clipboard_has_image: bool = False
     busy: bool = False
     last_filter: bool = False
+    style_clipboard: bool = False
 
 
 def action_states(state: EditorState) -> dict[str, bool]:
@@ -85,6 +88,7 @@ def action_states(state: EditorState) -> dict[str, bool]:
     doc, hist = state.doc, state.history
     if doc is None:
         result.update(_layer_states(None))
+        result.update(_style_states(None, False))
         result.update({name: False for name in _OTHER})
         return result
 
@@ -113,6 +117,7 @@ def action_states(state: EditorState) -> dict[str, bool]:
         "free_transform": not (layer.is_background and not has_sel),
     })
     result.update(_layer_states(doc))
+    result.update(_style_states(doc, state.style_clipboard))
 
     if state.busy:
         result = {name: name in WHILE_BUSY for name in result}
@@ -155,6 +160,39 @@ def _layer_states(doc) -> dict[str, bool]:
              "send_backward": "backward", "send_to_back": "back"}
     for name in ARRANGE:
         states[name] = not several and gc.arrange_plan(doc, plans[name]) is not None
+    return states
+
+
+# Підменю «Шар → Стиль шару» (етап 11)
+STYLE_PAGES = ("blending", *EFFECT_KEYS)
+_STYLE = (*(f"layer_style:{page}" for page in STYLE_PAGES), "copy_layer_style",
+          "paste_layer_style", "clear_layer_style", "global_light", "create_layers",
+          "toggle_all_effects", "scale_effects")
+
+
+def _style_states(doc, clipboard: bool) -> dict[str, bool]:
+    """«Шар → Стиль шару», як у CS5: вікно — для одного шару, що може мати стиль
+    (не «Фон» і не коригувальний шар); «Накладання градієнта» й «Візерунка» сірі
+    до етапу 12."""
+    if doc is None:
+        return {name: False for name in _STYLE}
+    selected = doc.selected_indices()
+    layer = doc.layers[doc.active]
+    single = len(selected) == 1 and sc.can_have_style(layer)
+    styled = [i for i in selected if doc.layers[i].style is not None]
+    states = {f"layer_style:{page}": single and page not in NEEDS_STAGE_12
+              for page in STYLE_PAGES}
+    states.update({
+        "copy_layer_style": len(selected) == 1 and layer.style is not None,
+        "paste_layer_style": clipboard and any(sc.can_have_style(doc.layers[i])
+                                               for i in selected),
+        "clear_layer_style": bool(styled) or any(doc.layers[i].fill_opacity < 1.0
+                                                 for i in selected),
+        "global_light": True,
+        "create_layers": len(selected) == 1 and sc.CreateLayersCommand.allowed(doc),
+        "toggle_all_effects": sc.any_effects(doc),
+        "scale_effects": any(doc.layers[i].style.has_effects for i in styled),
+    })
     return states
 
 
