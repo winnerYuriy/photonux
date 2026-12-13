@@ -27,6 +27,16 @@ from psd_tools.terminology import Unit
 from photonux.core.layer_style import (EFFECT_KEYS, LINEAR, LayerStyle, default_blend_if,
                                        default_params)
 
+# Ім'я класу в дескрипторі: Photoshop (і CS5) завжди пише один нульовий символ
+# (довжина 1), а не порожній рядок. З порожнім CS5 відмовляється читати .asl.
+CLASS_NAME = "\x00"
+
+
+def new_descriptor(class_id: bytes) -> Descriptor:
+    """Новий дескриптор з ім'ям класу, як його пише Photoshop."""
+    return Descriptor(name=CLASS_NAME, classID=class_id)
+
+
 # Режими накладання в дескрипторах (тип «BlnM»)
 DESCRIPTOR_MODES = {
     "normal": b"Nrml", "dissolve": b"Dslv", "darken": b"Drkn", "multiply": b"Mltp",
@@ -163,7 +173,7 @@ def _read_color(desc) -> tuple[int, int, int] | None:
 
 
 def _write_color(rgb) -> Descriptor:
-    desc = Descriptor(classID=b"RGBC")
+    desc = new_descriptor(b"RGBC")
     desc[b"Rd  "] = Double(float(rgb[0]))
     desc[b"Grn "] = Double(float(rgb[1]))
     desc[b"Bl  "] = Double(float(rgb[2]))
@@ -179,11 +189,11 @@ def _read_contour(desc):
 
 
 def _write_contour(points) -> Descriptor:
-    desc = Descriptor(classID=b"ShpC")
+    desc = new_descriptor(b"ShpC")
     desc[b"Nm  "] = String("Photonux\x00")
     curve = List()
     for x, y in points or LINEAR:
-        point = Descriptor(classID=b"CrPt")
+        point = new_descriptor(b"CrPt")
         point[b"Hrzn"] = Double(float(x))
         point[b"Vrtc"] = Double(float(y))
         curve.append(point)
@@ -365,7 +375,7 @@ def _byte_block(value) -> bytes:
 
 def effects_block(style: LayerStyle) -> bytes:
     """Блок «lfx2»: версія 0 і дескриптор з усіма доданими ефектами."""
-    root = DescriptorBlock2(version=0, classID=b"null")
+    root = DescriptorBlock2(version=0, name=CLASS_NAME, classID=b"null")
     fill_effects(root, style)
     out = io.BytesIO()
     root.write(out)
@@ -391,7 +401,7 @@ def _effect_descriptor(key: str, effect) -> Descriptor:
             return desc
         # Колірні поля, які Photonux дає змінювати, переписуємо поверх збереженого
     else:
-        desc = Descriptor(classID=EFFECT_TAGS[key])
+        desc = new_descriptor(EFFECT_TAGS[key])
         desc[b"enab"] = Bool(bool(effect.enabled))
     for name, tag, kind in FIELDS[key]:
         name = name or _CHOKE.get(key)

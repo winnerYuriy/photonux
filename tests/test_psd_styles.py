@@ -193,3 +193,18 @@ def test_layer_without_style_has_no_effect_blocks(tmp_path):
     psdio.save(shape_doc(), path)
     blocks = list(PSDImage.open(path))[1]._record.tagged_blocks
     assert blocks.get_data(Tag.OBJECT_BASED_EFFECTS_LAYER_INFO) is None
+
+
+def test_descriptor_class_names_like_photoshop(tmp_path):
+    """Photoshop пише ім'я класу кожного дескриптора як один нульовий символ."""
+    path = tmp_path / "names.psd"
+    psdio.save(shape_doc(every_effect()), path)
+    lfx2 = list(PSDImage.open(path))[1]._record.tagged_blocks.get_data(
+        Tag.OBJECT_BASED_EFFECTS_LAYER_INFO)
+    stack = [lfx2]
+    while stack:
+        desc = stack.pop()
+        assert desc.name == "\x00", desc.classID
+        for value in desc.values():
+            items = value if isinstance(value, list) else [value]
+            stack.extend(v for v in items if hasattr(v, "classID") and hasattr(v, "items"))

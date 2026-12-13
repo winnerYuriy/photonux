@@ -52,7 +52,10 @@ def _parse(fp) -> list[StylePreset]:
         (length,) = struct.unpack(">I", fp.read(4))
         start = fp.tell()
         presets.append(_read_style(fp))
-        fp.seek(start + length + (-length % 4))
+        # Photoshop включає доповнення до 4 байтів у довжину; старі файли Photonux
+        # писали його після — вирівнювання від початку файлу підходить для обох
+        end = start + length
+        fp.seek(end + (-end % 4))
     return presets
 
 
@@ -89,7 +92,10 @@ def save(path: Path, presets: list[StylePreset]) -> None:
     out += struct.pack(">I", len(presets))
     for preset in presets:
         body = _style_bytes(preset)
-        out += struct.pack(">I", len(body)) + body + b"\0" * (-len(body) % 4)
+        # Як у Photoshop: вирівнювання до 4 байтів від початку файлу,
+        # і доповнення входить у довжину стилю
+        body += b"\0" * (-(len(out) + 4 + len(body)) % 4)
+        out += struct.pack(">I", len(body)) + body
     tmp = Path(str(path) + ".tmp")
     tmp.write_bytes(out)
     tmp.replace(path)
@@ -102,17 +108,17 @@ def _descriptor_bytes(desc: Descriptor) -> bytes:
 
 
 def _style_bytes(preset: StylePreset) -> bytes:
-    head = Descriptor(classID=b"null")
+    head = ps.new_descriptor(b"null")
     head[b"Nm  "] = String(preset.name + "\x00")
     head[b"Idnt"] = String(str(uuid.uuid4()) + "\x00")
-    body = Descriptor(classID=b"Styl")
-    mode = Descriptor(classID=b"documentMode")
+    body = ps.new_descriptor(b"Styl")
+    mode = ps.new_descriptor(b"documentMode")
     body[b"documentMode"] = mode
-    effects = Descriptor(classID=b"Lefx")
+    effects = ps.new_descriptor(b"Lefx")
     ps.fill_effects(effects, preset.style)
     body[b"Lefx"] = effects
     if preset.blending:
-        options = Descriptor(classID=b"blendOptions")
+        options = ps.new_descriptor(b"blendOptions")
         options[b"Md  "] = Enumerated(b"BlnM", ps.DESCRIPTOR_MODES.get(
             preset.blending.get("blend_mode", "normal"), b"Nrml"))
         options[b"Opct"] = UnitFloat(unit=Unit.Percent,
