@@ -35,6 +35,7 @@ from photonux.ui.tool_options import blend_combo
 
 PREVIEW_DELAY_MS = 120   # перегляд на полотні — коли повзунок на мить зупинився
 SWATCH = 62              # зразок стилю праворуч
+LABEL_WIDTH = 140        # ширина підписів полів (українські назви довші)
 
 
 # --- маленькі віджети --------------------------------------------------------------
@@ -237,7 +238,7 @@ class SliderField(QWidget):
                  name: str, parent=None) -> None:
         super().__init__(parent)
         self.label = QLabel(label, self)
-        self.label.setMinimumWidth(96)
+        self.label.setMinimumWidth(LABEL_WIDTH)
         self.slider = QSlider(Qt.Horizontal, self)
         self.slider.setRange(low, min(high, 250) if unit == "px" and high > 250 else high)
         self.spin = QSpinBox(self)
@@ -439,7 +440,8 @@ class LayerStyleDialog(QDialog):
 
         self.list = QListWidget(self)
         self.list.setObjectName("style_list")
-        self.list.setFixedWidth(210)
+        self.list.setFixedWidth(275)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.pages = QStackedWidget(self)
         self._page_of: dict[str, int] = {}
         self._items: dict[str, QListWidgetItem] = {}
@@ -627,7 +629,7 @@ class LayerStyleDialog(QDialog):
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         text = QLabel(label, box)
-        text.setMinimumWidth(96)
+        text.setMinimumWidth(LABEL_WIDTH)
         row.addWidget(text)
         combo = blend_combo(box, painting=False)
         combo.setObjectName(name)
@@ -654,7 +656,7 @@ class LayerStyleDialog(QDialog):
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         text = QLabel(label, box)
-        text.setMinimumWidth(96)
+        text.setMinimumWidth(LABEL_WIDTH)
         dial = AngleDial(box)
         spin = QSpinBox(box)
         spin.setObjectName(name)
@@ -716,7 +718,7 @@ class LayerStyleDialog(QDialog):
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         text = QLabel(label, box)
-        text.setMinimumWidth(96)
+        text.setMinimumWidth(LABEL_WIDTH)
         combo = QComboBox(box)
         combo.setObjectName(name)
         for value, title in choices:
@@ -737,7 +739,7 @@ class LayerStyleDialog(QDialog):
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         text = QLabel(label, box)
-        text.setMinimumWidth(96)
+        text.setMinimumWidth(LABEL_WIDTH)
         row.addWidget(text)
         group = QButtonGroup(box)
         for value, title in choices:
@@ -869,7 +871,7 @@ class LayerStyleDialog(QDialog):
         mode_row = QHBoxLayout(mode_box)
         mode_row.setContentsMargins(0, 0, 0, 0)
         label = QLabel(self.tr("Blend Mode:"), mode_box)
-        label.setMinimumWidth(96)
+        label.setMinimumWidth(LABEL_WIDTH)
         combo = blend_combo(mode_box, painting=False)
         combo.setObjectName("blending_mode")
         if self.is_group:
@@ -916,7 +918,7 @@ class LayerStyleDialog(QDialog):
         knock_row = QHBoxLayout(knock)
         knock_row.setContentsMargins(0, 0, 0, 0)
         knock_label = QLabel(self.tr("Knockout:"), knock)
-        knock_label.setMinimumWidth(96)
+        knock_label.setMinimumWidth(LABEL_WIDTH)
         knock_combo = QComboBox(knock)
         knock_combo.setObjectName("knockout")
         for value, title in (("none", self.tr("None")), ("shallow", self.tr("Shallow")),
@@ -1120,7 +1122,7 @@ class LayerStyleDialog(QDialog):
             fl_row = QHBoxLayout(fill_line)
             fl_row.setContentsMargins(0, 0, 0, 0)
             label = QLabel(self.tr("Fill Type:"), fill_line)
-            label.setMinimumWidth(96)
+            label.setMinimumWidth(LABEL_WIDTH)
             fl_row.addWidget(label)
             fl_row.addWidget(fill_type)
             fl_row.addStretch(1)
@@ -1131,7 +1133,7 @@ class LayerStyleDialog(QDialog):
             cl_row = QHBoxLayout(color_line)
             cl_row.setContentsMargins(0, 0, 0, 0)
             clabel = QLabel(self.tr("Color:"), color_line)
-            clabel.setMinimumWidth(96)
+            clabel.setMinimumWidth(LABEL_WIDTH)
             cl_row.addWidget(clabel)
             cl_row.addWidget(swatch)
             cl_row.addStretch(1)
