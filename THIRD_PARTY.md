@@ -7,6 +7,10 @@
 перенесено з `psd_tools/composite/adjustments.py` бібліотеки
 [psd-tools](https://github.com/psd-tools/psd-tools) (коміт 62d8a13) і переписано без SciPy.
 
+Підсилення м'якого краю перед «Розмахом» тіні й світіння (`SPREAD_GAIN = 128` у
+`src/photonux/core/effects.py`) взято з `psd_tools/composite/effects.py` (psd-tools 1.28,
+стала `_SPREAD_GAIN`, підібрана там за файлами Photoshop).
+
 ```
 Copyright (c) 2019 Kota Yamaguchi
 
