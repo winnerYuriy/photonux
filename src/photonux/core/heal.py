@@ -33,7 +33,7 @@ RED_EYE_NAME = QT_TRANSLATE_NOOP("Commands", "Red Eye Removal")
 # «Тип» точкового відновлювального пензля
 PROXIMITY = "proximity"        # «Відповідність наближення»
 TEXTURE = "texture"            # «Створення текстури»
-CONTENT_AWARE = "content_aware"  # «З урахуванням вмісту» — етап 9в, поки неактивний
+CONTENT_AWARE = "content_aware"  # «З урахуванням вмісту» (етап 9в)
 
 # «Латка»
 PATCH_SOURCE = "source"
@@ -216,7 +216,8 @@ class SpotHealStroke(Stroke):
     Під час мазка видно темний слід. Після відпускання кнопки джерело
     шукається поруч: «Відповідність наближення» — ділянка навколо, що
     найкраще підходить до краю плями; «Створення текстури» — фактура,
-    складена зі шматочків довкола. Далі ділянка «зшивається» з оточенням.
+    складена зі шматочків довкола; «З урахуванням вмісту» — пляма заповнюється
+    фактурою з околиці (content_aware.py). Далі ділянка «зшивається» з оточенням.
     image — зведені шари («Зразок з усіх шарів»), None — сам шар.
     """
 
@@ -253,6 +254,9 @@ class SpotHealStroke(Stroke):
         target = rgb[y0:y1, x0:x1].astype(np.float32)
         if self.kind == TEXTURE:
             source = texture_source(rgb, (x0, y0, x1, y1), region, self.rng)
+        elif self.kind == CONTENT_AWARE:
+            source = content_aware_source(rgb, (x0, y0, x1, y1), region,
+                                          int(self.rng.integers(0, 2**31)))
         else:
             source = proximity_source(rgb, (x0, y0, x1, y1), region)
         if source is None:
@@ -321,6 +325,17 @@ def texture_source(rgb: np.ndarray, rect, region: np.ndarray, rng) -> np.ndarray
             # Колір кожного квадратика вирівнюємо до спільного — шви між ними м'якші
             out[by:by + bh, bx:bx + bw] = piece - piece.mean(axis=(0, 1))
     return out + rgb[y0:y1, x0:x1][~region].mean(axis=0) if (~region).any() else out + 128
+
+
+def content_aware_source(rgb: np.ndarray, rect, region: np.ndarray, seed: int) -> np.ndarray:
+    """«З урахуванням вмісту» (етап 9в): пляма заповнюється фактурою з околиці."""
+    from photonux.core.content_aware import content_aware_window
+
+    x0, y0, x1, y1 = rect
+    hole = np.zeros(rgb.shape[:2], bool)
+    hole[y0:y1, x0:x1] = region
+    wx, wy, window = content_aware_window(rgb, hole, seed)
+    return window[y0 - wy:y1 - wy, x0 - wx:x1 - wx].astype(np.float32)
 
 
 # --- латка --------------------------------------------------------------------------------

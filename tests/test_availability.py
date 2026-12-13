@@ -154,3 +154,10 @@ def test_filters_last_filter_and_fade():
     hist.undo()
     assert not states(doc, hist)["fade"]
     assert not states(doc, hist, busy=True)["apply_filter:blur"]
+
+
+def test_fill_dialog_needs_document():
+    assert not states()["fill_dialog"]
+    doc, hist = make()
+    assert states(doc, hist)["fill_dialog"]
+    assert not states(doc, hist, busy=True)["fill_dialog"]
