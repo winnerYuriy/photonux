@@ -18,7 +18,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTransfo
 
 from photonux.core.clone import SAMPLE_CURRENT, SAMPLE_CURRENT_BELOW, CloneStroke, \
     gray_image, sample_image
-from photonux.core.compositor import composite_list
+from photonux.core.compositor import composite_list, doc_light
 from photonux.core.heal import HealStroke
 from photonux.core.mask import MaskStroke, current_mask
 
@@ -107,7 +107,8 @@ class CloneHandler:
         if sample == SAMPLE_CURRENT:
             return None
         if sample == SAMPLE_CURRENT_BELOW:
-            return composite_list(doc.layers[:doc.active + 1], doc.width, doc.height)
+            return composite_list(doc.layers[:doc.active + 1], doc.width, doc.height,
+                                  light=doc_light(doc))
         return np.array(doc.composite(), copy=True)
 
     # --- що малювати поверх полотна -------------------------------------------

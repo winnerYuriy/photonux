@@ -14,7 +14,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 from photonux.core import groups as gr
 from photonux.core.commands import Command
-from photonux.core.compositor import composite_list
+from photonux.core.compositor import composite_list, doc_light
 from photonux.core.document import Document
 from photonux.core.layer import Layer, background_name, copy_name, layer_name
 from photonux.core.mask import apply_mask_to_pixels, effective_mask
@@ -135,7 +135,7 @@ class SetLayerPropsCommand(Command):
     """
 
     PROPS = ("visible", "opacity", "blend_mode", "name", "lock_transparency", "lock_all",
-             "color")
+             "color", "fill_opacity")
     # Що можна змінювати у фону та в шарі із замком «усе»
     BACKGROUND_PROPS = {"visible", "name", "color"}
     LOCKED_PROPS = {"visible", "name", "lock_all", "color"}
@@ -156,6 +156,8 @@ class SetLayerPropsCommand(Command):
                     else QT_TRANSLATE_NOOP("Commands", "Hide Layer"))
         if "opacity" in props:
             return QT_TRANSLATE_NOOP("Commands", "Opacity Change")
+        if "fill_opacity" in props:
+            return QT_TRANSLATE_NOOP("Commands", "Fill Opacity Change")
         if "blend_mode" in props:
             return QT_TRANSLATE_NOOP("Commands", "Blending Change")
         if "name" in props:
@@ -242,6 +244,9 @@ class MergeDownCommand(Command):
         mask = effective_mask(lower)
         if mask is not None:
             base.pixels = apply_mask_to_pixels(lower.pixels, mask)
+        # Стиль нижнього шару «запікається» в результат, як у CS5
+        self.lower_style = (lower.style, lower.fill_opacity)
+        base.style, base.fill_opacity = lower.style, lower.fill_opacity
         upper = self.upper
         if upper.clipped and lower.clipped:
             # Обидва обтравлені до тієї самої основи: верхній — як звичайний
@@ -253,7 +258,10 @@ class MergeDownCommand(Command):
         for key, value in upper.mask_props().items():
             setattr(upper_flat, key, value)
         upper_flat.mask_revision = upper.mask_revision
-        lower.pixels = composite_list([base, upper_flat], doc.width, doc.height)
+        upper_flat.style, upper_flat.fill_opacity = upper.style, upper.fill_opacity
+        lower.pixels = composite_list([base, upper_flat], doc.width, doc.height,
+                                      light=doc_light(doc))
+        lower.style, lower.fill_opacity = None, 1.0
         lower.mask = None
         lower.edit_mask = False
         lower.touch_mask()
@@ -263,6 +271,7 @@ class MergeDownCommand(Command):
         i = doc.active
         lower = doc.layers[i]
         lower.pixels = self.lower_pixels
+        lower.style, lower.fill_opacity = self.lower_style
         lower.mask, props, lower.edit_mask = self.lower_mask
         for key, value in props.items():
             setattr(lower, key, value)
@@ -313,7 +322,8 @@ class MergeVisibleCommand(_ReplaceAllCommand):
         else:
             target = visible[-1]
         old = doc.layers[target]
-        merged = Layer(old.name, composite_list(doc.layers, doc.width, doc.height),
+        merged = Layer(old.name, composite_list(doc.layers, doc.width, doc.height,
+                                                light=doc_light(doc)),
                        is_background=old.is_background)
         layers, active = [], 0
         # Групи зникають; сховані шари лишаються як є (на верхньому рівні)
@@ -349,7 +359,8 @@ class FlattenCommand(_ReplaceAllCommand):
     name = QT_TRANSLATE_NOOP("Commands", "Flatten Image")
 
     def _new_layers(self, doc):
-        pixels = flatten_pixels(composite_list(doc.layers, doc.width, doc.height))
+        pixels = flatten_pixels(composite_list(doc.layers, doc.width, doc.height,
+                                               light=doc_light(doc)))
         return [Layer(background_name(), pixels, is_background=True)], 0
 
 

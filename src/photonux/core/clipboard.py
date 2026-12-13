@@ -17,7 +17,7 @@ import numpy as np
 from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 from photonux.core.commands import Command
-from photonux.core.compositor import composite_list
+from photonux.core.compositor import composite_list, doc_light
 from photonux.core.document import Document
 from photonux.core.layer import Layer, layer_name
 from photonux.core.layer_commands import next_layer_number
@@ -39,7 +39,7 @@ def selected_pixels(pixels: np.ndarray, selection) -> tuple[np.ndarray, int, int
 
 def merged_pixels(doc: Document) -> np.ndarray:
     """Видимі шари, зведені в одне RGBA (для «Скопіювати зведене»)."""
-    return composite_list(doc.layers, doc.width, doc.height)
+    return composite_list(doc.layers, doc.width, doc.height, light=doc_light(doc))
 
 
 def remove_selected(pixels: np.ndarray, selection, keep_alpha: bool,
