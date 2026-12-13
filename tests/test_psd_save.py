@@ -205,12 +205,13 @@ def test_cancel_maximize_dialog_cancels_save(window, tmp_path, monkeypatch):
 
 
 def test_overwrite_opened_psd_with_notes_asks(window, tmp_path, monkeypatch):
-    from psd_tools.api.layers import Group, PixelLayer
+    from psd_tools.api.layers import PixelLayer
+    from psd_tools.constants import Tag
     psd = PSDImage.new("RGBA", (8, 8))
-    group = Group.new(psd, "g")
     layer = PixelLayer.frompil(Image.new("RGBA", (2, 2), (0, 255, 0, 255)), psd, "a", 0, 0)
-    group.append(layer)
-    path = tmp_path / "з групою.psd"
+    psd.append(layer)
+    layer.tagged_blocks.set_data(Tag.BLEND_FILL_OPACITY, 51)   # «Заливка» < 100 % — є повідомлення
+    path = tmp_path / "із заливкою.psd"
     psd.save(path)
     from PySide6.QtWidgets import QMessageBox
     monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
@@ -219,7 +220,7 @@ def test_overwrite_opened_psd_with_notes_asks(window, tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(window, "confirm_lossy_save", lambda name: asked.append(name) or False)
     assert not window.save_document()
-    assert asked == ["з групою.psd"] and path.read_bytes() == before
+    assert asked == ["із заливкою.psd"] and path.read_bytes() == before
     # Інше ім'я — без питання; після збереження попередження більше не потрібне
     other = tmp_path / "інший.psd"
     assert window.save_document_as(other)
