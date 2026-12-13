@@ -65,6 +65,10 @@ class Layer:
     expanded — група розгорнута в палітрі «Шари» (трикутник);
     clipped  — шар обтравлено до шару нижче (обтравлювальна маска, Alt+Ctrl+G);
     color    — колір рядка в палітрі («Властивості шару» → «Колір»), ключ із COLORS.
+
+    Стилі шару (етап 11):
+    fill_opacity — «Заливка» (0..1): непрозорість вмісту без ефектів;
+    style        — core.layer_style.LayerStyle (ефекти й «Параметри накладання») або None.
     """
 
     name: str
@@ -89,6 +93,8 @@ class Layer:
     expanded: bool = True
     clipped: bool = False
     color: str = "none"
+    fill_opacity: float = 1.0
+    style: object = field(default=None, compare=False, repr=False)
     # Лічильник змін пікселів «на місці» (для кешу зведення); не зберігається у файл
     revision: int = field(default=0, compare=False)
     # Лічильник змін маски «на місці» (для кешу розтушованої маски)
@@ -111,6 +117,12 @@ class Layer:
         rect — змінений прямокутник (x, y, ширина, висота); None — увесь шар.
         """
         self.revision += 1
+        # Журнал останніх змін — для кешів, яким треба знати, де саме змінилося
+        # (ефекти шару й групи перемальовуються лише навколо мазка)
+        log = self.__dict__.setdefault("_touch_log", [])
+        log.append((self.revision, rect))
+        if len(log) > 256:
+            del log[:len(log) - 256]
         if len(self.dirty) > 1000:
             self.dirty[:] = [None]  # забагато дрібних змін — оновимо все
         self.dirty.append(rect)
@@ -158,6 +170,9 @@ class Layer:
             layer.adjustment = self.adjustment.copy()
         for key in STRUCTURE_PROPS:
             setattr(layer, key, getattr(self, key))
+        layer.fill_opacity = self.fill_opacity
+        if self.style is not None:
+            layer.style = self.style.copy()
         return layer
 
 
