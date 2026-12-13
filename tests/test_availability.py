@@ -167,3 +167,38 @@ def test_fill_dialog_needs_document():
     doc, hist = make()
     assert states(doc, hist)["fill_dialog"]
     assert not states(doc, hist, busy=True)["fill_dialog"]
+
+
+def _with_style(doc, index=1):
+    from photonux.core.layer_style import LayerStyle
+    style = LayerStyle()
+    effect = style.effects["drop_shadow"]
+    effect.enabled = effect.present = True
+    style.touch()
+    doc.layers[index].style = style
+
+
+def test_layer_style_rules():
+    # Без документа — усе сіре
+    result = states()
+    assert not result["layer_style:blending"] and not result["global_light"]
+    doc, hist = make(2)
+    result = action_states(EditorState(doc, hist))
+    # Звичайний шар без стилю: вікно є, копіювати / очищати / масштабувати нічого
+    assert result["layer_style:drop_shadow"] and result["layer_style:stroke"]
+    assert not result["layer_style:gradient_overlay"]      # етап 12
+    assert not result["layer_style:pattern_overlay"]
+    assert not result["copy_layer_style"] and not result["clear_layer_style"]
+    assert not result["scale_effects"] and not result["create_layers"]
+    assert not result["toggle_all_effects"] and not result["paste_layer_style"]
+    assert result["global_light"]
+    _with_style(doc)
+    result = action_states(EditorState(doc, hist, style_clipboard=True))
+    for name in ("copy_layer_style", "paste_layer_style", "clear_layer_style",
+                 "scale_effects", "create_layers", "toggle_all_effects"):
+        assert result[name], name
+    # «Фон»: стилю не буває, як у CS5
+    doc.select_layers([0])
+    result = action_states(EditorState(doc, hist, style_clipboard=True))
+    assert not result["layer_style:blending"] and not result["paste_layer_style"]
+    assert result["toggle_all_effects"]   # ефекти в документі є

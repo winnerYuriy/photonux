@@ -106,3 +106,34 @@ def test_anchor_offset():
     assert rs.anchor_offset(40, 60, 0) == 0
     assert rs.anchor_offset(40, 60, 1) == 10
     assert rs.anchor_offset(40, 60, 2) == 20
+
+
+def _styled(doc):
+    from photonux.core.layer_style import LayerStyle
+    style = LayerStyle()
+    shadow = style.effects["drop_shadow"]
+    shadow.enabled = shadow.present = True
+    shadow.params["distance"] = 10
+    shadow.params["size"] = 6
+    style.touch()
+    doc.layers[1].style = style
+    return style
+
+
+def test_image_size_scales_styles():
+    """«Масштабувати стилі» (як у CS5): ефекти ростуть разом із зображенням."""
+    doc, hist = doc_with_layer()
+    original = _styled(doc)
+    hist.push(rs.ImageSizeCommand(80, 40, 72.0, scale_styles=True))
+    params = doc.layers[1].style.effects["drop_shadow"].params
+    assert (params["distance"], params["size"]) == (20, 12)
+    hist.undo()
+    assert doc.layers[1].style == original
+    assert doc.layers[1].style.effects["drop_shadow"].params["distance"] == 10
+
+
+def test_image_size_without_scale_styles_keeps_effects():
+    doc, hist = doc_with_layer()
+    _styled(doc)
+    hist.push(rs.ImageSizeCommand(80, 40, 72.0, scale_styles=False))
+    assert doc.layers[1].style.effects["drop_shadow"].params["distance"] == 10

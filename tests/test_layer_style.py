@@ -351,3 +351,28 @@ def test_every_effect_draws_something(key):
     params = {} if key == "bevel" else {"opacity": 100, "mode": "normal"}
     out = composite(make_doc(with_effect(square_layer(), key, **params)))
     assert not np.array_equal(out, plain)
+
+
+def test_eyedropper_sees_layer_effects():
+    """Піпетка «Усі шари» бере колір зведеного зображення — разом з ефектами."""
+    from photonux.core.document import Document
+    from photonux.core.layer import Layer
+    from photonux.core.layer_style import LayerStyle
+    from photonux.core.sample import sample_color
+
+    base = np.full((40, 40, 4), 255, np.uint8)
+    doc = Document.from_pixels("a.png", base)
+    pixels = np.zeros((40, 40, 4), np.uint8)
+    pixels[10:20, 10:20] = (0, 0, 255, 255)
+    layer = Layer("A", pixels)
+    style = LayerStyle()
+    overlay = style.effects["color_overlay"]
+    overlay.enabled = overlay.present = True
+    overlay.params["color"] = (255, 0, 0)
+    overlay.params["mode"] = "normal"
+    overlay.params["opacity"] = 100
+    style.touch()
+    layer.style = style
+    doc.layers.append(layer)
+    assert sample_color(doc, 15, 15) == (255, 0, 0)
+    assert sample_color(doc, 30, 30) == (255, 255, 255)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from photonux.core.blend import blend_stack
+from photonux.core.compositor import composite_region, doc_light
 from photonux.core.document import Document
 
 # Розмір зразка, як у CS5: ключ → бік квадрата в пікселях
@@ -21,9 +21,8 @@ def sample_color(doc: Document, x: int, y: int, size: str = "point",
     x0, y0 = max(0, x - half), max(0, y - half)
     x1, y1 = min(doc.width, x + half + 1), min(doc.height, y + half + 1)
     if all_layers:
-        sources = [(layer.pixels[y0:y1, x0:x1], layer.opacity, layer.blend_mode)
-                   for layer in doc.layers if layer.visible and layer.opacity > 0]
-        area = blend_stack(sources, None, (y1 - y0, x1 - x0))
+        # Зведене зображення клаптика: маски, групи, коригувальні шари, ефекти
+        area = composite_region(doc.layers, slice(y0, y1), slice(x0, x1), doc_light(doc))
     else:
         area = doc.layers[doc.active].pixels[y0:y1, x0:x1]
     weight = area[..., 3].astype(np.float64)
