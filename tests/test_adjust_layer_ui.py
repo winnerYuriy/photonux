@@ -125,7 +125,7 @@ def test_new_layer_dialog_values(window):
 
     dialog = NewLayerDialog("Криві 1", window)
     assert dialog.name.text() == "Криві 1"
-    assert not dialog.clip.isEnabled()
+    assert dialog.clip.isEnabled()          # обтравлювальні маски є з етапу 10
     dialog.name.setText("Тест")
     dialog.mode.setCurrentIndex(dialog.mode.findData("screen"))
     dialog.opacity.setValue(40)

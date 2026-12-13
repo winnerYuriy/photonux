@@ -75,10 +75,12 @@ class MoveCommand(Command):
 
 def blocked_reason(doc: Document, index: int, selection) -> str | None:
     """Чому не можна пересунути: "locked", "hidden", "empty" або None."""
+    from photonux.core import groups as gr
+
     layer = doc.layers[index]
-    if layer.lock_all or (layer.is_background and selection is None):
+    if gr.is_locked(doc.layers, index) or (layer.is_background and selection is None):
         return "locked"
-    if not layer.visible:
+    if not gr.is_shown(doc.layers, index):
         return "hidden"
     return None
 
@@ -190,13 +192,21 @@ class Mover:
         self.layer.touch()
 
 
-def auto_select_layer(doc: Document, x: int, y: int) -> int | None:
-    """«Автовибір шару»: верхній видимий шар, що має непрозорий піксель у (x, y)."""
+def auto_select_layer(doc: Document, x: int, y: int, target: str = "layer") -> int | None:
+    """«Автовибір»: верхній видимий шар, що має непрозорий піксель у (x, y).
+
+    target "group" — як у CS5, вибрати верхню групу, у якій лежить цей шар
+    (шар поза групами вибирається сам)."""
+    from photonux.core import groups as gr
+
     if not (0 <= x < doc.width and 0 <= y < doc.height):
         return None
     for i in range(len(doc.layers) - 1, -1, -1):
         layer = doc.layers[i]
-        if layer.visible and layer.pixels[y, x, 3] > 0:
+        if layer.has_pixels and gr.is_shown(doc.layers, i) and layer.pixels[y, x, 3] > 0:
+            if target == "group":
+                chain = gr.ancestors(doc.layers, i)
+                return chain[-1] if chain else i
             return i
     return None
 

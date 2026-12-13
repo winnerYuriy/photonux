@@ -55,6 +55,16 @@ class Layer:
     mask_density — «Щільність» з палітри «Маски» (0..1), mask_feather — «Розтушовка», пікселі;
     mask_default — значення маски за межами полотна (255 — «Показати все», 0 — «Приховати все»);
     edit_mask    — малюємо по масці, а не по шару (вибрано мініатюру маски).
+
+    Групи шарів (етап 10). Список шарів документа лишається простим (як у PSD):
+    група — окремий «шар» без пікселів, а її вміст — шари одразу під нею,
+    у яких depth більший. Наприклад (знизу вгору): «Фон» (0), «Шар 1» (1),
+    «Шар 2» (1), «Група 1» (0) — «Шар 1» і «Шар 2» лежать у «Групі 1».
+    is_group — це група (папка);
+    depth    — рівень вкладеності: 0 — верхній рівень, 1 — у групі, 2 — у вкладеній…;
+    expanded — група розгорнута в палітрі «Шари» (трикутник);
+    clipped  — шар обтравлено до шару нижче (обтравлювальна маска, Alt+Ctrl+G);
+    color    — колір рядка в палітрі («Властивості шару» → «Колір»), ключ із COLORS.
     """
 
     name: str
@@ -74,6 +84,11 @@ class Layer:
     edit_mask: bool = False
     # Коригувальний шар (етап 8): core.adjust_layer.Adjustment; None — звичайний шар
     adjustment: object = field(default=None, compare=False, repr=False)
+    is_group: bool = False
+    depth: int = 0
+    expanded: bool = True
+    clipped: bool = False
+    color: str = "none"
     # Лічильник змін пікселів «на місці» (для кешу зведення); не зберігається у файл
     revision: int = field(default=0, compare=False)
     # Лічильник змін маски «на місці» (для кешу розтушованої маски)
@@ -123,9 +138,14 @@ class Layer:
     def is_adjustment(self) -> bool:
         return self.adjustment is not None
 
+    @property
+    def has_pixels(self) -> bool:
+        """Шар має власні пікселі (у коригувального шару й групи їх немає)."""
+        return self.adjustment is None and not self.is_group
+
     def copy(self) -> "Layer":
-        # У коригувального шару «пікселі» — порожній масив лише для читання: не копіюємо
-        pixels = self.pixels if self.is_adjustment else self.pixels.copy()
+        # У коригувального шару й групи «пікселі» — порожній масив лише для читання
+        pixels = self.pixels if not self.has_pixels else self.pixels.copy()
         layer = Layer(self.name, pixels, self.visible, self.opacity,
                       self.blend_mode, self.is_background, self.lock_transparency,
                       self.lock_all)
@@ -136,6 +156,8 @@ class Layer:
         layer.edit_mask = self.edit_mask
         if self.adjustment is not None:
             layer.adjustment = self.adjustment.copy()
+        for key in STRUCTURE_PROPS:
+            setattr(layer, key, getattr(self, key))
         return layer
 
 
@@ -146,6 +168,24 @@ def mark_raw_dirty(owner, rect) -> None:
     if len(pending) > 1000:
         pending[:] = [None]
     pending.append(rect)
+
+
+# Властивості груп і обтравлювання, що копіюються разом із шаром
+STRUCTURE_PROPS = ("is_group", "depth", "expanded", "clipped", "color")
+
+# Кольори рядків палітри «Шари», як у CS5 («Властивості шару» → «Колір»):
+# ключ, назва (контекст перекладу "Layers") і колір позначки
+COLORS = [
+    ("none", QT_TRANSLATE_NOOP("Layers", "None"), None),
+    ("red", QT_TRANSLATE_NOOP("Layers", "Red"), "#c84a4a"),
+    ("orange", QT_TRANSLATE_NOOP("Layers", "Orange"), "#d0803a"),
+    ("yellow", QT_TRANSLATE_NOOP("Layers", "Yellow"), "#c9b43c"),
+    ("green", QT_TRANSLATE_NOOP("Layers", "Green"), "#5c9e4e"),
+    ("blue", QT_TRANSLATE_NOOP("Layers", "Blue"), "#4f78b8"),
+    ("violet", QT_TRANSLATE_NOOP("Layers", "Violet"), "#8a62b0"),
+    ("gray", QT_TRANSLATE_NOOP("Layers", "Gray"), "#8a8a8a"),
+]
+COLOR_KEYS = [key for key, _, _ in COLORS]
 
 
 # Властивості маски, що зберігаються у файл і копіюються разом із шаром

@@ -249,7 +249,8 @@ class ApplyMaskCommand(Command):
         layer = doc.layers[doc.active if index is None else index]
         # У коригувального шару пікселів немає — маску застосувати нікуди (як у CS5)
         return (layer.mask is not None and not layer.lock_all
-                and getattr(layer, "adjustment", None) is None)
+                and getattr(layer, "adjustment", None) is None
+                and not getattr(layer, "is_group", False))
 
     def do(self, doc: Document) -> None:
         index = doc.active if self.index is None else self.index

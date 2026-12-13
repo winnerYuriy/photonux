@@ -12,7 +12,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill
 from photonux.core.mask import MaskStroke, current_mask, gray_color, patch_for, proxy_for
-from photonux.core.mask_tools import move_blocked, new_mover
+from photonux.core.mask_tools import items_move_blocked, new_items_mover
 from photonux.core.move import auto_select_layer
 from photonux.core.selection import SelectCommand, snap_45
 from photonux.core.sample import sample_color
@@ -242,18 +242,21 @@ class ToolController:
 
     def _new_mover(self, canvas):
         doc = canvas.document
-        reason = move_blocked(doc, doc.active, doc.selection)
+        # Вибрано кілька шарів чи групу — рухаються всі разом (як у CS5)
+        indices = doc.selected_indices()
+        reason = items_move_blocked(doc, indices, doc.selection)
         if reason is not None:
             self.window.show_error(self.window.layer_blocked_text(reason))
             return None
-        return new_mover(doc, doc.active, doc.selection, self.window.colors.background)
+        return new_items_mover(doc, indices, doc.selection, self.window.colors.background)
 
     def _start_move(self, canvas, x: float, y: float, auto_toggle: bool) -> None:
         doc = canvas.document
         self._move_start = (x, y)
         auto = self.window.tool_settings.auto_select_layer != auto_toggle
         if auto and doc.selection is None:
-            index = auto_select_layer(doc, int(math.floor(x)), int(math.floor(y)))
+            index = auto_select_layer(doc, int(math.floor(x)), int(math.floor(y)),
+                                      self.window.tool_settings.auto_select_target)
             if index is not None and index != doc.active:
                 self.window.layers_panel.select_layer(index)
         self.mover = self._new_mover(canvas)

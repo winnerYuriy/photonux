@@ -216,13 +216,16 @@ class NewAdjustmentLayerCommand(Command):
                                     self.blend_mode)
             if self.settings is not None:
                 self.layer.adjustment.set_settings(self.settings.copy())
-        doc.layers.insert(doc.active + 1, self.layer)
-        doc.active += 1
+        from photonux.core.groups import place_new_layer
+
+        self.old_picked = list(doc.picked)
+        place_new_layer(doc, self.layer)
         doc.selection = None
 
     def undo(self, doc: Document) -> None:
         del doc.layers[doc.active]
         doc.active = self.old_active
+        doc.picked = self.old_picked
         doc.selection = self.old_selection
 
 

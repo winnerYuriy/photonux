@@ -74,6 +74,7 @@ class ToolSettings:
     style_width: float = 1.0
     style_height: float = 1.0
     auto_select_layer: bool = False  # «Автовибір шару» інструмента «Переміщення»
+    auto_select_target: str = "layer"  # що вибирати: "layer" — шар, "group" — групу
     # «Рамка»: ширина й висота (0 — не задано), роздільна здатність, «екран» поза рамкою
     crop_width: int = 0
     crop_height: int = 0

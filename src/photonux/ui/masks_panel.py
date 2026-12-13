@@ -166,7 +166,7 @@ class MasksPanel(QWidget):
         self.density.setValue(round(density * 100))
         self.feather_slider.setValue(round(feather * 10))
         self.feather.setValue(feather)
-        self.apply.setEnabled(has_mask and not layer.lock_all)
+        self.apply.setEnabled(has_mask and mk.ApplyMaskCommand.allowed(self.canvas.document))
         self._updating = False
 
     # --- дії ---------------------------------------------------------------

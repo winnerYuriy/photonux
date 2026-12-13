@@ -127,10 +127,16 @@ def test_layer_rules():
     assert result["layer_from_background"] is True
     hist.push(lc.NewLayerCommand())
     result = states(doc, hist)
-    for name in ("delete_layer", "merge_down", "flatten_image", "bring_forward",
-                 "mask_reveal_all"):
+    for name in ("delete_layer", "merge_down", "flatten_image", "mask_reveal_all"):
         assert result[name] is True, name
     assert result["mask_reveal_selection"] is False
+    # Як у CS5: верхній шар вище не підняти, а нижче «Фону» не опустити
+    for name in ("bring_forward", "bring_to_front", "send_backward", "send_to_back"):
+        assert result[name] is False, name
+    hist.push(lc.NewLayerCommand())
+    result = states(doc, hist)
+    assert result["send_backward"] and result["send_to_back"]
+    assert not result["bring_forward"]
 
 
 def test_busy_transform_leaves_only_undo_view_and_exit():

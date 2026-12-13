@@ -740,7 +740,9 @@ class MoveOptions(ToolOptions):
         self.target = QComboBox(self)
         self.target.addItem(self.tr("Layer"), "layer")
         self.target.addItem(self.tr("Group"), "group")
-        self.target.model().item(1).setEnabled(False)  # групи шарів — пізніше
+        self.target.setObjectName("auto_select_target")
+        self.target.activated.connect(
+            lambda i: setattr(self.settings, "auto_select_target", self.target.itemData(i)))
         self.row.addWidget(self.target)
         self.transform_controls = QCheckBox(self.tr("Show Transform Controls"), self)
         self.transform_controls.setEnabled(False)       # рамка трансформування — Ctrl+T
@@ -748,6 +750,8 @@ class MoveOptions(ToolOptions):
 
     def refresh(self) -> None:
         _set_check(self.auto_select, self.settings.auto_select_layer)
+        index = self.target.findData(self.settings.auto_select_target)
+        self.target.setCurrentIndex(max(0, index))
 
 
 class CropOptions(ToolOptions):

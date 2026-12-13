@@ -51,8 +51,8 @@ def _combine(commands: list) -> Command | None:
 def _mask_layer_view(doc: Document, index: int, selection) -> tuple[bool, bool]:
     """(рухати шар, рухати маску) для переміщення чи трансформування."""
     layer = doc.layers[index]
-    if layer.is_adjustment:
-        # У коригувального шару немає пікселів — рухається лише маска
+    if not layer.has_pixels:
+        # У коригувального шару й групи немає пікселів — рухається лише маска
         return False, layer.mask is not None
     on_mask = editing_mask(doc, index)
     if selection is not None:
@@ -187,17 +187,20 @@ def move_blocked(doc: Document, index: int, selection) -> str | None:
     """Чому не можна пересунути: "locked", "hidden", "not_editable" або None."""
     from photonux.core.move import blocked_reason
 
+    from photonux.core import groups as gr
+
     layer = doc.layers[index]
-    if layer.is_adjustment:
+    locked, shown = gr.is_locked(doc.layers, index), gr.is_shown(doc.layers, index)
+    if not layer.has_pixels:
         # Коригувальний шар: рухається лише маска (якщо вона є)
         if layer.mask is None:
             return "not_editable"
-        return "locked" if layer.lock_all else ("hidden" if not layer.visible else None)
+        return "locked" if locked else ("hidden" if not shown else None)
     if editing_mask(doc, index) and not (layer.mask_linked and selection is None):
         # Маска «Фону» не буває, тож перевіряємо лише замки й видимість
-        if layer.lock_all:
+        if locked:
             return "locked"
-        if not layer.visible:
+        if not shown:
             return "hidden"
         return None
     return blocked_reason(doc, index, selection)
@@ -295,16 +298,114 @@ def transform_blocked(doc: Document, index: int, selection) -> str | None:
     """Чому не можна трансформувати: "locked", "hidden", "not_editable" або None."""
     from photonux.core.transform import can_transform
 
+    from photonux.core import groups as gr
+
     layer = doc.layers[index]
-    if layer.is_adjustment:
+    locked, shown = gr.is_locked(doc.layers, index), gr.is_shown(doc.layers, index)
+    if not layer.has_pixels:
         # Коригувальний шар: рухається лише маска (якщо вона є)
         if layer.mask is None:
             return "not_editable"
-        return "locked" if layer.lock_all else ("hidden" if not layer.visible else None)
+        return "locked" if locked else ("hidden" if not shown else None)
     if editing_mask(doc, index) and not (layer.mask_linked and selection is None):
-        if layer.lock_all:
+        if locked:
             return "locked"
-        if not layer.visible:
+        if not shown:
             return "hidden"
         return None
     return can_transform(doc, index, selection)
+
+
+# --- кілька шарів і групи (етап 10) ------------------------------------------------
+
+def _single(doc: Document, indices) -> bool:
+    return list(indices) == [doc.active] and not doc.layers[doc.active].is_group
+
+
+def items_blocked(doc: Document, indices, selection, single_check) -> str | None:
+    """Чому не можна пересунути чи трансформувати вибрані шари або групу."""
+    from photonux.core import groups as gr
+
+    if _single(doc, indices):
+        return single_check(doc, doc.active, selection)
+    targets = gr.move_targets(doc.layers, indices)
+    if not targets:
+        return "not_editable"
+    for i in targets:
+        layer = doc.layers[i]
+        if gr.is_locked(doc.layers, i) or (layer.is_background and selection is None):
+            return "locked"
+    items = gr.selected_items(doc.layers, indices)
+    if not any(gr.is_shown(doc.layers, i) for i in items):
+        return "hidden"
+    return None
+
+
+def items_move_blocked(doc: Document, indices, selection) -> str | None:
+    return items_blocked(doc, indices, selection, move_blocked)
+
+
+def items_transform_blocked(doc: Document, indices, selection) -> str | None:
+    return items_blocked(doc, indices, selection, transform_blocked)
+
+
+def new_items_mover(doc: Document, indices, selection, background_color=(255, 255, 255)):
+    """Переміщення вибраних шарів (групи — з усім умістом) однаковим зсувом."""
+    from photonux.core import groups as gr
+
+    if _single(doc, indices):
+        return new_mover(doc, doc.active, selection, background_color)
+    movers = [new_mover(doc, i, selection, background_color)
+              for i in gr.move_targets(doc.layers, indices)]
+    return movers[0] if len(movers) == 1 else GroupMover(movers)
+
+
+class MultiTransformer:
+    """Вільне трансформування кількох шарів однією рамкою (група, вибір кількох)."""
+
+    def __init__(self, parts: list, doc: Document) -> None:
+        from photonux.core.move import over_uint8
+        from photonux.core.transform import TransformBox
+
+        self.parts = parts
+        pixel_parts = [p for p in parts if not isinstance(p, MaskTransformer)]
+        filled = [p for p in pixel_parts if p.floating[..., 3].any()]
+        rects = [(*p.origin, p.floating.shape[1], p.floating.shape[0]) for p in filled]
+        if not rects:
+            rects = [p.box.source for p in parts[:1]] or [(0, 0, doc.width, doc.height)]
+        x0 = min(r[0] for r in rects)
+        y0 = min(r[1] for r in rects)
+        x1 = max(r[0] + r[2] for r in rects)
+        y1 = max(r[1] + r[3] for r in rects)
+        self.origin = (int(x0), int(y0))
+        self.box = TransformBox((x0, y0, x1 - x0, y1 - y0))
+        for part in parts:
+            part.box = self.box
+        # Що показати під час трансформування: плаваючі частини шарів одна над одною
+        preview = np.zeros((int(y1 - y0), int(x1 - x0), 4), np.uint8)
+        for part in filled:
+            ox, oy = part.origin[0] - self.origin[0], part.origin[1] - self.origin[1]
+            h, w = part.floating.shape[:2]
+            over_uint8(preview[oy:oy + h, ox:ox + w], part.floating)
+        self.floating = preview
+
+    def cancel(self) -> None:
+        for part in reversed(self.parts):
+            part.cancel()
+
+    def finish(self, name: str = TRANSFORM_NAME):
+        if self.box.is_identity():
+            self.cancel()
+            return None
+        return _combine([part.finish(name) for part in self.parts])
+
+
+def new_items_transformer(doc: Document, indices, selection, background_color=(255, 255, 255)):
+    """Вільне трансформування (Ctrl+T) вибраних шарів чи групи з усім умістом."""
+    from photonux.core import groups as gr
+
+    if _single(doc, indices):
+        return new_transformer(doc, doc.active, selection, background_color)
+    parts = [new_transformer(doc, i, selection, background_color)
+             for i in gr.move_targets(doc.layers, indices)]
+    return MultiTransformer(parts, doc)

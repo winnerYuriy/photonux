@@ -118,7 +118,7 @@ class ImageSizeCommand(_WholeDocumentCommand):
         w, h = self.width, self.height
         if (w, h) != (doc.width, doc.height):
             for layer in doc.layers:
-                layer.pixels = (empty_pixels(w, h) if layer.is_adjustment
+                layer.pixels = (empty_pixels(w, h) if not layer.has_pixels
                                 else resize_pixels(layer.pixels, w, h, self.method))
                 if layer.mask is not None:
                     layer.mask = resize_gray(layer.mask, w, h, self.method)
@@ -165,7 +165,7 @@ class CanvasSizeCommand(_WholeDocumentCommand):
         x, y, w, h = self.rect(doc)
         for layer in doc.layers:
             fill = (*self.color, 255) if layer.is_background else (0, 0, 0, 0)
-            layer.pixels = (empty_pixels(w, h) if layer.is_adjustment
+            layer.pixels = (empty_pixels(w, h) if not layer.has_pixels
                             else crop_pixels(layer.pixels, x, y, w, h, fill))
             if layer.mask is not None:
                 layer.mask = crop_pixels(layer.mask, x, y, w, h, layer.mask_default)
