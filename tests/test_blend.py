@@ -118,3 +118,11 @@ def test_dissolve_makes_pixels_fully_visible_or_hidden():
     values = np.unique(rgb[..., 0])
     assert set(values.tolist()) <= {0.0, 1.0}
     assert 0.2 < rgb[..., 0].mean() < 0.4
+
+
+def test_position_noise_negative_coordinates():
+    """Ефект за межами полотна (від'ємні координати) — без переповнення, той самий шум."""
+    from photonux.core.blend import position_noise
+    whole = position_noise(-5, -3, 10, 8)
+    part = position_noise(0, 0, 5, 5)
+    assert np.array_equal(whole[5:, 3:], part)
