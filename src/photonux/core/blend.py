@@ -445,9 +445,35 @@ def _content_of(content, shape) -> tuple[np.ndarray, np.ndarray]:
     return c_rgb, _alpha_of(1.0, mask, pixels[..., 3:4])
 
 
-def _piece_over(rgb, alpha, piece, weight=None, atop: bool = False) -> None:
+def _piece_over(rgb, alpha, piece, weight=None, atop: bool = False,
+                dense: bool = False) -> None:
     _place, a8, color, mode, opacity = piece
-    if not a8.any():
+    if dense:
+        a = a8[..., None].astype(np.float32) * np.float32(opacity / 255)
+        if weight is not None:
+            a *= weight
+        src = np.empty(rgb.shape, np.float32)
+        src[...] = np.array(color, np.float32) / 255
+        if atop:
+            _atop_arrays(rgb, alpha, src, a, mode)
+        else:
+            composite_over(rgb, alpha, src, a, mode)
+        return
+    where = a8 > 0
+    count = int(np.count_nonzero(where))
+    if count == 0:
+        return
+    if count < where.size // 3:
+        # Ефект займає малу частину шматка (обведення, тінь біля краю): рахуємо лише
+        # ці пікселі — на фото 24 Мп це в рази швидше
+        sub_rgb = rgb[where]
+        sub_a = alpha[where]
+        sub_w = None if weight is None or not isinstance(weight, np.ndarray) \
+            else weight[where]
+        _piece_over(sub_rgb, sub_a, (_place, a8[where], color, mode, opacity),
+                    sub_w if weight is not None else None, atop, dense=True)
+        rgb[where] = sub_rgb
+        alpha[where] = sub_a
         return
     a = a8[..., None].astype(np.float32)
     a *= np.float32(opacity / 255)
