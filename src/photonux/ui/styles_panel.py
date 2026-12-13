@@ -71,6 +71,8 @@ class StylesPanel(QWidget):
     apply_requested = Signal(int, bool)
     clear_requested = Signal()
     new_requested = Signal()
+    # Файли .asl: "load", "save", "replace" (вікна вибору файла — у головному вікні)
+    file_requested = Signal(str)
 
     def __init__(self, library, parent=None) -> None:
         super().__init__(parent)
@@ -134,6 +136,10 @@ class StylesPanel(QWidget):
                                           lambda: self.grid.set_list_mode(True))
         menu.addSeparator()
         menu.addAction(self.tr("Reset Styles..."), self.library.reset)
+        menu.addAction(self.tr("Load Styles..."), lambda: self.file_requested.emit("load"))
+        menu.addAction(self.tr("Save Styles..."), lambda: self.file_requested.emit("save"))
+        menu.addAction(self.tr("Replace Styles..."),
+                       lambda: self.file_requested.emit("replace"))
         return menu
 
     def _context_menu(self, pos) -> None:

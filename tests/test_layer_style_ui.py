@@ -197,3 +197,30 @@ def test_layer_style_dialog_opens_and_previews(window, qtbot):
     style = dialog.result_style()
     assert style.effects["drop_shadow"].enabled
     dialog.reject()
+
+
+def test_styles_files_save_load_replace(window, tmp_path):
+    path = tmp_path / "набір.asl"
+    library = window.style_library
+    count = len(library.styles)
+    window.ask_styles_path = lambda save: path
+    window.styles_file("save")
+    assert path.exists()
+    window.styles_file("load")
+    assert len(library.styles) == 2 * count
+    window.styles_file("replace")
+    assert len(library.styles) == count
+    assert [p.name for p in library.styles] == [p.name for p in library.styles[:count]]
+
+
+def test_styles_file_error_is_reported(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    bad = tmp_path / "bad.asl"
+    bad.write_bytes(b"nope")
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: shown.append(a[2]))
+    window.ask_styles_path = lambda save: bad
+    count = len(window.style_library.styles)
+    window.styles_file("load")
+    assert shown and "bad.asl" in shown[0]
+    assert len(window.style_library.styles) == count

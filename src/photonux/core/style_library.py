@@ -111,6 +111,16 @@ class StyleLibrary:
         self.styles[index].name = name
         self._notify()
 
+    def extend(self, presets) -> None:
+        """«Завантажити стилі…»: додати стилі з файлу в кінець набору."""
+        self.styles.extend(presets)
+        self._notify()
+
+    def replace(self, presets) -> None:
+        """«Замінити стилі…»: набір — лише стилі з файлу."""
+        self.styles = list(presets)
+        self._notify()
+
     def reset(self) -> None:
         """«Відновити стилі»: набір за замовчуванням."""
         self.styles = default_presets()

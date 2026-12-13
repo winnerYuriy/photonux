@@ -212,25 +212,33 @@ def read_style(tagged_blocks) -> tuple[LayerStyle | None, list[str]]:
     if lfx2 is None:
         lfx2 = tagged_blocks.get_data(Tag.OBJECT_BASED_EFFECTS_LAYER_INFO_V1)
     if lfx2 is not None:
-        style.visible = bool(_value(lfx2.get(b"masterFXSwitch", True)))
-        for key in EFFECT_KEYS:
-            desc = lfx2.get(EFFECT_TAGS[key])
-            multi = lfx2.get(MULTI_TAGS.get(key, b""))
-            if desc is None and multi:
-                desc = multi[0]
-            if desc is None or not hasattr(desc, "get"):
-                continue
-            effect = style.effects[key]
-            effect.present = bool(_value(desc.get(b"present", True)))
-            effect.enabled = bool(_value(desc.get(b"enab", True))) and effect.present
-            if not effect.present:
-                continue
-            effect.params = _read_params(key, desc)
-            if _RAW in effect.params and effect.enabled:
-                unsupported.append(key)
+        unsupported = read_effects(lfx2, style)
     _read_blending(tagged_blocks, style)
     style.touch()
     return (None if style.is_empty() else style), unsupported
+
+
+def read_effects(lfx, style: LayerStyle) -> list[str]:
+    """Ефекти з дескриптора («lfx2» у PSD, «Lefx» у .asl) у style.
+    Повертає ключі ефектів, яких Photonux ще не малює."""
+    unsupported = []
+    style.visible = bool(_value(lfx.get(b"masterFXSwitch", True)))
+    for key in EFFECT_KEYS:
+        desc = lfx.get(EFFECT_TAGS[key])
+        multi = lfx.get(MULTI_TAGS.get(key, b""))
+        if desc is None and multi:
+            desc = multi[0]
+        if desc is None or not hasattr(desc, "get"):
+            continue
+        effect = style.effects[key]
+        effect.present = bool(_value(desc.get(b"present", True)))
+        effect.enabled = bool(_value(desc.get(b"enab", True))) and effect.present
+        if not effect.present:
+            continue
+        effect.params = _read_params(key, desc)
+        if _RAW in effect.params and effect.enabled:
+            unsupported.append(key)
+    return unsupported
 
 
 def _read_params(key: str, desc) -> dict:
@@ -358,15 +366,20 @@ def _byte_block(value) -> bytes:
 def effects_block(style: LayerStyle) -> bytes:
     """Блок «lfx2»: версія 0 і дескриптор з усіма доданими ефектами."""
     root = DescriptorBlock2(version=0, classID=b"null")
+    fill_effects(root, style)
+    out = io.BytesIO()
+    root.write(out)
+    return out.getvalue()
+
+
+def fill_effects(root, style: LayerStyle) -> None:
+    """Записати в дескриптор root масштаб, головний перемикач і додані ефекти."""
     root[b"Scl "] = UnitFloat(unit=Unit.Percent, value=100.0)
     root[b"masterFXSwitch"] = Bool(bool(style.visible))
     for key in WRITE_ORDER:
         effect = style.effects[key]
         if effect.present:
             root[EFFECT_TAGS[key]] = _effect_descriptor(key, effect)
-    out = io.BytesIO()
-    root.write(out)
-    return out.getvalue()
 
 
 def _effect_descriptor(key: str, effect) -> Descriptor:
