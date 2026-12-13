@@ -770,25 +770,9 @@ class SelectionOptions(ToolOptions):
     OPS = ["new", "add", "subtract", "intersect"]
 
     def build(self) -> None:
-        from PySide6.QtWidgets import QButtonGroup, QDoubleSpinBox, QPushButton
-        from photonux.ui.icons import icon
+        from PySide6.QtWidgets import QDoubleSpinBox, QPushButton
         s = self.settings
-        tips = [self.tr("New selection"), self.tr("Add to selection"),
-                self.tr("Subtract from selection"), self.tr("Intersect with selection")]
-        self.op_group = QButtonGroup(self)
-        self.op_buttons = {}
-        ops_row = QHBoxLayout()
-        ops_row.setSpacing(0)
-        for op, tip in zip(self.OPS, tips):
-            button = QToolButton(self)
-            button.setIcon(icon("sel_" + op))
-            button.setCheckable(True)
-            button.setToolTip(tip)
-            button.clicked.connect(lambda _=False, o=op: setattr(s, "selection_op", o))
-            self.op_group.addButton(button)
-            self.op_buttons[op] = button
-            ops_row.addWidget(button)
-        self.row.addLayout(ops_row)
+        self._build_ops()
         self._label(self.tr("Feather:"))
         self.feather = QDoubleSpinBox(self)
         self.feather.setRange(0, 250)
@@ -823,6 +807,28 @@ class SelectionOptions(ToolOptions):
         refine.setEnabled(False)  # з'явиться разом із масками
         self.row.addWidget(refine)
 
+    def _build_ops(self) -> None:
+        """Кнопки способу поєднання: нове, додати, відняти, перетин."""
+        from PySide6.QtWidgets import QButtonGroup
+        from photonux.ui.icons import icon
+        s = self.settings
+        tips = [self.tr("New selection"), self.tr("Add to selection"),
+                self.tr("Subtract from selection"), self.tr("Intersect with selection")]
+        self.op_group = QButtonGroup(self)
+        self.op_buttons = {}
+        ops_row = QHBoxLayout()
+        ops_row.setSpacing(0)
+        for op, tip in zip(self.OPS, tips):
+            button = QToolButton(self)
+            button.setIcon(icon("sel_" + op))
+            button.setCheckable(True)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _=False, o=op: setattr(s, "selection_op", o))
+            self.op_group.addButton(button)
+            self.op_buttons[op] = button
+            ops_row.addWidget(button)
+        self.row.addLayout(ops_row)
+
     def _style_chosen(self, index: int) -> None:
         s = self.settings
         s.marquee_style = self.style.itemData(index)
@@ -851,6 +857,43 @@ class SelectionOptions(ToolOptions):
                 widget.setEnabled(fields)
             self.width_label.setEnabled(fields)
             self.height_label.setEnabled(fields)
+
+
+class WandOptions(SelectionOptions):
+    """Чарівна паличка: спосіб поєднання, допуск, згладжування, суміжні пікселі,
+    «Зразок з усіх шарів», «Уточнити край…» (сіра), як у CS5."""
+
+    def build(self) -> None:
+        from PySide6.QtWidgets import QPushButton
+        wand = self.settings.wand
+        self._build_ops()
+        self._label(self.tr("Tolerance:"))
+        self.tolerance = QSpinBox(self)
+        self.tolerance.setRange(0, 255)
+        self.tolerance.setKeyboardTracking(False)
+        self.tolerance.valueChanged.connect(lambda v: setattr(wand, "tolerance", v))
+        self.row.addWidget(self.tolerance)
+        self.anti_alias = QCheckBox(self.tr("Anti-alias"), self)
+        self.anti_alias.toggled.connect(lambda on: setattr(wand, "anti_alias", on))
+        self.contiguous = QCheckBox(self.tr("Contiguous"), self)
+        self.contiguous.toggled.connect(lambda on: setattr(wand, "contiguous", on))
+        self.sample_all = QCheckBox(self.tr("Sample All Layers"), self)
+        self.sample_all.toggled.connect(lambda on: setattr(wand, "sample_all", on))
+        for check in (self.anti_alias, self.contiguous, self.sample_all):
+            self.row.addWidget(check)
+        refine = QPushButton(self.tr("Refine Edge..."), self)
+        refine.setEnabled(False)   # «Уточнити край» — пізніше
+        self.row.addWidget(refine)
+
+    def refresh(self) -> None:
+        wand = self.settings.wand
+        self.op_buttons[self.settings.selection_op].setChecked(True)
+        self.tolerance.blockSignals(True)
+        self.tolerance.setValue(wand.tolerance)
+        self.tolerance.blockSignals(False)
+        _set_check(self.anti_alias, wand.anti_alias)
+        _set_check(self.contiguous, wand.contiguous)
+        _set_check(self.sample_all, wand.sample_all)
 
 
 class MoveOptions(ToolOptions):
@@ -1096,6 +1139,7 @@ OPTIONS_CLASSES = {
     "elliptical_marquee": SelectionOptions,
     "lasso": SelectionOptions,
     "polygonal_lasso": SelectionOptions,
+    "magic_wand": WandOptions,
     "brush": BrushOptions,
     "pencil": BrushOptions,
     "clone_stamp": CloneOptions,

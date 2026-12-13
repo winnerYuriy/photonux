@@ -38,6 +38,8 @@ from photonux.core import mask as mk
 from photonux.core import print_layout as pl
 from photonux.core.mask import (current_mask, editing_mask, gray_color, gray_to_rgba,
                                 paste_into_mask, patch_for, proxy_for)
+from photonux.core import select_modify as sm
+from photonux.core.select_color import ColorRange, grow_mask
 from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
 from photonux.core.history import History
@@ -63,7 +65,9 @@ from photonux.ui.adjustments_panel import AdjustmentsPanel
 from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.clone_source_panel import CloneSourcePanel
 from photonux.ui.masks_panel import MasksPanel
+from photonux.ui.color_range_dialog import ColorRangeDialog
 from photonux.ui.quick_mask_dialog import QuickMaskDialog
+from photonux.ui.select_modify_dialog import ModifyDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.painting import ToolController
@@ -335,6 +339,29 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "All Layers"), "Alt+Ctrl+A", "select_all_layers"),
         (QT_TRANSLATE_NOOP("MainWindow", "Deselect Layers"), None, None),
         (QT_TRANSLATE_NOOP("MainWindow", "Similar Layers"), None, None),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Color Range..."), None, "color_range"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Re&fine Edge..."), "Alt+Ctrl+R", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Modif&y"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Border..."), None, "modify_selection:border"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Smooth..."), None, "modify_selection:smooth"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Expand..."), None, "modify_selection:expand"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Contract..."), None, "modify_selection:contract"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Feather..."), "Shift+F6", "modify_selection:feather"),
+        ]),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Grow"), None, "grow_selection"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Simila&r"), None, "similar_selection"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Transform Selection"), None, None),
+        "-",
+        # Клавіша Q уже працює окремо, тож у тексті лише показуємо її
+        (QT_TRANSLATE_NOOP("MainWindow", "Edit in &Quick Mask Mode\tQ"), None,
+         "quick_mask_menu"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Load Selection..."), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Save Selection..."), None, None),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "Fil&ter"), [
         # Текст першого пункту — назва останнього фільтра (див. _update_last_filter_text)
@@ -418,6 +445,9 @@ class MainWindow(QMainWindow):
         self.tool_settings = ToolSettings()
         # Корекції: останні значення (Alt+Ctrl+M / Alt+Ctrl+L) і параметри «Авто»
         self.adjust_settings: dict = {}
+        # «Модифікація» і «Колірний діапазон» пам'ятають останні значення (як у CS5)
+        self.modify_values: dict = {}
+        self.color_range_state = ColorRange()
         self.auto_options = AutoOptions()
         self.adjust_dialog = None
         # Фільтри: останній (Ctrl+F) і останні параметри кожного вікна фільтра
@@ -1240,6 +1270,93 @@ class MainWindow(QMainWindow):
         if doc is not None and doc.selection is not None:
             self._select(QT_TRANSLATE_NOOP("Commands", "Inverse"),
                          doc.selection.inverse(doc.width, doc.height))
+
+    # --- «Колірний діапазон», «Модифікація», «Розширити», «Подібні відтінки» ----
+
+    MODIFY = {
+        # дія: (назва вікна, підпис поля, межі, крок історії)
+        "border": (QT_TRANSLATE_NOOP("MainWindow", "Border Selection"),
+                   QT_TRANSLATE_NOOP("MainWindow", "Width:"), sm.BORDER_RANGE,
+                   QT_TRANSLATE_NOOP("Commands", "Border")),
+        "smooth": (QT_TRANSLATE_NOOP("MainWindow", "Smooth Selection"),
+                   QT_TRANSLATE_NOOP("MainWindow", "Sample Radius:"), sm.SMOOTH_RANGE,
+                   QT_TRANSLATE_NOOP("Commands", "Smooth")),
+        "expand": (QT_TRANSLATE_NOOP("MainWindow", "Expand Selection"),
+                   QT_TRANSLATE_NOOP("MainWindow", "Expand By:"), sm.EXPAND_RANGE,
+                   QT_TRANSLATE_NOOP("Commands", "Expand")),
+        "contract": (QT_TRANSLATE_NOOP("MainWindow", "Contract Selection"),
+                     QT_TRANSLATE_NOOP("MainWindow", "Contract By:"), sm.CONTRACT_RANGE,
+                     QT_TRANSLATE_NOOP("Commands", "Contract")),
+        "feather": (QT_TRANSLATE_NOOP("MainWindow", "Feather Selection"),
+                    QT_TRANSLATE_NOOP("MainWindow", "Feather Radius:"), sm.FEATHER_RANGE,
+                    QT_TRANSLATE_NOOP("Commands", "Feather")),
+    }
+
+    def modify_selection(self, kind: str, value=None) -> None:
+        """«Виділення → Модифікація»: вікно з одним полем, потім крок історії."""
+        doc = self._document()
+        if doc is None or doc.selection is None:
+            return
+        title, label, (low, high), step = self.MODIFY[kind]
+        if value is None:
+            last = self.modify_values.get(kind, low)
+            dialog = ModifyDialog(tr(title), tr(label), low, high, last,
+                                  decimals=1 if kind == "feather" else 0, parent=self)
+            if dialog.exec() != QDialog.Accepted:
+                return
+            value = dialog.value()
+        self.modify_values[kind] = value
+        mask = doc.selection.full_mask(doc.width, doc.height)
+        with busy_cursor():
+            func = {"border": sm.border, "smooth": sm.smooth, "expand": sm.expand,
+                    "contract": sm.contract, "feather": sm.feather}[kind]
+            result = func(mask, value)
+        if kind == "feather" and not sm.has_visible_outline(result):
+            # Як у CS5: попередити, але виділення все одно змінити
+            self.show_error(self.tr("Warning: No pixels are more than 50% selected. "
+                                    "The selection edges will not be visible."))
+        self._select(step, Selection._finish(0, 0, result, doc.width, doc.height))
+
+    def _wand_source(self, doc):
+        """Пікселі для палички, «Розширити» й «Подібних відтінків»."""
+        layer = doc.layers[doc.active]
+        if self.tool_settings.wand.sample_all or layer.is_group or not layer.has_pixels:
+            return doc.composite()
+        return layer.pixels
+
+    def grow_selection(self, contiguous: bool = True) -> None:
+        """«Розширити» (суміжні) і «Подібні відтінки» з допуском чарівної палички."""
+        doc = self._document()
+        if doc is None or doc.selection is None:
+            return
+        with busy_cursor():
+            mask = grow_mask(self._wand_source(doc), doc.selection.full_mask(doc.width, doc.height),
+                             self.tool_settings.wand.tolerance, contiguous)
+        name = (QT_TRANSLATE_NOOP("Commands", "Grow") if contiguous
+                else QT_TRANSLATE_NOOP("Commands", "Similar"))
+        self._select(name, Selection._finish(0, 0, mask, doc.width, doc.height))
+
+    def similar_selection(self) -> None:
+        self.grow_selection(contiguous=False)
+
+    def color_range(self) -> None:
+        """«Колірний діапазон…»."""
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        self.tool_controller.transforming.commit()
+        doc = canvas.document
+        dialog = ColorRangeDialog(canvas, self.color_range_state, self)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        with busy_cursor():
+            mask = dialog.mask()
+        self._select(QT_TRANSLATE_NOOP("Commands", "Color Range"),
+                     Selection._finish(0, 0, mask, doc.width, doc.height))
+
+    def quick_mask_menu(self) -> None:
+        """«Редагувати у швидкій масці» — те саме, що клавіша Q."""
+        self.toggle_quick_mask()
 
     def _can_change_pixels(self, doc) -> bool:
         layer = doc.layers[doc.active]
@@ -2330,6 +2447,9 @@ class MainWindow(QMainWindow):
             else tr(HIDE_EFFECTS_TEXT))
         self.styles_panel.set_enabled_for_document(doc is not None)
         self._update_last_filter_text()
+        quick = self.menu_actions["quick_mask_menu"]
+        quick.setCheckable(True)
+        quick.setChecked(doc is not None and doc.quick_mask is not None)
         for menu in self._menus:
             self._update_submenus(menu)
 

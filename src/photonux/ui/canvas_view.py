@@ -285,6 +285,10 @@ class CanvasView(QGraphicsView):
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
         """Поверх документа: виділення, підказки інструментів, коло пензля."""
         painter.save()
+        overlay = getattr(self, "preview_overlay", None)
+        if overlay is not None:
+            # «Перегляд виділення» вікна «Колірний діапазон»
+            painter.drawImage(self.document_rect(), overlay)
         self._draw_ants(painter)
         if self.controller is not None and not self.hand_active():
             self.controller.draw_overlay(self, painter, QApplication.keyboardModifiers())
