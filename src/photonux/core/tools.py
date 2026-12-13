@@ -83,6 +83,17 @@ def _default_groups() -> list[ToolGroup]:
         ToolGroup([t("clone_stamp", QT_TRANSLATE_NOOP("Tools", "Clone Stamp Tool"), "S")]),
         ToolGroup([t("eraser", QT_TRANSLATE_NOOP("Tools", "Eraser Tool"), "E")]),
         ToolGroup([t("paint_bucket", QT_TRANSLATE_NOOP("Tools", "Paint Bucket Tool"), "G")]),
+        # Група розмиття: у CS5 без клавіші (R — «Поворот вигляду»)
+        ToolGroup([
+            t("blur", QT_TRANSLATE_NOOP("Tools", "Blur Tool"), ""),
+            t("sharpen", QT_TRANSLATE_NOOP("Tools", "Sharpen Tool"), ""),
+            t("smudge", QT_TRANSLATE_NOOP("Tools", "Smudge Tool"), ""),
+        ]),
+        ToolGroup([
+            t("dodge", QT_TRANSLATE_NOOP("Tools", "Dodge Tool"), "O"),
+            t("burn", QT_TRANSLATE_NOOP("Tools", "Burn Tool"), "O"),
+            t("sponge", QT_TRANSLATE_NOOP("Tools", "Sponge Tool"), "O"),
+        ]),
         ToolGroup([t("hand", QT_TRANSLATE_NOOP("Tools", "Hand Tool"), "H")]),
         ToolGroup([t("zoom", QT_TRANSLATE_NOOP("Tools", "Zoom Tool"), "Z")]),
     ]
@@ -125,6 +136,8 @@ class ToolBox:
         Повертає True, якщо клавіша належить якійсь групі.
         """
         key = key.upper()
+        if not key:
+            return False   # група без клавіші (як розмиття в CS5)
         for g, group in enumerate(self.groups):
             if group.key != key:
                 continue
