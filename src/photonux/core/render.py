@@ -23,6 +23,7 @@ import weakref
 import numpy as np
 
 from photonux.core.blend import blend_stack
+from photonux.core.groups import build_sources, cache_split
 from photonux.core.mask import effective_mask
 
 TILE = 256
@@ -145,7 +146,7 @@ def _key(layer):
     # шарів лишаються в кеші, перераховується лише сама корекція)
     adjustment = None if layer.adjustment is None else layer.adjustment.stamp
     return (weakref.ref(layer.pixels), layer.visible, layer.opacity, layer.blend_mode, mask,
-            adjustment)
+            adjustment, layer.is_group, layer.depth, layer.clipped)
 
 
 def _same(a, b) -> bool:
@@ -311,33 +312,44 @@ class TileRenderer:
             if entry["active"] == active and _same(entry["keys"], keys) and not preview:
                 return entry["tile"]
 
-        def sources(subset):
-            out = []
-            for layer in subset:
-                if not (layer.visible and layer.opacity > 0):
-                    continue
-                if layer.is_adjustment:
-                    pixels = layer.adjustment
-                else:
-                    pixels = _level_pixels(layer, level)[y0:y1, x0:x1]
-                mask = _level_mask(layer, level)
-                mask = None if mask is None else mask[y0:y1, x0:x1]
-                if preview and layer is layers[active] and not layer.is_adjustment:
-                    if self.preview.target == "layer":
-                        pixels = self.preview.apply(pixels, level, x0, y0)
-                    elif mask is not None:
-                        mask = self.preview.apply(mask, level, x0, y0)
-                out.append((pixels, layer.opacity, layer.blend_mode, mask))
-            return out
+        active_layer = layers[active]
+        rows, cols = slice(y0, y1), slice(x0, x1)
 
-        below_keys = keys[:active]
+        def leaf(layer):
+            if layer.is_adjustment:
+                pixels = layer.adjustment
+            else:
+                pixels = _level_pixels(layer, level)[rows, cols]
+            mask = _level_mask(layer, level)
+            mask = None if mask is None else mask[rows, cols]
+            if preview and layer is active_layer and not layer.is_adjustment:
+                if self.preview.target == "layer":
+                    pixels = self.preview.apply(pixels, level, x0, y0)
+                elif mask is not None:
+                    mask = self.preview.apply(mask, level, x0, y0)
+            return (pixels, layer.opacity, layer.blend_mode, mask)
+
+        def group_mask(layer):
+            mask = _level_mask(layer, level)
+            mask = None if mask is None else mask[rows, cols]
+            if preview and layer is active_layer and mask is not None \
+                    and self.preview.target == "mask":
+                mask = self.preview.apply(mask, level, x0, y0)
+            return mask
+
+        def sources(lo, hi):
+            return build_sources(layers, leaf, group_mask, lo, hi)
+
+        # Нижні шари — цілі елементи під тим, що містить вибраний шар (див. core.groups)
+        split = cache_split(layers, active)
+        below_keys = keys[:split]
         if entry is not None and entry["active"] == active and _same(entry["below_keys"],
                                                                      below_keys):
             below = entry["below"]
         else:
-            below_src = sources(layers[:active])
+            below_src = sources(0, split)
             below = blend_stack(below_src, None, (y1 - y0, x1 - x0)) if below_src else None
-        above_src = sources(layers[active:])
+        above_src = sources(split, len(layers))
         if not above_src and below is not None:
             result = below
         else:

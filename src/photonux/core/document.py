@@ -48,6 +48,10 @@ class Document:
     import_notes: list = field(default_factory=list, repr=False, compare=False)
     # Налаштування «Файл → Друк…» (core.print_layout.PrintSettings) на час сесії
     print_settings: object = field(default=None, repr=False, compare=False)
+    # Шари, вибрані в палітрі «Шари» разом з активним (Ctrl+клік, Shift+клік), —
+    # самі об'єкти шарів, тож номери можуть змінюватися. Діє, лише поки серед
+    # них є активний шар: дія, що вибрала інший шар, сама скидає вибір кількох.
+    picked: list = field(default_factory=list, repr=False, compare=False)
     # Кеш зведення шарів під активним (див. core.compositor)
     _below_cache: object = field(default=None, init=False, repr=False, compare=False)
 
@@ -108,6 +112,29 @@ class Document:
     def clamp_active(self) -> None:
         """Тримати номер вибраного шару в межах списку."""
         self.active = max(0, min(self.active, len(self.layers) - 1))
+
+    # --- вибір кількох шарів (палітра «Шари») ------------------------------
+
+    def selected_indices(self) -> list[int]:
+        """Номери вибраних шарів, знизу вгору; активний шар — завжди серед них."""
+        self.clamp_active()
+        if not self.layers:
+            return []
+        active = self.layers[self.active]
+        ids = {id(layer) for layer in self.picked}
+        if id(active) not in ids:
+            return [self.active]
+        return [i for i, layer in enumerate(self.layers) if id(layer) in ids]
+
+    def select_layers(self, indices, active: int | None = None) -> None:
+        """Вибрати кілька шарів (active — активний серед них; None — найвищий)."""
+        indices = sorted(set(indices))
+        if not indices:
+            return
+        self.active = indices[-1] if active is None else active
+        if self.active not in indices:
+            indices.append(self.active)
+        self.picked = [self.layers[i] for i in indices] if len(indices) > 1 else []
 
     # --- зведення шарів ---------------------------------------------------
 

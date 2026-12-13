@@ -12,6 +12,7 @@ import re
 import numpy as np
 from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core import groups as gr
 from photonux.core.commands import Command
 from photonux.core.compositor import composite_list
 from photonux.core.document import Document
@@ -33,14 +34,16 @@ class NewLayerCommand(Command):
 
     def do(self, doc: Document) -> None:
         self.old_active = doc.active
+        self.old_picked = list(doc.picked)
+        # Як у CS5: над вибраним шаром на його рівні; якщо вибрано групу — у неї вгору
         layer = Layer(layer_name(next_layer_number(doc)),
                       np.zeros((doc.height, doc.width, 4), np.uint8))
-        doc.layers.insert(doc.active + 1, layer)
-        doc.active += 1
+        gr.place_new_layer(doc, layer)
 
     def undo(self, doc: Document) -> None:
         del doc.layers[doc.active]
         doc.active = self.old_active
+        doc.picked = self.old_picked
 
 
 class DuplicateLayerCommand(Command):
@@ -53,12 +56,17 @@ class DuplicateLayerCommand(Command):
         layer = source.copy()
         layer.name = copy_name(source.name)
         layer.is_background = False  # копія фону — звичайний шар
+        # Копія основи обтравлювальної маски теж потрапляє в маску (як у CS5)
+        layer.clipped = source.clipped or bool(gr.clipped_above(doc.layers, doc.active))
+        self.old_picked = list(doc.picked)
         doc.layers.insert(doc.active + 1, layer)
         doc.active += 1
+        doc.picked = []
 
     def undo(self, doc: Document) -> None:
         del doc.layers[doc.active]
         doc.active -= 1
+        doc.picked = self.old_picked
 
 
 class LayerViaCopyCommand(DuplicateLayerCommand):
@@ -74,7 +82,8 @@ class DeleteLayerCommand(Command):
 
     @staticmethod
     def allowed(doc: Document) -> bool:
-        return len(doc.layers) > 1
+        # Групу з умістом видаляє group_commands.DeleteItemsCommand
+        return len(doc.layers) > 1 and not doc.layers[doc.active].is_group
 
     def do(self, doc: Document) -> None:
         self.index = doc.active
@@ -87,7 +96,8 @@ class DeleteLayerCommand(Command):
 
 
 class MoveLayerCommand(Command):
-    """Перемістити шар у списку (меню «Шар → Упорядкувати», перетягування)."""
+    """Перемістити шар у списку без груп (у документі з групами —
+    group_commands.MoveItemsCommand)."""
 
     name = QT_TRANSLATE_NOOP("Commands", "Layer Order")
 
@@ -100,7 +110,7 @@ class MoveLayerCommand(Command):
         n = len(doc.layers)
         if not (0 <= source < n and 0 <= target < n) or source == target:
             return False
-        if doc.layers[source].is_background:
+        if doc.layers[source].is_background or gr.has_structure(doc.layers):
             return False
         return not (target == 0 and doc.layers[0].is_background)
 
@@ -124,10 +134,11 @@ class SetLayerPropsCommand(Command):
     (наприклад, поки тягнуть повзунок непрозорості).
     """
 
-    PROPS = ("visible", "opacity", "blend_mode", "name", "lock_transparency", "lock_all")
+    PROPS = ("visible", "opacity", "blend_mode", "name", "lock_transparency", "lock_all",
+             "color")
     # Що можна змінювати у фону та в шарі із замком «усе»
-    BACKGROUND_PROPS = {"visible", "name"}
-    LOCKED_PROPS = {"visible", "name", "lock_all"}
+    BACKGROUND_PROPS = {"visible", "name", "color"}
+    LOCKED_PROPS = {"visible", "name", "lock_all", "color"}
 
     def __init__(self, index: int, before: dict | None = None, **props) -> None:
         unknown = set(props) - set(self.PROPS)
@@ -149,6 +160,8 @@ class SetLayerPropsCommand(Command):
             return QT_TRANSLATE_NOOP("Commands", "Blending Change")
         if "name" in props:
             return QT_TRANSLATE_NOOP("Commands", "Rename Layer")
+        if "color" in props:
+            return QT_TRANSLATE_NOOP("Commands", "Layer Properties")
         return QT_TRANSLATE_NOOP("Commands", "Layer Lock Change")
 
     @classmethod
@@ -156,6 +169,8 @@ class SetLayerPropsCommand(Command):
         layer = doc.layers[index]
         if layer.is_background:
             return set(props) <= cls.BACKGROUND_PROPS
+        if layer.is_group and "lock_transparency" in props:
+            return False   # у групи, як у CS5, лише замок «усе»
         if layer.lock_all:
             return set(props) <= cls.LOCKED_PROPS
         return True
@@ -208,6 +223,9 @@ class MergeDownCommand(Command):
         if i < 1 or i >= len(doc.layers):
             return False
         upper, lower = doc.layers[i], doc.layers[i - 1]
+        # Лише з шаром під ним у тій самій групі (не з групою й не з шаром поза групою)
+        if upper.is_group or lower.is_group or lower.depth != upper.depth:
+            return False
         # Як у CS5: на коригувальний шар об'єднати не можна (у нього немає пікселів)
         return upper.visible and lower.visible and not lower.lock_all \
             and not lower.is_adjustment
@@ -224,7 +242,18 @@ class MergeDownCommand(Command):
         mask = effective_mask(lower)
         if mask is not None:
             base.pixels = apply_mask_to_pixels(lower.pixels, mask)
-        lower.pixels = composite_list([base, self.upper], doc.width, doc.height)
+        upper = self.upper
+        if upper.clipped and lower.clipped:
+            # Обидва обтравлені до тієї самої основи: верхній — як звичайний
+            upper = upper.copy()
+            upper.clipped = False
+        upper_flat = Layer("", upper.pixels, True, upper.opacity, upper.blend_mode,
+                           clipped=upper.clipped)
+        upper_flat.adjustment, upper_flat.mask = upper.adjustment, upper.mask
+        for key, value in upper.mask_props().items():
+            setattr(upper_flat, key, value)
+        upper_flat.mask_revision = upper.mask_revision
+        lower.pixels = composite_list([base, upper_flat], doc.width, doc.height)
         lower.mask = None
         lower.edit_mask = False
         lower.touch_mask()
@@ -250,10 +279,13 @@ class _ReplaceAllCommand(Command):
 
     def do(self, doc: Document) -> None:
         self.old_layers, self.old_active = doc.layers, doc.active
+        self.old_picked = list(doc.picked)
         doc.layers, doc.active = self._new_layers(doc)
+        doc.picked = []
 
     def undo(self, doc: Document) -> None:
         doc.layers, doc.active = self.old_layers, self.old_active
+        doc.picked = self.old_picked
 
     def memory_bytes(self) -> int:
         return sum(layer.pixels.nbytes for layer in getattr(self, "old_layers", []))
@@ -270,13 +302,13 @@ class MergeVisibleCommand(_ReplaceAllCommand):
 
     @staticmethod
     def allowed(doc: Document) -> bool:
-        return sum(layer.visible for layer in doc.layers) >= 2
+        return len(_shown_layers(doc)) >= 2
 
     def _new_layers(self, doc):
-        visible = [i for i, layer in enumerate(doc.layers) if layer.visible]
+        visible = _shown_layers(doc)
         if doc.layers[0].is_background and doc.layers[0].visible:
             target = 0
-        elif doc.layers[doc.active].visible:
+        elif doc.active in visible:
             target = doc.active
         else:
             target = visible[-1]
@@ -284,13 +316,30 @@ class MergeVisibleCommand(_ReplaceAllCommand):
         merged = Layer(old.name, composite_list(doc.layers, doc.width, doc.height),
                        is_background=old.is_background)
         layers, active = [], 0
+        # Групи зникають; сховані шари лишаються як є (на верхньому рівні)
+        self.old_structure = [(l.depth, l.clipped, l.visible) for l in doc.layers]
         for i, layer in enumerate(doc.layers):
             if i == target:
                 active = len(layers)
                 layers.append(merged)
-            elif not layer.visible:
+            elif not layer.is_group and not gr.is_shown(doc.layers, i):
+                hidden = layer.visible   # видно сам, але схована група над ним
+                layer.depth, layer.clipped = 0, False
+                if hidden:
+                    layer.visible = False
                 layers.append(layer)
         return layers, active
+
+    def undo(self, doc: Document) -> None:
+        super().undo(doc)
+        for layer, (depth, clipped, visible) in zip(doc.layers, self.old_structure):
+            layer.depth, layer.clipped, layer.visible = depth, clipped, visible
+
+
+def _shown_layers(doc: Document) -> list[int]:
+    """Номери видимих шарів (не груп), з урахуванням видимості груп."""
+    return [i for i, layer in enumerate(doc.layers)
+            if not layer.is_group and gr.is_shown(doc.layers, i)]
 
 
 class FlattenCommand(_ReplaceAllCommand):
@@ -300,10 +349,17 @@ class FlattenCommand(_ReplaceAllCommand):
     name = QT_TRANSLATE_NOOP("Commands", "Flatten Image")
 
     def _new_layers(self, doc):
-        rgba = composite_list(doc.layers, doc.width, doc.height).astype(np.float32)
-        a = rgba[..., 3:4] / 255.0
-        rgb = rgba[..., :3] * a + 255.0 * (1 - a)
-        pixels = np.empty((doc.height, doc.width, 4), np.uint8)
-        pixels[..., :3] = np.clip(np.rint(rgb), 0, 255)
-        pixels[..., 3] = 255
+        pixels = flatten_pixels(composite_list(doc.layers, doc.width, doc.height))
         return [Layer(background_name(), pixels, is_background=True)], 0
+
+
+def flatten_pixels(rgba: np.ndarray) -> np.ndarray:
+    """Прозорі місця зведення — білим (для шару «Фон»)."""
+    h, w = rgba.shape[:2]
+    rgba = rgba.astype(np.float32)
+    a = rgba[..., 3:4] / 255.0
+    rgb = rgba[..., :3] * a + 255.0 * (1 - a)
+    pixels = np.empty((h, w, 4), np.uint8)
+    pixels[..., :3] = np.clip(np.rint(rgb), 0, 255)
+    pixels[..., 3] = 255
+    return pixels

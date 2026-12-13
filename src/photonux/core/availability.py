@@ -18,6 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from photonux.core import filters as fl
+from photonux.core import group_commands as gc
+from photonux.core import groups as gr
 from photonux.core import layer_commands as lc
 from photonux.core import mask as mk
 from photonux.core.fade import can_fade
@@ -30,20 +32,25 @@ ALWAYS = ("new_document", "open_document", "close", "show_about")
 WHILE_BUSY = ("toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
               "close", "show_about")
 
+# Корекції й фільтри: потрібен один вибраний шар із пікселями (або маска);
+# з групою чи кількома вибраними шарами вони сірі, як у CS5
+PIXEL_TARGET = (
+    "levels", "curves", "brightness_contrast", "hue_saturation", "invert", "desaturate",
+    "auto_tone", "auto_contrast", "auto_color", "fill_dialog",
+    *(f"apply_filter:{key}" for key in fl.FILTERS),
+)
+
 # Пункти, яким потрібен лише відкритий документ
 DOCUMENT = (
-    "close_document", "save_document_as", "print_document", "print_one_copy", "fill_dialog",
-    "select_all",
-    "levels", "curves", "brightness_contrast", "hue_saturation", "invert", "desaturate",
-    "auto_tone", "auto_contrast", "auto_color",
+    "close_document", "save_document_as", "print_document", "print_one_copy",
+    "select_all", "select_all_layers",
     "image_size", "canvas_size",
     "rotate_180", "rotate_cw", "rotate_ccw", "flip_horizontal", "flip_vertical",
-    "new_layer", "layer_via_copy", "duplicate_layer",
+    "new_layer", "layer_via_copy", "duplicate_layer", "new_group_dialog", "layer_properties",
     "new_adjustment_layer:brightness_contrast", "new_adjustment_layer:levels",
     "new_adjustment_layer:curves", "new_adjustment_layer:hue_saturation",
     "new_adjustment_layer:invert",
     "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
-    *(f"apply_filter:{key}" for key in fl.FILTERS),
 )
 
 # Пункти, яким потрібне виділення
@@ -71,7 +78,8 @@ class EditorState:
 
 def action_states(state: EditorState) -> dict[str, bool]:
     """Назва дії → чи активний пункт меню."""
-    result = {name: False for name in (*ALWAYS, *WHILE_BUSY, *DOCUMENT, *SELECTION, *ARRANGE)}
+    result = {name: False for name in (*ALWAYS, *WHILE_BUSY, *DOCUMENT, *SELECTION, *ARRANGE,
+                                       *PIXEL_TARGET)}
     for name in ALWAYS:
         result[name] = True
     doc, hist = state.doc, state.history
@@ -81,6 +89,11 @@ def action_states(state: EditorState) -> dict[str, bool]:
         return result
 
     result.update({name: True for name in DOCUMENT})
+    single = len(doc.selected_indices()) == 1
+    active_layer = doc.layers[doc.active]
+    pixel_target = single and (not active_layer.is_group
+                               or (active_layer.mask is not None and active_layer.edit_mask))
+    result.update({name: pixel_target for name in PIXEL_TARGET})
     has_sel = doc.selection is not None
     result.update({name: has_sel for name in SELECTION})
     layer = doc.layers[doc.active]
@@ -111,13 +124,23 @@ def _layer_states(doc) -> dict[str, bool]:
     if doc is None:
         return {name: False for name in _LAYER}
     layer = doc.layers[doc.active]
-    can_add = mk.can_add_mask(doc)
+    selected = doc.selected_indices()
+    several = len(selected) > 1
+    can_add = mk.can_add_mask(doc) and not several
     has_sel = doc.selection is not None
-    has_mask = layer.mask is not None
+    has_mask = layer.mask is not None and not several
     states = {
-        "delete_layer": lc.DeleteLayerCommand.allowed(doc),
+        "delete_layer": gc.DeleteItemsCommand.allowed(doc, selected),
         "layer_from_background": lc.BackgroundToLayerCommand.allowed(doc),
-        "merge_down": lc.MergeDownCommand.allowed(doc),
+        "merge_down": _merge_allowed(doc, selected),
+        "group_from_layers": gc.GroupLayersCommand.allowed(doc, selected),
+        "group_layers": gc.GroupLayersCommand.allowed(doc, selected),
+        "ungroup_layers": gc.UngroupLayersCommand.allowed(doc, selected),
+        "clipping_mask": (gc.ClippingMaskCommand.allowed(doc, selected, False)
+                          if layer.clipped and not layer.is_group
+                          else gc.ClippingMaskCommand.allowed(doc, selected, True)),
+        "hide_layers": True,
+        "lock_group_layers": layer.is_group and not several,
         "merge_visible": lc.MergeVisibleCommand.allowed(doc),
         "flatten_image": len(doc.layers) > 1,
         "layer_content_options": layer.is_adjustment,
@@ -128,15 +151,29 @@ def _layer_states(doc) -> dict[str, bool]:
         "mask_apply": has_mask and mk.ApplyMaskCommand.allowed(doc),
         "mask_toggle_enabled": has_mask, "mask_toggle_linked": has_mask,
     }
+    plans = {"bring_to_front": "front", "bring_forward": "forward",
+             "send_backward": "backward", "send_to_back": "back"}
     for name in ARRANGE:
-        states[name] = not layer.is_background
+        states[name] = not several and gc.arrange_plan(doc, plans[name]) is not None
     return states
+
+
+def _merge_allowed(doc, selected) -> bool:
+    """Ctrl+E: «Об'єднати шари», «…групу», «…обтравлювальну маску» чи «…з нижнім»."""
+    if len(selected) > 1:
+        return gc.MergeLayersCommand.allowed(doc, selected)
+    if doc.layers[doc.active].is_group:
+        return gc.MergeGroupCommand.allowed(doc)
+    if gr.clipped_above(doc.layers, doc.active):
+        return gc.MergeClippingMaskCommand.allowed(doc)
+    return lc.MergeDownCommand.allowed(doc)
 
 
 _LAYER = ("delete_layer", "layer_from_background", "merge_down", "merge_visible",
           "flatten_image", "layer_content_options", "mask_reveal_all", "mask_hide_all",
           "mask_reveal_selection", "mask_hide_selection", "mask_delete", "mask_apply",
-          "mask_toggle_enabled", "mask_toggle_linked", *ARRANGE)
+          "mask_toggle_enabled", "mask_toggle_linked", "group_from_layers", "group_layers",
+          "ungroup_layers", "clipping_mask", "hide_layers", "lock_group_layers", *ARRANGE)
 
 # Інші пункти, що залежать від стану документа
 _OTHER = ("save_document", "toggle_undo", "step_backward", "step_forward", "paste",

@@ -22,6 +22,8 @@ from photonux.core import adjust_layer as al
 from photonux.core.adjust import AutoOptions
 from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
+from photonux.core import group_commands as gc
+from photonux.core import groups as gr
 from photonux.core.clipboard import (
     CUT_NAME, PASTE_NAME, VIA_COPY_NAME, VIA_CUT_NAME, NewLayerFromPixelsCommand,
     merged_pixels, paste_position, selected_pixels,
@@ -81,6 +83,22 @@ MASK_ENABLE = QT_TRANSLATE_NOOP("MainWindow", "Ena&ble")
 MASK_DISABLE = QT_TRANSLATE_NOOP("MainWindow", "Disa&ble")
 MASK_LINK = QT_TRANSLATE_NOOP("MainWindow", "&Link")
 MASK_UNLINK = QT_TRANSLATE_NOOP("MainWindow", "Unlin&k")
+
+# Пункти меню «Шар», що змінюють текст за вибраним (як у CS5)
+DUPLICATE_LAYER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer")
+DUPLICATE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Group")
+DUPLICATE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layers")
+DELETE_LAYER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer")
+DELETE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "De&lete Group")
+DELETE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "De&lete Layers")
+CLIP_CREATE_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Create &Clipping Mask")
+CLIP_RELEASE_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Release &Clipping Mask")
+HIDE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Hide Layers")
+SHOW_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Show Layers")
+MERGE_DOWN_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge Do&wn")
+MERGE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge La&yers")
+MERGE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge Gro&up")
+MERGE_CLIPPING_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge Clipping Mas&k")
 
 # «Редагування → Скасувати» показує, що зробить Ctrl+Z (як у CS5)
 UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Undo %1")
@@ -200,12 +218,17 @@ MENUS = [
             (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), "Shift+Ctrl+N", "new_layer"),
             (QT_TRANSLATE_NOOP("MainWindow", "Layer &From Background"), None,
              "layer_from_background"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Group..."), None, "new_group_dialog"),
+            (QT_TRANSLATE_NOOP("MainWindow", "Group from La&yers..."), None,
+             "group_from_layers"),
             "-",
             (QT_TRANSLATE_NOOP("MainWindow", "Layer via &Copy"), "Ctrl+J", "layer_via_copy"),
             (QT_TRANSLATE_NOOP("MainWindow", "Layer via C&ut"), "Shift+Ctrl+J", "layer_via_cut"),
         ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer"), None, "duplicate_layer"),
-        (QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer"), None, "delete_layer"),
+        (DUPLICATE_LAYER_TEXT, None, "duplicate_layer"),
+        (DELETE_LAYER_TEXT, None, "delete_layer"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Layer P&roperties..."), None, "layer_properties"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "New Fi&ll Layer"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Solid Color..."), None, None),
@@ -250,6 +273,11 @@ MENUS = [
             "-",
             (QT_TRANSLATE_NOOP("MainWindow", "Unlin&k"), None, "mask_toggle_linked"),
         ]),
+        (CLIP_CREATE_TEXT, "Alt+Ctrl+G", "clipping_mask"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Group Layers"), "Ctrl+G", "group_layers"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&Ungroup Layers"), "Shift+Ctrl+G", "ungroup_layers"),
+        (HIDE_LAYERS_TEXT, None, "hide_layers"),
         "-",
         (QT_TRANSLATE_NOOP("MainWindow", "&Arrange"), [
             (QT_TRANSLATE_NOOP("MainWindow", "Bring to &Front"), "Shift+Ctrl+]", "bring_to_front"),
@@ -258,7 +286,10 @@ MENUS = [
             (QT_TRANSLATE_NOOP("MainWindow", "Send to &Back"), "Shift+Ctrl+[", "send_to_back"),
         ]),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Merge Do&wn"), "Ctrl+E", "merge_down"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Lock All Layers in Gro&up..."), None,
+         "lock_group_layers"),
+        "-",
+        (MERGE_DOWN_TEXT, "Ctrl+E", "merge_down"),
         (QT_TRANSLATE_NOOP("MainWindow", "Merge &Visible"), "Shift+Ctrl+E", "merge_visible"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Flatten Image"), None, "flatten_image"),
     ]),
@@ -267,6 +298,10 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "&Deselect"), "Ctrl+D", "deselect"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Reselect"), "Shift+Ctrl+D", "reselect"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", "select_inverse"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "All Layers"), "Alt+Ctrl+A", "select_all_layers"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Deselect Layers"), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Similar Layers"), None, None),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "Fil&ter"), [
         # Текст першого пункту — назва останнього фільтра (див. _update_last_filter_text)
@@ -512,6 +547,10 @@ class MainWindow(QMainWindow):
         self.layers_panel.adjustment_requested.connect(
             lambda kind: self.new_adjustment_layer(kind, ask=False))
         self.layers_panel.adjustment_edit_requested.connect(self.layer_content_options)
+        self.layers_panel.new_group_requested.connect(
+            lambda ask: self.new_group_dialog() if ask else self.new_group())
+        self.layers_panel.delete_requested.connect(self.delete_layer)
+        self.layers_panel.properties_requested.connect(self.layer_properties)
         self.layers_dock = self._make_dock(
             "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
 
@@ -1156,11 +1195,12 @@ class MainWindow(QMainWindow):
 
     def _can_change_pixels(self, doc) -> bool:
         layer = doc.layers[doc.active]
-        if layer.lock_all or not layer.visible:
-            reason = "locked" if layer.lock_all else "hidden"
+        locked = gr.is_locked(doc.layers, doc.active)
+        if locked or not gr.is_shown(doc.layers, doc.active):
+            reason = "locked" if locked else "hidden"
             self.show_error(self.layer_blocked_text(reason))
             return False
-        if layer.is_adjustment and current_mask(doc) is None:
+        if not layer.has_pixels and current_mask(doc) is None:
             self.show_error(self.layer_blocked_text("not_editable"))
             return False
         return True
@@ -1449,9 +1489,13 @@ class MainWindow(QMainWindow):
         if doc is None:
             return
         if doc.selection is None:
+            if doc.layers[doc.active].is_group or len(doc.selected_indices()) > 1:
+                # Як у CS5: Ctrl+J з групою чи кількома шарами — їхні копії
+                self._run(gc.DuplicateItemsCommand(doc.selected_indices()))
+                return
             self._run(lc.LayerViaCopyCommand())
             return
-        if doc.layers[doc.active].is_adjustment:
+        if not doc.layers[doc.active].has_pixels:
             self.show_error(self.layer_blocked_text("not_editable"))
             return
         part, x, y = selected_pixels(doc.layers[doc.active].pixels, doc.selection)
@@ -1462,7 +1506,7 @@ class MainWindow(QMainWindow):
         doc = self._document()
         if doc is None or doc.selection is None or not self._can_change_pixels(doc):
             return
-        if doc.layers[doc.active].is_adjustment:
+        if not doc.layers[doc.active].has_pixels:
             self.show_error(self.layer_blocked_text("not_editable"))
             return
         part, x, y = selected_pixels(doc.layers[doc.active].pixels, doc.selection)
@@ -1690,12 +1734,13 @@ class MainWindow(QMainWindow):
     # --- коригувальні шари (етап 8) ----------------------------------------
 
     def ask_new_layer(self, name: str):
-        """Діалог «Новий шар»: (ім'я, режим, непрозорість) або None (у тестах підміняється)."""
+        """Діалог «Новий шар»: (ім'я, режим, непрозорість, {"color", "clip"}) або None
+        (у тестах підміняється)."""
         from photonux.ui.new_layer_dialog import NewLayerDialog
         dialog = NewLayerDialog(name, self)
         if not self.exec_dialog(dialog):
             return None
-        return dialog.values()
+        return dialog.values() + (dialog.extras(),)
 
     def new_adjustment_layer(self, kind: str, ask: bool = True, settings=None) -> None:
         """«Шар → Новий коригувальний шар → …» (ask — спершу діалог «Новий шар», як у CS5;
@@ -1704,15 +1749,25 @@ class MainWindow(QMainWindow):
         if canvas is None or self.adjust_dialog is not None:
             return
         doc = canvas.document
-        name, mode, opacity = None, "normal", 1.0
+        name, mode, opacity, extra = None, "normal", 1.0, {}
         if ask:
             default = al.default_name(doc, kind)
             answer = self.ask_new_layer(default)
             if answer is None:
                 return
-            name, mode, opacity = answer
+            name, mode, opacity, *rest = answer
+            if rest:
+                extra = rest[0]
             name = name or default
         canvas.history.push(al.NewAdjustmentLayerCommand(kind, name, opacity, mode, settings))
+        layer = doc.layers[doc.active]
+        if not ask and self.adjustments_panel.clip_new:
+            extra = {"clip": True}   # кнопка «Обтравити до шару» в палітрі «Коригування»
+        if extra.get("color", "none") != "none":
+            layer.color = extra["color"]
+        if extra.get("clip") and not layer.clipped and gc.can_clip(doc, doc.active):
+            # «Використати попередній шар для створення обтравлювальної маски»
+            canvas.history.push(gc.ClippingMaskCommand([doc.active], True))
         self._show_dock(self.adjustments_dock)
         self.adjustments_panel.edit_active()
 
@@ -1724,51 +1779,96 @@ class MainWindow(QMainWindow):
             self.adjustments_panel.edit_active()
 
     def duplicate_layer(self) -> None:
-        if self._document() is not None:
+        """«Дублювати шар / групу / шари»."""
+        doc = self._document()
+        if doc is None:
+            return
+        indices = doc.selected_indices()
+        if len(indices) == 1 and not doc.layers[doc.active].is_group:
             self._run(lc.DuplicateLayerCommand())
+        else:
+            self._run(gc.DuplicateItemsCommand(indices))
+
+    def ask_delete_group(self, name: str) -> str | None:
+        """Питання CS5 при видаленні групи: "all" — групу і вміст, "group" — лише
+        групу, None — скасувати (у тестах підміняється)."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Photonux")
+        box.setText(self.tr('Delete the group "%1" and its contents, or delete only the '
+                            'group?').replace("%1", name))
+        everything = box.addButton(self.tr("Group and Contents"), QMessageBox.AcceptRole)
+        only = box.addButton(self.tr("Group Only"), QMessageBox.AcceptRole)
+        box.addButton(self.tr("Cancel"), QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is everything:
+            return "all"
+        if box.clickedButton() is only:
+            return "group"
+        return None
 
     def delete_layer(self) -> None:
+        """Видалити вибрані шари; про групу — питання, як у CS5."""
         doc = self._document()
-        if doc is not None:
-            self._run_if(lc.DeleteLayerCommand.allowed(doc), lc.DeleteLayerCommand())
+        if doc is None:
+            return
+        indices = doc.selected_indices()
+        if not gc.DeleteItemsCommand.allowed(doc, indices):
+            return
+        group_only = False
+        if len(indices) == 1 and doc.layers[indices[0]].is_group:
+            answer = self.ask_delete_group(doc.layers[indices[0]].name)
+            if answer is None:
+                return
+            group_only = answer == "group"
+        if len(indices) == 1 and not group_only and not doc.layers[indices[0]].is_group:
+            self._run(lc.DeleteLayerCommand())
+        else:
+            self._run(gc.DeleteItemsCommand(indices, group_only))
 
     def layer_from_background(self) -> None:
         doc = self._document()
         if doc is not None:
             self._run_if(lc.BackgroundToLayerCommand.allowed(doc), lc.BackgroundToLayerCommand())
 
-    def _move_active_to(self, target: int) -> None:
+    def _arrange(self, how: str) -> None:
+        """«Шар → Упорядкувати»: вибраний шар чи група серед шарів своєї групи."""
         doc = self._document()
         if doc is None:
             return
-        target = max(0, min(target, len(doc.layers) - 1))
-        if doc.layers[0].is_background:
-            target = max(1, target)
-        self._run_if(lc.MoveLayerCommand.allowed(doc, doc.active, target),
-                     lc.MoveLayerCommand(doc.active, target))
+        plan = gc.arrange_plan(doc, how)
+        if plan is not None and gc.MoveItemsCommand.allowed(doc, [doc.active], *plan):
+            self._run(gc.MoveItemsCommand([doc.active], *plan))
 
     def bring_to_front(self) -> None:
-        doc = self._document()
-        if doc is not None:
-            self._move_active_to(len(doc.layers) - 1)
+        self._arrange("front")
 
     def bring_forward(self) -> None:
-        doc = self._document()
-        if doc is not None:
-            self._move_active_to(doc.active + 1)
+        self._arrange("forward")
 
     def send_backward(self) -> None:
-        doc = self._document()
-        if doc is not None:
-            self._move_active_to(doc.active - 1)
+        self._arrange("backward")
 
     def send_to_back(self) -> None:
-        self._move_active_to(0)
+        self._arrange("back")
+
+    def _merge_command(self, doc):
+        """Що зробить Ctrl+E, як у CS5: «Об'єднати шари» (кілька вибраних),
+        «Об'єднати групу», «Об'єднати обтравлювальну маску» або «Об'єднати з нижнім»."""
+        indices = doc.selected_indices()
+        if len(indices) > 1:
+            return gc.MergeLayersCommand(indices), gc.MergeLayersCommand.allowed(doc, indices)
+        if doc.layers[doc.active].is_group:
+            return gc.MergeGroupCommand(), gc.MergeGroupCommand.allowed(doc)
+        if gr.clipped_above(doc.layers, doc.active):
+            return gc.MergeClippingMaskCommand(), gc.MergeClippingMaskCommand.allowed(doc)
+        return lc.MergeDownCommand(), lc.MergeDownCommand.allowed(doc)
 
     def merge_down(self) -> None:
         doc = self._document()
         if doc is not None:
-            self._run_if(lc.MergeDownCommand.allowed(doc), lc.MergeDownCommand())
+            command, allowed = self._merge_command(doc)
+            self._run_if(allowed, command)
 
     def merge_visible(self) -> None:
         doc = self._document()
@@ -1781,10 +1881,153 @@ class MainWindow(QMainWindow):
             self._run(lc.FlattenCommand())
 
     def select_layer_step(self, step: int) -> None:
-        """Alt+] — вибрати шар вище, Alt+[ — нижче (не крок історії)."""
+        """Alt+] — вибрати шар вище, Alt+[ — нижче (не крок історії).
+
+        Як у CS5, шари в згорнутих групах пропускаються."""
+        doc = self._document()
+        if doc is None:
+            return
+        rows = [i for i in range(len(doc.layers)) if gr.is_row_visible(doc.layers, i)]
+        if doc.active not in rows:
+            return
+        pos = max(0, min(rows.index(doc.active) + step, len(rows) - 1))
+        self.layers_panel.select_layer(rows[pos])
+
+    # --- групи шарів (етап 10) ----------------------------------------------------
+
+    def ask_new_group(self, name: str, title: str | None = None):
+        """Вікно «Нова група»: (ім'я, режим, непрозорість, {"color": …}) або None."""
+        from photonux.ui.new_layer_dialog import NewLayerDialog
+        dialog = NewLayerDialog(name, self, group=True, title=title)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.values() + (dialog.extras(),)
+
+    def new_group(self) -> None:
+        """Кнопка-папка палітри «Шари»: нова група одразу, без вікна."""
+        if self._document() is not None:
+            self._run(gc.NewGroupCommand())
+
+    def new_group_dialog(self) -> None:
+        """«Шар → Новий → Група…»."""
+        doc = self._document()
+        if doc is None:
+            return
+        default = gr.group_name(gr.next_group_number(doc.layers))
+        answer = self.ask_new_group(default)
+        if answer is None:
+            return
+        name, mode, opacity, extra = answer
+        self._run(gc.NewGroupCommand(name or default, mode, opacity, extra.get("color", "none")))
+
+    def group_from_layers(self) -> None:
+        """«Шар → Новий → Група з шарів…»: вікно «Нова група з шарів», потім Ctrl+G."""
+        doc = self._document()
+        if doc is None:
+            return
+        indices = doc.selected_indices()
+        if not gc.GroupLayersCommand.allowed(doc, indices):
+            return
+        default = gr.group_name(gr.next_group_number(doc.layers))
+        answer = self.ask_new_group(default, self.tr("New Group from Layers"))
+        if answer is None:
+            return
+        name, mode, opacity, extra = answer
+        self._run(gc.GroupLayersCommand(indices, name or default, mode, opacity,
+                                        extra.get("color", "none")))
+
+    def group_layers(self) -> None:
+        """Ctrl+G — вибрані шари в нову групу."""
         doc = self._document()
         if doc is not None:
-            self.layers_panel.select_layer(max(0, min(doc.active + step, len(doc.layers) - 1)))
+            indices = doc.selected_indices()
+            self._run_if(gc.GroupLayersCommand.allowed(doc, indices),
+                         gc.GroupLayersCommand(indices))
+
+    def ungroup_layers(self) -> None:
+        """Shift+Ctrl+G — розгрупувати вибрану групу."""
+        doc = self._document()
+        if doc is not None:
+            indices = doc.selected_indices()
+            self._run_if(gc.UngroupLayersCommand.allowed(doc, indices),
+                         gc.UngroupLayersCommand(indices))
+
+    def clipping_mask(self) -> None:
+        """Alt+Ctrl+G — створити обтравлювальну маску або звільнити її (як у CS5)."""
+        doc = self._document()
+        if doc is None:
+            return
+        indices = doc.selected_indices()
+        clip = not doc.layers[doc.active].clipped
+        self._run_if(gc.ClippingMaskCommand.allowed(doc, indices, clip),
+                     gc.ClippingMaskCommand(indices, clip))
+
+    def hide_layers(self) -> None:
+        """«Сховати шари» / «Показати шари» для вибраних."""
+        doc = self._document()
+        if doc is None:
+            return
+        indices = doc.selected_indices()
+        show = not doc.layers[doc.active].visible
+        name = gc.SHOW_LAYERS_NAME if show else gc.HIDE_LAYERS_NAME
+        self._run(gc.SetManyPropsCommand(name, indices, visible=show))
+
+    def ask_layer_properties(self, name: str, color: str, group: bool):
+        """Вікно «Властивості шару» / «Властивості групи»: (ім'я, колір) або None."""
+        from photonux.ui.layer_properties_dialog import LayerPropertiesDialog
+        dialog = LayerPropertiesDialog(name, color, group, self)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.values()
+
+    def layer_properties(self) -> None:
+        """«Шар → Властивості шару…»: назва й колір рядка в палітрі."""
+        doc = self._document()
+        if doc is None:
+            return
+        layer = doc.layers[doc.active]
+        answer = self.ask_layer_properties(layer.name, layer.color, layer.is_group)
+        if answer is None:
+            return
+        name, color = answer
+        props = {}
+        if name and name != layer.name and not layer.is_background:
+            props["name"] = name
+        if color != layer.color:
+            props["color"] = color
+        if props and lc.SetLayerPropsCommand.allowed(doc, doc.active, **props):
+            self._run(lc.SetLayerPropsCommand(doc.active, **props))
+
+    def ask_lock_group(self):
+        """Вікно «Заблокувати всі шари в групі»: (прозорість, усе) або None."""
+        from photonux.ui.layer_properties_dialog import LockGroupDialog
+        dialog = LockGroupDialog(self)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.values()
+
+    def lock_group_layers(self) -> None:
+        doc = self._document()
+        if doc is None or not doc.layers[doc.active].is_group:
+            return
+        answer = self.ask_lock_group()
+        if answer is None:
+            return
+        command = gc.lock_group_command(doc, doc.active, *answer)
+        if command is not None:
+            self._run(command)
+
+    def select_all_layers(self) -> None:
+        """Alt+Ctrl+A — вибрати всі шари, крім «Фону» (як у CS5)."""
+        doc = self._document()
+        if doc is None:
+            return
+        indices = [i for i, l in enumerate(doc.layers) if not l.is_background]
+        if not indices:
+            return
+        doc.select_layers(indices, doc.active if doc.active in indices else None)
+        self.layers_panel.refresh()
+        self._mask_target_changed()
 
     def opacity_from_digit(self, digit: int) -> None:
         """Цифри, як у CS5: 1 = 10% … 0 = 100%. Для малювальних інструментів —
@@ -1823,6 +2066,7 @@ class MainWindow(QMainWindow):
             action.setEnabled(states.get(name, True))
         self._update_undo_text(history)
         self._update_mask_texts(doc)
+        self._update_layer_texts(doc)
         self._update_last_filter_text()
         for menu in self._menus:
             self._update_submenus(menu)
@@ -1845,6 +2089,31 @@ class MainWindow(QMainWindow):
             tr(MASK_ENABLE) if has_mask and not layer.mask_enabled else tr(MASK_DISABLE))
         self.menu_actions["mask_toggle_linked"].setText(
             tr(MASK_LINK) if has_mask and not layer.mask_linked else tr(MASK_UNLINK))
+
+    def _update_layer_texts(self, doc) -> None:
+        """Як у CS5: пункти «Шар» показують, з чим працюватимуть (група, кілька шарів)."""
+        texts = {"duplicate_layer": DUPLICATE_LAYER_TEXT, "delete_layer": DELETE_LAYER_TEXT,
+                 "clipping_mask": CLIP_CREATE_TEXT, "hide_layers": HIDE_LAYERS_TEXT,
+                 "merge_down": MERGE_DOWN_TEXT}
+        if doc is not None:
+            layer = doc.layers[doc.active]
+            several = len(doc.selected_indices()) > 1
+            if several:
+                texts["duplicate_layer"] = DUPLICATE_LAYERS_TEXT
+                texts["delete_layer"] = DELETE_LAYERS_TEXT
+                texts["merge_down"] = MERGE_LAYERS_TEXT
+            elif layer.is_group:
+                texts["duplicate_layer"] = DUPLICATE_GROUP_TEXT
+                texts["delete_layer"] = DELETE_GROUP_TEXT
+                texts["merge_down"] = MERGE_GROUP_TEXT
+            elif gr.clipped_above(doc.layers, doc.active):
+                texts["merge_down"] = MERGE_CLIPPING_TEXT
+            if layer.clipped and not layer.is_group:
+                texts["clipping_mask"] = CLIP_RELEASE_TEXT
+            if not layer.visible:
+                texts["hide_layers"] = SHOW_LAYERS_TEXT
+        for name, text in texts.items():
+            self.menu_actions[name].setText(tr(text))
 
     def _update_submenus(self, menu: QMenu) -> bool:
         """Підменю, у якому всі пункти сірі, теж сіре (як «Експорт» у CS5).

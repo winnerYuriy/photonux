@@ -69,7 +69,7 @@ class CropCommand(Command):
         x, y, w, h = self.rect
         for layer in doc.layers:
             fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
-            if layer.is_adjustment:   # коригувальний шар: лише новий розмір, без пам'яті
+            if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
                 layer.pixels = empty_pixels(*(self.size or (w, h)))
             else:
                 pixels = crop_pixels(layer.pixels, x, y, w, h, fill)

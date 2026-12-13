@@ -16,7 +16,7 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPen, QPolygonF, QTransform
 
-from photonux.core.mask_tools import new_transformer, transform_blocked
+from photonux.core.mask_tools import items_transform_blocked, new_items_transformer
 
 HANDLE = 7
 
@@ -42,12 +42,14 @@ class TransformHandler:
         if self.active():
             return True
         doc = canvas.document
-        reason = transform_blocked(doc, doc.active, doc.selection)
+        # Вибрано кілька шарів чи групу — одна рамка для всіх (як у CS5)
+        indices = doc.selected_indices()
+        reason = items_transform_blocked(doc, indices, doc.selection)
         if reason is not None:
             self.window.show_error(self.window.layer_blocked_text(reason))
             return False
-        self.transformer = new_transformer(doc, doc.active, doc.selection,
-                                           self.window.colors.background)
+        self.transformer = new_items_transformer(doc, indices, doc.selection,
+                                                 self.window.colors.background)
         self.canvas = canvas
         f = np.ascontiguousarray(self.transformer.floating)
         h, w = f.shape[:2]

@@ -421,7 +421,9 @@ def _tagged(key: bytes, data: bytes) -> bytes:
 
 def _layer_info(doc: Document, has_background: bool) -> bytes:
     records, images = [], []
-    for index, layer in enumerate(doc.layers):
+    # Групи шарів у PSD — етап 10б; поки що їхні шари пишемо як звичайні
+    written = [layer for layer in doc.layers if not layer.is_group]
+    for index, layer in enumerate(written):
         background = has_background and index == 0
         pixels = layer.pixels
         if background:
@@ -479,7 +481,7 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
         records.append(record)
         images.extend(datas)
 
-    count = len(doc.layers) if has_background else -len(doc.layers)
+    count = len(written) if has_background else -len(written)
     body = struct.pack(">h", count) + b"".join(records) + b"".join(images)
     return body + b"\0" * (-len(body) % 4)
 

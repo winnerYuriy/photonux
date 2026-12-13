@@ -55,7 +55,7 @@ class RotateCommand(Command):
         # np.rot90 з k=-1 повертає за годинниковою стрілкою
         k = {90: -1, -90: 1, 180: 2}[degrees]
         for layer in doc.layers:
-            if layer.is_adjustment:   # коригувальний шар: лише новий розмір, без пам'яті
+            if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
                 h, w = layer.pixels.shape[:2]
                 layer.pixels = empty_pixels(*((h, w) if k % 2 else (w, h)))
             else:
@@ -83,7 +83,7 @@ class FlipCommand(Command):
     def do(self, doc: Document) -> None:
         axis = 1 if self.horizontal else 0
         for layer in doc.layers:
-            if not layer.is_adjustment:
+            if layer.has_pixels:
                 layer.pixels = np.ascontiguousarray(np.flip(layer.pixels, axis))
             if layer.mask is not None:
                 layer.mask = np.ascontiguousarray(np.flip(layer.mask, axis))

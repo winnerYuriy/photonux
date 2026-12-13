@@ -183,3 +183,41 @@ def test_pnx_keeps_layer_flags_modes_and_active(tmp_path):
     assert back.layers[1].blend_mode == "screen"
     assert back.layers[1].lock_transparency and back.layers[1].lock_all
     assert back.active == 1
+
+
+def test_pnx_keeps_groups_clipping_and_colors(tmp_path):
+    # Версія 4: групи, вкладеність, згорнутість, обтравлювання, колір рядка
+    from photonux.core import group_commands as gc
+    from photonux.core import groups as gr
+    from photonux.core import layer_commands as lc
+    from photonux.core.history import History
+
+    doc = Document.new("A", 4, 3, Background.WHITE)
+    hist = History(doc, "Новий")
+    for _ in range(3):
+        hist.push(lc.NewLayerCommand())
+    hist.push(gc.ClippingMaskCommand([3], True))
+    hist.push(gc.GroupLayersCommand([2, 3], mode="normal", opacity=0.4, color="green"))
+    group = doc.layers[doc.active]
+    group.expanded = False
+    group.mask = np.full((3, 4), 200, np.uint8)
+    doc.layers[1].color = "red"
+    path = tmp_path / "groups.pnx"
+    pnx.save(doc, path)
+    back = pnx.load(path)
+    assert [(l.name, l.depth, l.is_group, l.clipped, l.color) for l in back.layers] == \
+        [(l.name, l.depth, l.is_group, l.clipped, l.color) for l in doc.layers]
+    g = back.layers[4]
+    assert g.blend_mode == "normal" and g.opacity == 0.4 and not g.expanded
+    assert g.mask is not None and int(g.mask[0, 0]) == 200
+    assert gr.is_valid(back.layers)
+    np.testing.assert_array_equal(back.composite(), doc.composite())
+
+
+def test_pnx_broken_group_structure_refused(tmp_path):
+    path = tmp_path / "bad.pnx"
+    doc = Document.new("A", 2, 2, Background.WHITE)
+    doc.layers[0].depth = 3
+    pnx.save(doc, path)
+    with pytest.raises(pnx.FormatError):
+        pnx.load(path)
