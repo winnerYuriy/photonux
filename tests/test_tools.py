@@ -13,7 +13,7 @@ def test_tools_follow_cs5_order():
     first_in_groups = [group.tools[0].id for group in box.groups]
     assert first_in_groups == [
         "move", "rect_marquee", "lasso", "crop", "eyedropper", "spot_healing",
-        "brush", "clone_stamp", "eraser", "paint_bucket", "hand", "zoom",
+        "brush", "clone_stamp", "eraser", "paint_bucket", "blur", "dodge", "hand", "zoom",
     ]
 
 
@@ -68,3 +68,24 @@ def test_listener_is_called_on_change():
     box.select("brush")
     box.select("brush")  # той самий інструмент — без повторного сповіщення
     assert seen == ["brush"]
+
+
+def test_o_group_like_cs5():
+    """Група O (етап 13а): освітлювач, затемнювач, губка."""
+    box = ToolBox()
+    assert box.handle_key("O") is True
+    seen = [box.current.id]
+    for _ in range(3):
+        box.handle_key("O", shift=True)
+        seen.append(box.current.id)
+    assert seen == ["dodge", "burn", "sponge", "dodge"]
+
+
+def test_blur_group_has_no_key_like_cs5():
+    """Розмиття, різкість, палець — у CS5 без клавіші (R — «Поворот вигляду»)."""
+    box = ToolBox()
+    g, _ = box.find("blur")
+    assert [t.id for t in box.groups[g].tools] == ["blur", "sharpen", "smudge"]
+    assert box.groups[g].key == ""
+    assert box.handle_key("") is False
+    assert box.handle_key("R") is False

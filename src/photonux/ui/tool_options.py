@@ -14,6 +14,7 @@ from photonux.core.brush import MAX_SIZE
 from photonux.core.heal import (
     CONTENT_AWARE, HEAL_MODES, PATCH_DESTINATION, PATCH_SOURCE, PROXIMITY, TEXTURE,
 )
+from photonux.core import retouch as rt
 from photonux.core.sample import SAMPLE_SIZES
 from photonux.core.tool_settings import ToolSettings
 from photonux.ui.icons import icon
@@ -290,6 +291,129 @@ class BrushOptions(ToolOptions):
         else:
             self.flow.set_value(round(brush.flow * 100))
             _set_check(self.airbrush, brush.airbrush)
+
+
+class ToningOptions(ToolOptions):
+    """Освітлювач і затемнювач, як у CS5: пензель, «Діапазон», «Експонування»,
+    аерограф, «Захист тонів»."""
+
+    def build(self) -> None:
+        brush = self.settings.settings_for(self.tool_id)
+        options = self.settings.retouch_options(self.tool_id)
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self._label(self.tr("Range:"))
+        self.range = QComboBox(self)
+        for key, text in ((rt.SHADOWS, self.tr("Shadows")), (rt.MIDTONES, self.tr("Midtones")),
+                          (rt.HIGHLIGHTS, self.tr("Highlights"))):
+            self.range.addItem(text, key)
+        self.range.activated.connect(
+            lambda i: setattr(options, "tone_range", self.range.itemData(i)))
+        self.row.addWidget(self.range)
+        self.exposure = SliderPopupField(self.tr("Exposure:"), 1, 100, "%", self)
+        self.exposure.value_changed.connect(lambda v: setattr(options, "exposure", v / 100))
+        self.row.addWidget(self.exposure)
+        self.airbrush = airbrush_button(self, brush)
+        self.row.addWidget(self.airbrush)
+        self.protect = QCheckBox(self.tr("Protect Tones"), self)
+        self.protect.toggled.connect(lambda on: setattr(options, "protect_tones", on))
+        self.row.addWidget(self.protect)
+
+    def refresh(self) -> None:
+        brush = self.settings.settings_for(self.tool_id)
+        options = self.settings.retouch_options(self.tool_id)
+        self.picker.refresh()
+        _set_combo(self.range, options.tone_range)
+        self.exposure.set_value(round(options.exposure * 100))
+        _set_check(self.airbrush, brush.airbrush)
+        _set_check(self.protect, options.protect_tones)
+
+
+class SpongeOptions(ToolOptions):
+    """Губка, як у CS5: пензель, «Режим» (зменшити насиченість / насичення),
+    «Натиск», аерограф, «Природна насиченість»."""
+
+    def build(self) -> None:
+        brush = self.settings.sponge
+        options = self.settings.sponge_options
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self._label(self.tr("Mode:"))
+        self.mode = QComboBox(self)
+        self.mode.addItem(self.tr("Desaturate"), rt.DESATURATE)
+        self.mode.addItem(self.tr("Saturate"), rt.SATURATE)
+        self.mode.activated.connect(
+            lambda i: setattr(options, "sponge_mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self.flow = SliderPopupField(self.tr("Flow:"), 1, 100, "%", self)
+        self.flow.value_changed.connect(lambda v: setattr(brush, "flow", v / 100))
+        self.row.addWidget(self.flow)
+        self.airbrush = airbrush_button(self, brush)
+        self.row.addWidget(self.airbrush)
+        self.vibrance = QCheckBox(self.tr("Vibrance"), self)
+        self.vibrance.toggled.connect(lambda on: setattr(options, "vibrance", on))
+        self.row.addWidget(self.vibrance)
+
+    def refresh(self) -> None:
+        brush = self.settings.sponge
+        options = self.settings.sponge_options
+        self.picker.refresh()
+        _set_combo(self.mode, options.sponge_mode)
+        self.flow.set_value(round(brush.flow * 100))
+        _set_check(self.airbrush, brush.airbrush)
+        _set_check(self.vibrance, options.vibrance)
+
+
+class FocusOptions(ToolOptions):
+    """Розмиття, різкість і палець, як у CS5: пензель, режим, «Інтенсивність»,
+    «Зразок з усіх шарів»; у різкості — «Захист деталей», у пальця —
+    «Малювання пальцем»."""
+
+    def build(self) -> None:
+        brush = self.settings.settings_for(self.tool_id)
+        options = self.settings.retouch_options(self.tool_id)
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self._label(self.tr("Mode:"))
+        self.mode = QComboBox(self)
+        names = dict(BLEND_MODES)
+        for key in rt.FOCUS_MODES:
+            self.mode.addItem(QCoreApplication.translate("BlendModes", names[key]), key)
+        self.mode.activated.connect(lambda i: setattr(brush, "mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self.strength = SliderPopupField(self.tr("Strength:"), 1, 100, "%", self)
+        self.strength.value_changed.connect(lambda v: setattr(options, "strength", v / 100))
+        self.row.addWidget(self.strength)
+        self.sample_all = QCheckBox(self.tr("Sample All Layers"), self)
+        self.sample_all.toggled.connect(lambda on: setattr(options, "sample_all", on))
+        self.row.addWidget(self.sample_all)
+        self.extra = None
+        if self.tool_id == rt.SHARPEN:
+            self.extra = QCheckBox(self.tr("Protect Detail"), self)
+            self.extra.toggled.connect(lambda on: setattr(options, "protect_detail", on))
+        elif self.tool_id == rt.SMUDGE:
+            self.extra = QCheckBox(self.tr("Finger Painting"), self)
+            self.extra.toggled.connect(lambda on: setattr(options, "finger_painting", on))
+        if self.extra is not None:
+            self.row.addWidget(self.extra)
+
+    def refresh(self) -> None:
+        brush = self.settings.settings_for(self.tool_id)
+        options = self.settings.retouch_options(self.tool_id)
+        self.picker.refresh()
+        _set_combo(self.mode, brush.mode)
+        self.strength.set_value(round(options.strength * 100))
+        _set_check(self.sample_all, options.sample_all)
+        if self.tool_id == rt.SHARPEN:
+            _set_check(self.extra, options.protect_detail)
+        elif self.tool_id == rt.SMUDGE:
+            _set_check(self.extra, options.finger_painting)
 
 
 class CloneOptions(ToolOptions):
@@ -981,5 +1105,11 @@ OPTIONS_CLASSES = {
     "red_eye": RedEyeOptions,
     "eraser": EraserOptions,
     "paint_bucket": FillOptions,
+    "blur": FocusOptions,
+    "sharpen": FocusOptions,
+    "smudge": FocusOptions,
+    "dodge": ToningOptions,
+    "burn": ToningOptions,
+    "sponge": SpongeOptions,
     "eyedropper": EyedropperOptions,
 }

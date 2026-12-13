@@ -687,27 +687,27 @@
 <context>
     <name>BrushOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="260"/>
+        <location filename="../ui/tool_options.py" line="261"/>
         <source>Brush:</source>
         <translation>Пензель:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="264"/>
+        <location filename="../ui/tool_options.py" line="265"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="268"/>
+        <location filename="../ui/tool_options.py" line="269"/>
         <source>Opacity:</source>
         <translation>Непрозор.:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="272"/>
+        <location filename="../ui/tool_options.py" line="273"/>
         <source>Auto Erase</source>
         <translation>Автостирання</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="277"/>
+        <location filename="../ui/tool_options.py" line="278"/>
         <source>Flow:</source>
         <translation>Натиск:</translation>
     </message>
@@ -963,22 +963,22 @@
 <context>
     <name>BrushPicker</name>
     <message>
-        <location filename="../ui/tool_options.py" line="92"/>
+        <location filename="../ui/tool_options.py" line="93"/>
         <source>Click to open the Brush Preset picker</source>
         <translation>Відкрити вибір пензля</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="98"/>
+        <location filename="../ui/tool_options.py" line="99"/>
         <source> px</source>
         <translation> пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="115"/>
+        <location filename="../ui/tool_options.py" line="116"/>
         <source>Size:</source>
         <translation>Розмір:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="116"/>
+        <location filename="../ui/tool_options.py" line="117"/>
         <source>Hardness:</source>
         <translation>Жорсткість:</translation>
     </message>
@@ -1213,57 +1213,57 @@
 <context>
     <name>CloneOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="304"/>
+        <location filename="../ui/tool_options.py" line="428"/>
         <source>Brush:</source>
         <translation>Пензель:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="311"/>
+        <location filename="../ui/tool_options.py" line="435"/>
         <source>Toggle the Brush panel</source>
         <translation>Показати або сховати палітру «Пензель»</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="317"/>
+        <location filename="../ui/tool_options.py" line="441"/>
         <source>Toggle the Clone Source panel</source>
         <translation>Показати або сховати палітру «Джерело клонування»</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="320"/>
+        <location filename="../ui/tool_options.py" line="444"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="324"/>
+        <location filename="../ui/tool_options.py" line="448"/>
         <source>Opacity:</source>
         <translation>Непрозор.:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="327"/>
+        <location filename="../ui/tool_options.py" line="451"/>
         <source>Flow:</source>
         <translation>Натиск:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="332"/>
+        <location filename="../ui/tool_options.py" line="456"/>
         <source>Aligned</source>
         <translation>Вирівн.</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="335"/>
+        <location filename="../ui/tool_options.py" line="459"/>
         <source>Sample:</source>
         <translation>Зразок:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="337"/>
+        <location filename="../ui/tool_options.py" line="461"/>
         <source>Current Layer</source>
         <translation>Поточний шар</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="338"/>
+        <location filename="../ui/tool_options.py" line="462"/>
         <source>Current &amp; Below</source>
         <translation>Поточний і нижче</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="339"/>
+        <location filename="../ui/tool_options.py" line="463"/>
         <source>All Layers</source>
         <translation>Усі шари</translation>
     </message>
@@ -1629,45 +1629,45 @@
         <translation>Звести зображення</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="27"/>
+        <location filename="../ui/painting.py" line="28"/>
         <source>Brush Tool</source>
         <translation>Пензель</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="28"/>
+        <location filename="../ui/painting.py" line="29"/>
         <source>Pencil</source>
         <translation>Олівець</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="29"/>
+        <location filename="../ui/painting.py" line="30"/>
         <source>Eraser</source>
         <translation>Гумка</translation>
     </message>
     <message>
         <location filename="../core/clone.py" line="32"/>
-        <location filename="../ui/painting.py" line="30"/>
+        <location filename="../ui/painting.py" line="31"/>
         <source>Clone Stamp</source>
         <translation>Штамп</translation>
     </message>
     <message>
         <location filename="../core/heal.py" line="29"/>
-        <location filename="../ui/painting.py" line="31"/>
+        <location filename="../ui/painting.py" line="32"/>
         <source>Spot Healing Brush</source>
         <translation>Точковий відновлювальний пензель</translation>
     </message>
     <message>
         <location filename="../core/heal.py" line="28"/>
-        <location filename="../ui/painting.py" line="32"/>
+        <location filename="../ui/painting.py" line="33"/>
         <source>Healing Brush</source>
         <translation>Відновлювальний пензель</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="33"/>
+        <location filename="../ui/painting.py" line="34"/>
         <source>Paint Bucket</source>
         <translation>Заливка</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="50"/>
+        <location filename="../ui/painting.py" line="53"/>
         <location filename="../ui/selecting.py" line="30"/>
         <source>Move Selection</source>
         <translation>Переміщення виділення</translation>
@@ -2050,6 +2050,36 @@
         <source>Copy Layer Style</source>
         <translation>Копіювати стиль шару</translation>
     </message>
+    <message>
+        <location filename="../core/retouch.py" line="59"/>
+        <source>Dodge Tool</source>
+        <translation>Освітлювач</translation>
+    </message>
+    <message>
+        <location filename="../core/retouch.py" line="60"/>
+        <source>Burn Tool</source>
+        <translation>Затемнювач</translation>
+    </message>
+    <message>
+        <location filename="../core/retouch.py" line="61"/>
+        <source>Sponge Tool</source>
+        <translation>Губка</translation>
+    </message>
+    <message>
+        <location filename="../core/retouch.py" line="62"/>
+        <source>Blur Tool</source>
+        <translation>Розмиття</translation>
+    </message>
+    <message>
+        <location filename="../core/retouch.py" line="63"/>
+        <source>Sharpen Tool</source>
+        <translation>Різкість</translation>
+    </message>
+    <message>
+        <location filename="../core/retouch.py" line="64"/>
+        <source>Smudge Tool</source>
+        <translation>Палець</translation>
+    </message>
 </context>
 <context>
     <name>ContourEditor</name>
@@ -2148,87 +2178,87 @@
 <context>
     <name>CropOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="772"/>
+        <location filename="../ui/tool_options.py" line="896"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="776"/>
+        <location filename="../ui/tool_options.py" line="900"/>
         <source>Swaps height and width</source>
         <translation>Поміняти ширину й висоту</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="779"/>
+        <location filename="../ui/tool_options.py" line="903"/>
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="780"/>
+        <location filename="../ui/tool_options.py" line="904"/>
         <source>Resolution:</source>
         <translation>Роздільна здатність:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="787"/>
+        <location filename="../ui/tool_options.py" line="911"/>
         <source>pixels/inch</source>
         <translation>пікс./дюйм</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="789"/>
+        <location filename="../ui/tool_options.py" line="913"/>
         <source>Front Image</source>
         <translation>Передній план</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="793"/>
+        <location filename="../ui/tool_options.py" line="917"/>
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="802"/>
+        <location filename="../ui/tool_options.py" line="926"/>
         <source>Cropped Area:</source>
         <translation>Обрізана ділянка:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="804"/>
+        <location filename="../ui/tool_options.py" line="928"/>
         <source>Delete</source>
         <translation>Видалити</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="805"/>
+        <location filename="../ui/tool_options.py" line="929"/>
         <source>Hide</source>
         <translation>Сховати</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="808"/>
+        <location filename="../ui/tool_options.py" line="932"/>
         <source>Shield</source>
         <translation>Екран</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="811"/>
+        <location filename="../ui/tool_options.py" line="935"/>
         <source>Color:</source>
         <translation>Колір:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="816"/>
+        <location filename="../ui/tool_options.py" line="940"/>
         <source>Opacity:</source>
         <translation>Непрозор.:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="820"/>
+        <location filename="../ui/tool_options.py" line="944"/>
         <source>Perspective</source>
         <translation>Перспектива</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="825"/>
+        <location filename="../ui/tool_options.py" line="949"/>
         <source>Cancel current crop operation</source>
         <translation>Скасувати обрізку</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="829"/>
+        <location filename="../ui/tool_options.py" line="953"/>
         <source>Commit current crop operation</source>
         <translation>Застосувати обрізку</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="841"/>
+        <location filename="../ui/tool_options.py" line="965"/>
         <source> px</source>
         <translation> пікс.</translation>
     </message>
@@ -2339,37 +2369,37 @@
 <context>
     <name>EraserOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="532"/>
+        <location filename="../ui/tool_options.py" line="656"/>
         <source>Brush:</source>
         <translation>Пензель:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="536"/>
+        <location filename="../ui/tool_options.py" line="660"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="538"/>
+        <location filename="../ui/tool_options.py" line="662"/>
         <source>Brush</source>
         <translation>Пензель</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="539"/>
+        <location filename="../ui/tool_options.py" line="663"/>
         <source>Pencil</source>
         <translation>Олівець</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="540"/>
+        <location filename="../ui/tool_options.py" line="664"/>
         <source>Block</source>
         <translation>Блок</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="543"/>
+        <location filename="../ui/tool_options.py" line="667"/>
         <source>Opacity:</source>
         <translation>Непрозор.:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="546"/>
+        <location filename="../ui/tool_options.py" line="670"/>
         <source>Flow:</source>
         <translation>Натиск:</translation>
     </message>
@@ -2377,57 +2407,57 @@
 <context>
     <name>EyedropperOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="620"/>
+        <location filename="../ui/tool_options.py" line="744"/>
         <source>Sample Size:</source>
         <translation>Розмір зразка:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="622"/>
+        <location filename="../ui/tool_options.py" line="746"/>
         <source>Point Sample</source>
         <translation>Точковий зразок</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="622"/>
+        <location filename="../ui/tool_options.py" line="746"/>
         <source>3 by 3 Average</source>
         <translation>Середнє 3×3</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="622"/>
+        <location filename="../ui/tool_options.py" line="746"/>
         <source>5 by 5 Average</source>
         <translation>Середнє 5×5</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="623"/>
+        <location filename="../ui/tool_options.py" line="747"/>
         <source>11 by 11 Average</source>
         <translation>Середнє 11×11</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="623"/>
+        <location filename="../ui/tool_options.py" line="747"/>
         <source>31 by 31 Average</source>
         <translation>Середнє 31×31</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="624"/>
+        <location filename="../ui/tool_options.py" line="748"/>
         <source>51 by 51 Average</source>
         <translation>Середнє 51×51</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="624"/>
+        <location filename="../ui/tool_options.py" line="748"/>
         <source>101 by 101 Average</source>
         <translation>Середнє 101×101</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="630"/>
+        <location filename="../ui/tool_options.py" line="754"/>
         <source>Sample:</source>
         <translation>Зразок:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="632"/>
+        <location filename="../ui/tool_options.py" line="756"/>
         <source>Current Layer</source>
         <translation>Поточний шар</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="633"/>
+        <location filename="../ui/tool_options.py" line="757"/>
         <source>All Layers</source>
         <translation>Усі шари</translation>
     </message>
@@ -2566,42 +2596,42 @@
 <context>
     <name>FillOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="578"/>
+        <location filename="../ui/tool_options.py" line="702"/>
         <source>Foreground</source>
         <translation>Основний колір</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="579"/>
+        <location filename="../ui/tool_options.py" line="703"/>
         <source>Pattern</source>
         <translation>Візерунок</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="582"/>
+        <location filename="../ui/tool_options.py" line="706"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="586"/>
+        <location filename="../ui/tool_options.py" line="710"/>
         <source>Opacity:</source>
         <translation>Непрозор.:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="589"/>
+        <location filename="../ui/tool_options.py" line="713"/>
         <source>Tolerance:</source>
         <translation>Допуск:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="595"/>
+        <location filename="../ui/tool_options.py" line="719"/>
         <source>Anti-alias</source>
         <translation>Згладжування</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="597"/>
+        <location filename="../ui/tool_options.py" line="721"/>
         <source>Contiguous</source>
         <translation>Суміжні пікселі</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="599"/>
+        <location filename="../ui/tool_options.py" line="723"/>
         <source>All Layers</source>
         <translation>Усі шари</translation>
     </message>
@@ -2700,6 +2730,39 @@
     </message>
 </context>
 <context>
+    <name>FocusOptions</name>
+    <message>
+        <location filename="../ui/tool_options.py" line="379"/>
+        <source>Brush:</source>
+        <translation>Пензель:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="383"/>
+        <source>Mode:</source>
+        <translation>Режим:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="390"/>
+        <source>Strength:</source>
+        <translation>Інтенсивність:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="393"/>
+        <source>Sample All Layers</source>
+        <translation>Зразок з усіх шарів</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="398"/>
+        <source>Protect Detail</source>
+        <translation>Захист деталей</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="401"/>
+        <source>Finger Painting</source>
+        <translation>Малювання пальцем</translation>
+    </message>
+</context>
+<context>
     <name>GlobalLightDialog</name>
     <message>
         <location filename="../ui/layer_style_dialog.py" line="1207"/>
@@ -2720,57 +2783,57 @@
 <context>
     <name>HealingOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="417"/>
+        <location filename="../ui/tool_options.py" line="541"/>
         <source>Brush:</source>
         <translation>Пензель:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="424"/>
+        <location filename="../ui/tool_options.py" line="548"/>
         <source>Toggle the Clone Source panel</source>
         <translation>Показати або сховати палітру «Джерело клонування»</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="427"/>
+        <location filename="../ui/tool_options.py" line="551"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="431"/>
+        <location filename="../ui/tool_options.py" line="555"/>
         <source>Source:</source>
         <translation>Джерело:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="433"/>
+        <location filename="../ui/tool_options.py" line="557"/>
         <source>Sampled</source>
         <translation>Зразок</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="434"/>
+        <location filename="../ui/tool_options.py" line="558"/>
         <source>Pattern</source>
         <translation>Візерунок</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="439"/>
+        <location filename="../ui/tool_options.py" line="563"/>
         <source>Aligned</source>
         <translation>Вирівн.</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="442"/>
+        <location filename="../ui/tool_options.py" line="566"/>
         <source>Sample:</source>
         <translation>Зразок:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="444"/>
+        <location filename="../ui/tool_options.py" line="568"/>
         <source>Current Layer</source>
         <translation>Поточний шар</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="445"/>
+        <location filename="../ui/tool_options.py" line="569"/>
         <source>Current &amp; Below</source>
         <translation>Поточний і нижче</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="446"/>
+        <location filename="../ui/tool_options.py" line="570"/>
         <source>All Layers</source>
         <translation>Усі шари</translation>
     </message>
@@ -5143,22 +5206,22 @@ Save anyway?</source>
 <context>
     <name>MoveOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="736"/>
+        <location filename="../ui/tool_options.py" line="860"/>
         <source>Auto-Select:</source>
         <translation>Автовибір:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="741"/>
+        <location filename="../ui/tool_options.py" line="865"/>
         <source>Layer</source>
         <translation>Шар</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="742"/>
+        <location filename="../ui/tool_options.py" line="866"/>
         <source>Group</source>
         <translation>Група</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="747"/>
+        <location filename="../ui/tool_options.py" line="871"/>
         <source>Show Transform Controls</source>
         <translation>Показати елементи трансформування</translation>
     </message>
@@ -5325,17 +5388,17 @@ Save anyway?</source>
 <context>
     <name>Painting</name>
     <message>
-        <location filename="../ui/painting.py" line="36"/>
+        <location filename="../ui/painting.py" line="38"/>
         <source>Could not use the %1 because the layer is locked.</source>
         <translation>Не вдалося використати інструмент «%1»: шар заблоковано.</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="37"/>
+        <location filename="../ui/painting.py" line="39"/>
         <source>Could not use the %1 because the target layer is hidden.</source>
         <translation>Не вдалося використати інструмент «%1»: шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="39"/>
+        <location filename="../ui/painting.py" line="41"/>
         <source>Could not use the %1 because the content of the layer is not directly editable.</source>
         <translation>Не вдалося використати інструмент «%1»: вміст шару не можна редагувати безпосередньо.</translation>
     </message>
@@ -5353,47 +5416,47 @@ Save anyway?</source>
 <context>
     <name>PatchOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="469"/>
+        <location filename="../ui/tool_options.py" line="593"/>
         <source>New selection</source>
         <translation>Нове виділення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="469"/>
+        <location filename="../ui/tool_options.py" line="593"/>
         <source>Add to selection</source>
         <translation>Додати до виділення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="470"/>
+        <location filename="../ui/tool_options.py" line="594"/>
         <source>Subtract from selection</source>
         <translation>Відняти від виділення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="470"/>
+        <location filename="../ui/tool_options.py" line="594"/>
         <source>Intersect with selection</source>
         <translation>Перетин із виділенням</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="485"/>
+        <location filename="../ui/tool_options.py" line="609"/>
         <source>Patch:</source>
         <translation>Латка:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="488"/>
+        <location filename="../ui/tool_options.py" line="612"/>
         <source>Source</source>
         <translation>Джерело</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="489"/>
+        <location filename="../ui/tool_options.py" line="613"/>
         <source>Destination</source>
         <translation>Призначення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="495"/>
+        <location filename="../ui/tool_options.py" line="619"/>
         <source>Transparent</source>
         <translation>Прозора</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="498"/>
+        <location filename="../ui/tool_options.py" line="622"/>
         <source>Use Pattern</source>
         <translation>Використати візерунок</translation>
     </message>
@@ -5627,12 +5690,12 @@ Save anyway?</source>
 <context>
     <name>RedEyeOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="514"/>
+        <location filename="../ui/tool_options.py" line="638"/>
         <source>Pupil Size:</source>
         <translation>Розмір зіниці:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="517"/>
+        <location filename="../ui/tool_options.py" line="641"/>
         <source>Darken Amount:</source>
         <translation>Ступінь затемнення:</translation>
     </message>
@@ -5681,72 +5744,72 @@ Save anyway?</source>
 <context>
     <name>SelectionOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="652"/>
+        <location filename="../ui/tool_options.py" line="776"/>
         <source>New selection</source>
         <translation>Нове виділення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="652"/>
+        <location filename="../ui/tool_options.py" line="776"/>
         <source>Add to selection</source>
         <translation>Додати до виділення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="653"/>
+        <location filename="../ui/tool_options.py" line="777"/>
         <source>Subtract from selection</source>
         <translation>Відняти від виділення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="653"/>
+        <location filename="../ui/tool_options.py" line="777"/>
         <source>Intersect with selection</source>
         <translation>Перетин із виділенням</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="668"/>
+        <location filename="../ui/tool_options.py" line="792"/>
         <source>Feather:</source>
         <translation>Розтушовка:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="672"/>
+        <location filename="../ui/tool_options.py" line="796"/>
         <source> px</source>
         <translation> пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="676"/>
+        <location filename="../ui/tool_options.py" line="800"/>
         <source>Anti-alias</source>
         <translation>Згладжування</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="681"/>
+        <location filename="../ui/tool_options.py" line="805"/>
         <source>Style:</source>
         <translation>Стиль:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="683"/>
+        <location filename="../ui/tool_options.py" line="807"/>
         <source>Normal</source>
         <translation>Звичайний</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="684"/>
+        <location filename="../ui/tool_options.py" line="808"/>
         <source>Fixed Ratio</source>
         <translation>Задані пропорції</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="685"/>
+        <location filename="../ui/tool_options.py" line="809"/>
         <source>Fixed Size</source>
         <translation>Заданий розмір</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="688"/>
+        <location filename="../ui/tool_options.py" line="812"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="693"/>
+        <location filename="../ui/tool_options.py" line="817"/>
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="698"/>
+        <location filename="../ui/tool_options.py" line="822"/>
         <source>Refine Edge...</source>
         <translation>Уточнити край...</translation>
     </message>
@@ -5760,39 +5823,72 @@ Save anyway?</source>
     </message>
 </context>
 <context>
-    <name>SpotHealingOptions</name>
+    <name>SpongeOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="375"/>
+        <location filename="../ui/tool_options.py" line="341"/>
         <source>Brush:</source>
         <translation>Пензель:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="379"/>
+        <location filename="../ui/tool_options.py" line="345"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="383"/>
+        <location filename="../ui/tool_options.py" line="347"/>
+        <source>Desaturate</source>
+        <translation>Зменшити насиченість</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="348"/>
+        <source>Saturate</source>
+        <translation>Насичення</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="352"/>
+        <source>Flow:</source>
+        <translation>Натиск:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="357"/>
+        <source>Vibrance</source>
+        <translation>Природна насиченість</translation>
+    </message>
+</context>
+<context>
+    <name>SpotHealingOptions</name>
+    <message>
+        <location filename="../ui/tool_options.py" line="499"/>
+        <source>Brush:</source>
+        <translation>Пензель:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="503"/>
+        <source>Mode:</source>
+        <translation>Режим:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="507"/>
         <source>Type:</source>
         <translation>Тип:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="386"/>
+        <location filename="../ui/tool_options.py" line="510"/>
         <source>Proximity Match</source>
         <translation>Відповідність наближення</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="387"/>
+        <location filename="../ui/tool_options.py" line="511"/>
         <source>Create Texture</source>
         <translation>Створення текстури</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="388"/>
+        <location filename="../ui/tool_options.py" line="512"/>
         <source>Content-Aware</source>
         <translation>З урахуванням вмісту</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="394"/>
+        <location filename="../ui/tool_options.py" line="518"/>
         <source>Sample All Layers</source>
         <translation>Зразок з усіх шарів</translation>
     </message>
@@ -6445,14 +6541,52 @@ Save anyway?</source>
     </message>
 </context>
 <context>
+    <name>ToningOptions</name>
+    <message>
+        <location filename="../ui/tool_options.py" line="303"/>
+        <source>Brush:</source>
+        <translation>Пензель:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="307"/>
+        <source>Range:</source>
+        <translation>Діапазон:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="309"/>
+        <source>Shadows</source>
+        <translation>Тіні</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="309"/>
+        <source>Midtones</source>
+        <translation>Середні тони</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="310"/>
+        <source>Highlights</source>
+        <translation>Світло</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="315"/>
+        <source>Exposure:</source>
+        <translation>Експонування:</translation>
+    </message>
+    <message>
+        <location filename="../ui/tool_options.py" line="320"/>
+        <source>Protect Tones</source>
+        <translation>Захист тонів</translation>
+    </message>
+</context>
+<context>
     <name>ToolOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="222"/>
+        <location filename="../ui/tool_options.py" line="223"/>
         <source>Enable airbrush-style build-up effects</source>
         <translation>Увімкнути накопичення фарби, як в аерографа</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="361"/>
+        <location filename="../ui/tool_options.py" line="485"/>
         <source>Replace</source>
         <translation>Заміна</translation>
     </message>
@@ -6558,12 +6692,42 @@ Save anyway?</source>
         <translation>Заливка</translation>
     </message>
     <message>
-        <location filename="../core/tools.py" line="86"/>
+        <location filename="../core/tools.py" line="88"/>
+        <source>Blur Tool</source>
+        <translation>Розмиття</translation>
+    </message>
+    <message>
+        <location filename="../core/tools.py" line="89"/>
+        <source>Sharpen Tool</source>
+        <translation>Різкість</translation>
+    </message>
+    <message>
+        <location filename="../core/tools.py" line="90"/>
+        <source>Smudge Tool</source>
+        <translation>Палець</translation>
+    </message>
+    <message>
+        <location filename="../core/tools.py" line="93"/>
+        <source>Dodge Tool</source>
+        <translation>Освітлювач</translation>
+    </message>
+    <message>
+        <location filename="../core/tools.py" line="94"/>
+        <source>Burn Tool</source>
+        <translation>Затемнювач</translation>
+    </message>
+    <message>
+        <location filename="../core/tools.py" line="95"/>
+        <source>Sponge Tool</source>
+        <translation>Губка</translation>
+    </message>
+    <message>
+        <location filename="../core/tools.py" line="97"/>
         <source>Hand Tool</source>
         <translation>Рука</translation>
     </message>
     <message>
-        <location filename="../core/tools.py" line="87"/>
+        <location filename="../core/tools.py" line="98"/>
         <source>Zoom Tool</source>
         <translation>Масштаб</translation>
     </message>
@@ -6571,28 +6735,28 @@ Save anyway?</source>
 <context>
     <name>TransformOptions</name>
     <message>
-        <location filename="../ui/tool_options.py" line="912"/>
-        <location filename="../ui/tool_options.py" line="913"/>
+        <location filename="../ui/tool_options.py" line="1036"/>
+        <location filename="../ui/tool_options.py" line="1037"/>
         <source> px</source>
         <translation> пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="914"/>
+        <location filename="../ui/tool_options.py" line="1038"/>
         <source>W:</source>
         <translation>Ш:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="915"/>
+        <location filename="../ui/tool_options.py" line="1039"/>
         <source>H:</source>
         <translation>В:</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="931"/>
+        <location filename="../ui/tool_options.py" line="1055"/>
         <source>Cancel transform (Esc)</source>
         <translation>Скасувати трансформування (Esc)</translation>
     </message>
     <message>
-        <location filename="../ui/tool_options.py" line="935"/>
+        <location filename="../ui/tool_options.py" line="1059"/>
         <source>Commit transform (Return)</source>
         <translation>Застосувати трансформування (Enter)</translation>
     </message>
