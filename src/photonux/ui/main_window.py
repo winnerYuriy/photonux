@@ -708,7 +708,7 @@ class MainWindow(QMainWindow):
 
     def _build_shortcuts(self) -> None:
         """Однолітерні клавіші інструментів (V, M, B…) і кольорів (D, X)."""
-        keys = sorted({group.key for group in self.toolbox.groups})
+        keys = sorted({group.key for group in self.toolbox.groups if group.key})
         for key in keys:
             for shift in (False, True):
                 action = QAction(self)

@@ -13,11 +13,14 @@ from photonux.core.brush import MAX_SIZE, BrushSettings
 from photonux.core.clone import SAMPLE_CURRENT, CloneSources
 from photonux.core.fill import FillSettings
 from photonux.core.heal import PATCH_SOURCE, PROXIMITY
+from photonux.core.retouch import TOOLS as RETOUCH_TOOLS
+from photonux.core.retouch import RetouchOptions
 
 # Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
 SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
 
-BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing", "healing_brush")
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing",
+               "healing_brush") + RETOUCH_TOOLS
 
 
 def next_size(size: int, bigger: bool) -> int:
@@ -62,6 +65,20 @@ class ToolSettings:
     patch_transparent: bool = False
     red_eye_pupil: int = 50             # «Розмір зіниці», %
     red_eye_darken: int = 50            # «Ступінь затемнення», %
+    # Групи розмиття й O (етап 13а): пензель і параметри кожного інструмента окремо,
+    # як у CS5. Губка бере силу з «Натиску» пензля (50 %).
+    blur: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    sharpen: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    smudge: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    dodge: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    burn: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    sponge: BrushSettings = field(default_factory=lambda: BrushSettings(size=13, flow=0.5))
+    blur_options: RetouchOptions = field(default_factory=RetouchOptions)
+    sharpen_options: RetouchOptions = field(default_factory=RetouchOptions)
+    smudge_options: RetouchOptions = field(default_factory=RetouchOptions)
+    dodge_options: RetouchOptions = field(default_factory=RetouchOptions)
+    burn_options: RetouchOptions = field(default_factory=RetouchOptions)
+    sponge_options: RetouchOptions = field(default_factory=RetouchOptions)
     fill: FillSettings = field(default_factory=FillSettings)
     sample_size: str = "point"
     sample_all_layers: bool = True
@@ -89,9 +106,15 @@ class ToolSettings:
 
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""
+        if tool_id in RETOUCH_TOOLS:
+            return getattr(self, tool_id)
         return {"brush": self.brush, "pencil": self.pencil, "eraser": self.eraser,
                 "clone_stamp": self.clone_stamp, "spot_healing": self.spot_healing,
                 "healing_brush": self.healing_brush}.get(tool_id)
+
+    def retouch_options(self, tool_id: str) -> RetouchOptions:
+        """Параметри освітлювача, губки, розмиття тощо (крім пензля)."""
+        return getattr(self, f"{tool_id}_options")
 
     def brush_for(self, tool_id: str) -> BrushSettings:
         """Параметри для мазка з урахуванням режиму гумки."""
@@ -121,7 +144,19 @@ class ToolSettings:
         return True
 
     def set_opacity(self, tool_id: str, value: float) -> bool:
-        """Цифри 1–0 для малювальних інструментів. False — інструмент без непрозорості."""
+        """Цифри 1–0 для малювальних інструментів. False — інструмент без непрозорості.
+
+        Як у CS5, у освітлювача й затемнювача цифри задають «Експонування»,
+        у губки — «Натиск», у розмиття, різкості й пальця — «Інтенсивність»."""
+        if tool_id in ("dodge", "burn"):
+            self.retouch_options(tool_id).exposure = value
+            return True
+        if tool_id == "sponge":
+            self.sponge.flow = value
+            return True
+        if tool_id in ("blur", "sharpen", "smudge"):
+            self.retouch_options(tool_id).strength = value
+            return True
         settings = self.settings_for(tool_id)
         if settings is not None:
             settings.opacity = value
