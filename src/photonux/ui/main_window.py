@@ -596,6 +596,7 @@ class MainWindow(QMainWindow):
         self.styles_panel.apply_requested.connect(self.apply_style_preset)
         self.styles_panel.clear_requested.connect(self.clear_layer_style)
         self.styles_panel.new_requested.connect(self.new_style_from_layer)
+        self.styles_panel.file_requested.connect(self.styles_file)
         self.styles_dock = self._make_dock(
             "styles_dock", self.tr("Styles"), self.styles_panel, Qt.RightDockWidgetArea)
         self.tabifyDockWidget(self.color_dock, self.styles_dock)
@@ -2202,6 +2203,42 @@ class MainWindow(QMainWindow):
                 else None
             self.style_library.add(dialog.name.text().strip() or self.style_library.next_name(),
                                    style, blending)
+
+    def ask_styles_path(self, save: bool) -> Path | None:
+        """Вікно вибору файла .asl (у тестах підміняється)."""
+        start = QSettings().value("files/last_dir", str(Path.home()))
+        filters = self.tr("Styles (*.asl)")
+        if save:
+            path, _ = QFileDialog.getSaveFileName(self, self.tr("Save Styles"),
+                                                  str(Path(start) / "Styles.asl"), filters)
+        else:
+            path, _ = QFileDialog.getOpenFileName(self, self.tr("Load Styles"), str(start),
+                                                  filters)
+        if not path:
+            return None
+        path = Path(path)
+        return path if not save or path.suffix.lower() == ".asl" else path.with_suffix(".asl")
+
+    def styles_file(self, action: str) -> None:
+        """Меню палітри «Стилі»: «Завантажити / Зберегти / Замінити стилі…» (.asl)."""
+        from photonux.io import asl
+        path = self.ask_styles_path(action == "save")
+        if path is None:
+            return
+        try:
+            if action == "save":
+                asl.save(path, self.style_library.styles)
+                return
+            presets = asl.load(path)
+        except (OSError, asl.AslError) as error:
+            QMessageBox.warning(self, "Photonux", self.tr("Could not open or save the "
+                                                          "styles file %1:\n%2").replace(
+                "%1", path.name).replace("%2", str(error)))
+            return
+        if action == "replace":
+            self.style_library.replace(presets)
+        else:
+            self.style_library.extend(presets)
 
     def _style_moved(self, source: int, target: int, copy: bool) -> None:
         """Перетягування fx з шару на шар (Alt — копія) чи на кошик (target = -1)."""

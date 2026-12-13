@@ -104,6 +104,9 @@ def distance_inside(a: np.ndarray, limit: int) -> np.ndarray:
     return distance(a < 0.5, limit)
 
 
+SPREAD_GAIN = 128.0
+
+
 def spread(a: np.ndarray, size: float, amount: float) -> np.ndarray:
     """«Розмах» / «Стягування» (amount у відсотках від size) і розмиття на решту size.
 
@@ -111,6 +114,10 @@ def spread(a: np.ndarray, size: float, amount: float) -> np.ndarray:
     hard = size * amount / 100
     out = a
     if hard >= 0.5:
+        # Як у CS5, «Розмах» спершу робить майже непрозорим навіть ледь помітний
+        # м'який край (підсилення 128 — підібране в psd-tools за файлами Photoshop)
+        a = np.minimum(a * np.float32(SPREAD_GAIN), np.float32(1))
+        out = a
         reach = int(math.ceil(hard))
         grown = np.clip(hard + 0.5 - distance_outside(a, reach), 0, 1)
         out = np.maximum(a, grown)

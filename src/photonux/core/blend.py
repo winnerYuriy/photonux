@@ -183,8 +183,12 @@ def position_noise(y0: int, x0: int, h: int, w: int, seed: int = 0) -> np.ndarra
 
     Той самий піксель завжди отримує те саме значення, хоч би якими шматками
     зводили зображення, — тож «Розчинення» і шум ефектів не «мерехтять»."""
-    ys = (np.arange(y0, y0 + h, dtype=np.uint32) * np.uint32(0x9E3779B1))[:, None]
-    xs = (np.arange(x0, x0 + w, dtype=np.uint32) * np.uint32(0x85EBCA77))[None, :]
+    # Ефекти виходять за межі полотна — координати бувають від'ємні: беремо їх
+    # за модулем 2³², щоб не було переповнення
+    ys = np.arange(y0, y0 + h, dtype=np.int64).astype(np.uint32)
+    xs = np.arange(x0, x0 + w, dtype=np.int64).astype(np.uint32)
+    ys = (ys * np.uint32(0x9E3779B1))[:, None]
+    xs = (xs * np.uint32(0x85EBCA77))[None, :]
     v = ys ^ xs ^ np.uint32((seed * 0x27D4EB2F) & 0xFFFFFFFF)
     v ^= v >> np.uint32(15)
     v *= np.uint32(0x2C1B3C6D)
@@ -202,7 +206,7 @@ def dissolve_alpha(src_a, noise: np.ndarray | None, shape) -> np.ndarray:
     місця на полотні (core.compositor), щоб візерунок не «мерехтів»; None —
     шум з фіксованим зерном."""
     if noise is None:
-        noise = np.random.default_rng(0).random((*shape[:2], 1), dtype=np.float32)
+        noise = np.random.default_rng(0).random((*shape[:-1], 1), dtype=np.float32)
     return (noise < src_a).astype(np.float32)
 
 
@@ -463,7 +467,7 @@ def _piece_over(rgb, alpha, piece, weight=None, atop: bool = False,
     count = int(np.count_nonzero(where))
     if count == 0:
         return
-    if count < where.size // 3:
+    if count < where.size // 3 and mode != "dissolve":
         # Ефект займає малу частину шматка (обведення, тінь біля краю): рахуємо лише
         # ці пікселі — на фото 24 Мп це в рази швидше
         sub_rgb = rgb[where]

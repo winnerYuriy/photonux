@@ -24,6 +24,7 @@ from psd_tools.api.layers import (
     AdjustmentLayer, FillLayer, PixelLayer, ShapeLayer, SmartObjectLayer, TypeLayer,
 )
 from psd_tools.compression import encode_rle
+from psd_tools.psd.descriptor import Bool
 from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, SectionDivider, Tag
 
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
@@ -32,7 +33,7 @@ from photonux.core.groups import (
     PASS_THROUGH, children, clip_base, new_group, parent_index, subtree_start, top_items,
 )
 from photonux.core.layer import COLOR_KEYS, Layer, background_name, empty_pixels
-from photonux.io import psd_adjust
+from photonux.io import psd_adjust, psd_styles
 
 EXTENSION = ".psd"
 
@@ -46,11 +47,11 @@ NOTE_SMART = QT_TRANSLATE_NOOP("PsdImport", "Smart objects were rasterized.")
 NOTE_SHAPES = QT_TRANSLATE_NOOP("PsdImport", "Shape and fill layers were rasterized.")
 NOTE_ADJUSTMENTS = QT_TRANSLATE_NOOP(
     "PsdImport", "Adjustment layers that Photonux does not support yet were skipped.")
-NOTE_EFFECTS = QT_TRANSLATE_NOOP("PsdImport", "Layer styles are not shown.")
+NOTE_PATTERN_EFFECTS = QT_TRANSLATE_NOOP(
+    "PsdImport", "Gradient and pattern layer effects are not shown yet (they are kept "
+                 "in the file).")
 NOTE_VECTOR_MASKS = QT_TRANSLATE_NOOP("PsdImport", "Vector masks are not shown.")
 NOTE_CLIPPING = QT_TRANSLATE_NOOP("PsdImport", "Clipping masks are not applied.")
-NOTE_FILL_OPACITY = QT_TRANSLATE_NOOP(
-    "PsdImport", "Fill opacity was combined with layer opacity.")
 NOTE_BLEND = QT_TRANSLATE_NOOP(
     "PsdImport", "Some blend modes are not supported yet and are shown as Normal.")
 NOTE_OUTSIDE = QT_TRANSLATE_NOOP("PsdImport", "Pixels outside the canvas were cropped.")
@@ -126,6 +127,9 @@ def load(path: Path) -> Document:
 
     _mark_background(psd, leaves, doc)
     _read_selection(psd, doc, by_id)
+    light = psd_styles.read_global_light(resources)
+    if light is not None:
+        doc.global_angle, doc.global_altitude = light
     doc.import_notes = _unique(notes)
     return doc
 
@@ -139,7 +143,7 @@ def _read_items(container, depth: int, out: list[Layer], by_id: dict, width: int
     for record in container:
         if record.is_group():
             _read_items(record, depth + 1, out, by_id, width, height, notes, rgb)
-            layer = _convert_group(record, depth, width, height)
+            layer = _convert_group(record, depth, width, height, notes)
         else:
             try:
                 layer = _convert(record, width, height, notes, rgb)
@@ -155,7 +159,8 @@ def _read_items(container, depth: int, out: list[Layer], by_id: dict, width: int
         by_id[record.layer_id] = layer
 
 
-def _convert_group(record, depth: int, width: int, height: int) -> Layer:
+def _convert_group(record, depth: int, width: int, height: int,
+                   notes: list[str] | None = None) -> Layer:
     """Група CS5 → група Photonux: назва, видимість, згорнутість, непрозорість,
     режим, маска, замки й колір."""
     mode = record.blend_mode
@@ -168,7 +173,17 @@ def _convert_group(record, depth: int, width: int, height: int) -> Layer:
     locks = record.locks
     layer.lock_all = bool(locks and locks.complete)
     _convert_mask(record, layer, width, height)
+    layer.style = _read_style(record, notes if notes is not None else [])
     return layer
+
+
+def _read_style(record, notes: list[str]):
+    """Стиль шару (етап 11б): ефекти, «Параметри накладання», «Накладати, якщо»."""
+    style, unsupported = psd_styles.read_style(record.tagged_blocks)
+    style = psd_styles.read_blend_if(record._record, style)
+    if unsupported:
+        notes.append(NOTE_PATTERN_EFFECTS)
+    return style
 
 
 def _color_of(record) -> str:
@@ -222,7 +237,7 @@ def _convert(record, width: int, height: int, notes: list[str],
     left, top, right, bottom = record.bbox
     image = _layer_image(record) if record.has_pixels() and adjustment is None else None
     if image is None and action == "raster":
-        image = record.composite()
+        image = _composite_without_effects(record)
         if image is not None:
             left, top = record.bbox[:2]
     if image is not None:
@@ -231,10 +246,6 @@ def _convert(record, width: int, height: int, notes: list[str],
 
     opacity = record.opacity / 255
     fill = record.tagged_blocks.get_data(Tag.BLEND_FILL_OPACITY)
-    if fill is not None and int(fill) < 255:
-        # Без стилів «Заливка» діє як ще одна непрозорість (для більшості режимів)
-        opacity *= int(fill) / 255
-        notes.append(NOTE_FILL_OPACITY)
 
     mode = _FROM_PSD.get(record.blend_mode)
     if mode is None:
@@ -259,11 +270,26 @@ def _convert(record, width: int, height: int, notes: list[str],
         layer.edit_mask = layer.mask is not None
         layer.lock_transparency = False   # у коригувального шару пікселів немає
 
-    if record.has_effects() and any(effect.enabled for effect in record.effects):
-        notes.append(NOTE_EFFECTS)
+    if fill is not None:
+        layer.fill_opacity = int(fill) / 255
+    layer.style = _read_style(record, notes)
     if record.has_vector_mask():
         notes.append(NOTE_VECTOR_MASKS)
     return layer
+
+
+def _composite_without_effects(record):
+    """Растеризувати текст чи фігуру без ефектів: ефекти Photonux малює сам зі стилю,
+    інакше обведення й накладання вийшли б двічі."""
+    lfx2 = record.tagged_blocks.get_data(Tag.OBJECT_BASED_EFFECTS_LAYER_INFO)
+    if lfx2 is None or b"masterFXSwitch" not in lfx2:
+        return record.composite()
+    switch = lfx2[b"masterFXSwitch"]
+    lfx2[b"masterFXSwitch"] = Bool(False)
+    try:
+        return record.composite()
+    finally:
+        lfx2[b"masterFXSwitch"] = switch
 
 
 def _layer_image(record) -> Image.Image | None:
@@ -450,6 +476,9 @@ def _resources(doc: Document, maximize: bool) -> bytes:
                      + b"".join(struct.pack(">I", i) for i in picked))
     out += _resource(_VERSION_INFO, struct.pack(">I?", 1, maximize) + _unicode("Photonux")
                      + _unicode("Photonux") + struct.pack(">I", 1))
+    for key, data in psd_styles.global_light_resources(doc.global_angle,
+                                                       doc.global_altitude):
+        out += _resource(key, data)
     if doc.exif:
         out += _resource(_EXIF, doc.exif)
     return out
@@ -538,7 +567,8 @@ def _mask_block(layer: Layer) -> tuple[bytes, np.ndarray | None]:
 
 
 def _record(bounds, planes, mode_key: bytes, opacity: float, clipping: bool, flags: int,
-            mask_block: bytes, name: str, blocks: list[tuple[bytes, bytes]]):
+            mask_block: bytes, name: str, blocks: list[tuple[bytes, bytes]],
+            ranges: bytes = struct.pack(">I", 0)):
     """Один запис шару PSD і дані його каналів."""
     datas = [_channel(plane) for _, plane in planes]
     record = struct.pack(">4iH", *bounds, len(planes))
@@ -547,7 +577,7 @@ def _record(bounds, planes, mode_key: bytes, opacity: float, clipping: bool, fla
     record += b"8BIM" + mode_key + struct.pack(">BBBx", int(round(opacity * 255)),
                                                1 if clipping else 0, flags)
     extra = struct.pack(">I", len(mask_block)) + mask_block
-    extra += struct.pack(">I", 0)                             # діапазони накладання
+    extra += ranges                                          # «Накладати, якщо»
     extra += _pascal(name)
     for key, data in blocks:
         extra += _tagged(key, data)
@@ -603,7 +633,9 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
                 _GROUP_FLAGS | (0 if layer.visible else 2), mask_block, layer.name,
                 [(b"lsct", struct.pack(">I", int(folder)) + b"8BIM" + mode.value),
                  (b"luni", _unicode(layer.name)), (b"lyid", layer_id),
-                 (b"lspf", struct.pack(">I", locks)), (b"lclr", _color_block(layer))])
+                 (b"lspf", struct.pack(">I", locks)), (b"lclr", _color_block(layer)),
+                 *psd_styles.blocks(layer.style, 1.0)],
+                psd_styles.blending_ranges(layer.style))
             records.append(record)
             images.extend(datas)
             continue
@@ -628,8 +660,10 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
         blocks = list(psd_adjust.blocks(layer.adjustment)) if layer.is_adjustment else []
         blocks += [(b"luni", _unicode(layer.name)), (b"lyid", layer_id),
                    (b"lspf", struct.pack(">I", locks)), (b"lclr", _color_block(layer))]
+        blocks += psd_styles.blocks(layer.style, layer.fill_opacity)
         record, datas = _record((top, left, bottom, right), planes, mode.value, layer.opacity,
-                                layer.clipped, flags, mask_block, layer.name, blocks)
+                                layer.clipped, flags, mask_block, layer.name, blocks,
+                                psd_styles.blending_ranges(layer.style))
         records.append(record)
         images.extend(datas)
 

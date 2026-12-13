@@ -376,3 +376,25 @@ def test_eyedropper_sees_layer_effects():
     doc.layers.append(layer)
     assert sample_color(doc, 15, 15) == (255, 0, 0)
     assert sample_color(doc, 30, 30) == (255, 255, 255)
+
+
+def test_effect_in_dissolve_mode_renders():
+    """Ефект у режимі «Розчинення» на малій частині полотна (швидкий шлях) не падає."""
+    from photonux.core.compositor import composite
+    from photonux.core.document import Document
+    from photonux.core.layer_style import LayerStyle
+
+    doc = Document.from_pixels("a.png", np.full((60, 60, 4), 255, np.uint8))
+    pixels = np.zeros((60, 60, 4), np.uint8)
+    pixels[28:32, 28:32] = (0, 0, 255, 255)
+    layer = Layer("A", pixels)
+    style = LayerStyle()
+    stroke = style.effects["stroke"]
+    stroke.enabled = stroke.present = True
+    stroke.params.update(mode="dissolve", opacity=50, size=2, color=(255, 0, 0))
+    style.touch()
+    layer.style = style
+    doc.layers.append(layer)
+    out = composite(doc)
+    ring = out[26:28, 26:34, :3].reshape(-1, 3)
+    assert {tuple(c) for c in ring} <= {(255, 0, 0), (255, 255, 255)}
