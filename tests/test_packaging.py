@@ -45,3 +45,14 @@ def test_only_top_level_entries_are_filtered():
     ]
     kept = [entry[0] for entry in without_host_libraries(binaries)]
     assert kept == ["libQt6Core.so.6", "PySide6/Qt/lib/libglib-2.0.so.0"]
+
+
+def test_third_party_licenses_go_into_bundle():
+    """THIRD_PARTY.md (ліцензії psd-tools, Imagine, PhotoCraft) кладеться в AppImage і RPM:
+    обидва збираються з однієї теки PyInstaller за packaging/photonux.spec."""
+    root = Path(__file__).resolve().parents[1]
+    spec = (root / "packaging" / "photonux.spec").read_text(encoding="utf-8")
+    assert '"THIRD_PARTY.md"' in spec
+    text = (root / "THIRD_PARTY.md").read_text(encoding="utf-8")
+    for name in ("Kota Yamaguchi", "Antidote1911", "ArtCraft Team", "Tabler"):
+        assert name in text, name
