@@ -9,6 +9,7 @@ import math
 
 from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer
 
+from photonux.core import retouch as rt
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill
 from photonux.core.mask import MaskStroke, current_mask, gray_color, patch_for, proxy_for
@@ -31,6 +32,7 @@ STEP_NAMES = {
     "spot_healing": QT_TRANSLATE_NOOP("Commands", "Spot Healing Brush"),
     "healing_brush": QT_TRANSLATE_NOOP("Commands", "Healing Brush"),
     "paint_bucket": QT_TRANSLATE_NOOP("Commands", "Paint Bucket"),
+    **rt.STEP_NAMES,
 }
 
 LOCKED_MESSAGE = QT_TRANSLATE_NOOP("Painting", "Could not use the %1 because the layer is locked.")
@@ -39,13 +41,14 @@ HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
 NOT_EDITABLE_MESSAGE = QT_TRANSLATE_NOOP(
     "Painting", "Could not use the %1 because the content of the layer is not directly editable.")
 
-BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing", "healing_brush")
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing",
+               "healing_brush") + rt.TOOLS
 # Група J без пензля: латка й червоні очі
 CLICK_TOOLS = ("patch", "red_eye")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
 TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
-                   "spot_healing", "healing_brush", "patch", "red_eye")
+                   "spot_healing", "healing_brush", "patch", "red_eye") + rt.TOOLS
 ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
@@ -124,7 +127,7 @@ class ToolController:
             if self._can_paint(canvas):
                 self.healing.red_eye(canvas, x, y)
             return
-        if tool == "eyedropper" or (alt and tool in PAINT_TOOLS):
+        if tool == "eyedropper" or (alt and tool in PAINT_TOOLS and tool not in rt.TOOLS):
             # Alt з пензлем чи заливкою — тимчасова піпетка (як у CS5).
             # Піпеткою Alt+клік бере фоновий колір.
             self.sampling = True
@@ -132,6 +135,10 @@ class ToolController:
             return
         if tool == "paint_bucket":
             self._fill(canvas, x, y)
+            return
+        if tool in rt.TOOLS:
+            # Alt: освітлювач ↔ затемнювач, розмиття ↔ різкість, палець — «Малювання пальцем»
+            self._start_retouch(canvas, x, y, bool(modifiers & Qt.ShiftModifier), alt)
             return
         if tool in BRUSH_TOOLS:
             self._start_stroke(canvas, x, y, bool(modifiers & Qt.ShiftModifier))
@@ -375,6 +382,35 @@ class ToolController:
                                    erase=(tool == "eraser"), background_color=colors.background,
                                    selection=doc.selection)
         self._continue_stroke(canvas, tool, x, y, shift)
+
+    def _start_retouch(self, canvas, x: float, y: float, shift: bool, alt: bool) -> None:
+        """Освітлювач, затемнювач, губка, розмиття, різкість, палець (етап 13а)."""
+        if not self._can_paint(canvas):
+            return
+        from dataclasses import replace
+        doc = canvas.document
+        tool = self.tool_id
+        settings = self.window.tool_settings
+        options = replace(settings.retouch_options(tool),
+                          foreground=tuple(self.window.colors.foreground))
+        kind = tool
+        if alt:
+            if tool == rt.SMUDGE:
+                options.finger_painting = not options.finger_painting
+            else:
+                kind = rt.alt_partner(tool)
+        brush = settings.brush_for(tool)
+        if current_mask(doc) is not None:
+            # По масці — у відтінках сірого, через «замісник» (як пензель)
+            self.stroke = MaskStroke(
+                doc, doc.active, (0, 0, 0), brush, selection=doc.selection,
+                make_stroke=lambda proxy: rt.RetouchStroke(
+                    proxy, 0, brush, kind, replace(options, sample_all=False),
+                    selection=doc.selection, gray=True))
+        else:
+            self.stroke = rt.RetouchStroke(doc, doc.active, brush, kind, options,
+                                           selection=doc.selection)
+        self._continue_stroke(canvas, kind, x, y, shift)
 
     def _continue_stroke(self, canvas, tool: str, x: float, y: float, shift: bool) -> None:
         """Перші відбитки нового мазка (Shift+клік — лінія від попередньої точки)."""

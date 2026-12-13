@@ -146,7 +146,8 @@ class ToolboxWidget(QWidget):
             # Група з кількома інструментами: утримання кнопки відкриває список
             menu = QMenu(button)
             for tool in group.tools:
-                action = menu.addAction(icon(tool.id), f"{tool_name(tool)}\t{tool.key}")
+                text = f"{tool_name(tool)}\t{tool.key}" if tool.key else tool_name(tool)
+                action = menu.addAction(icon(tool.id), text)
                 action.triggered.connect(lambda _=False, t=tool.id: self.toolbox.select(t))
             button.setMenu(menu)
             button.setPopupMode(QToolButton.DelayedPopup)
@@ -157,7 +158,7 @@ class ToolboxWidget(QWidget):
         tool = self.toolbox.groups[g].current
         button = self._buttons[g]
         button.setIcon(icon(tool.id))
-        button.setToolTip(f"{tool_name(tool)} ({tool.key})")
+        button.setToolTip(f"{tool_name(tool)} ({tool.key})" if tool.key else tool_name(tool))
 
     def button_for(self, tool_id: str) -> QToolButton:
         """Кнопка, під якою знаходиться інструмент."""
