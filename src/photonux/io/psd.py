@@ -2,9 +2,10 @@
 
 Розбір файлу робить бібліотека psd-tools (MIT). Тут — перенесення
 шарів PSD у документ Photonux: назви, видимість, непрозорість, режими
-накладання, «Фон», замки й маски шарів.
+накладання, «Фон», замки й маски шарів; групи, обтравлювальні маски
+й колір шару (етап 10б).
 
-Чого Photonux ще не вміє (групи, текст, коригувальні шари, стилі…),
+Чого Photonux ще не вміє (текст, смарт-об'єкти, стилі…),
 не губимо мовчки: такі зміни записуємо в doc.import_notes, і після
 відкриття програма показує їх списком (див. STAGE-7.md).
 """
@@ -20,14 +21,17 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP
 from psd_tools import PSDImage
 from psd_tools.api import adjustments
 from psd_tools.api.layers import (
-    AdjustmentLayer, FillLayer, Group, PixelLayer, ShapeLayer, SmartObjectLayer, TypeLayer,
+    AdjustmentLayer, FillLayer, PixelLayer, ShapeLayer, SmartObjectLayer, TypeLayer,
 )
 from psd_tools.compression import encode_rle
-from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, Tag
+from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, SectionDivider, Tag
 
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
 from photonux.core.document import Document
-from photonux.core.layer import Layer, background_name, empty_pixels
+from photonux.core.groups import (
+    PASS_THROUGH, children, clip_base, new_group, parent_index, subtree_start, top_items,
+)
+from photonux.core.layer import COLOR_KEYS, Layer, background_name, empty_pixels
 from photonux.io import psd_adjust
 
 EXTENSION = ".psd"
@@ -37,10 +41,6 @@ PSD_BLEND_MODES = {key: BlendMode[key.upper()] for key, _ in BLEND_MODES if key}
 _FROM_PSD = {mode: key for key, mode in PSD_BLEND_MODES.items()}
 
 # Що змінено під час відкриття (контекст перекладу "PsdImport")
-NOTE_GROUPS = QT_TRANSLATE_NOOP(
-    "PsdImport", "Layer groups were removed: their layers became ordinary layers.")
-NOTE_GROUP_PROPS = QT_TRANSLATE_NOOP(
-    "PsdImport", "The opacity, blend mode or mask of some groups was lost.")
 NOTE_TEXT = QT_TRANSLATE_NOOP("PsdImport", "Text layers were rasterized.")
 NOTE_SMART = QT_TRANSLATE_NOOP("PsdImport", "Smart objects were rasterized.")
 NOTE_SHAPES = QT_TRANSLATE_NOOP("PsdImport", "Shape and fill layers were rasterized.")
@@ -105,21 +105,11 @@ def load(path: Path) -> Document:
         doc.exif = bytes(exif)
 
     leaves = [layer for layer in psd.descendants() if not layer.is_group()]
-    if any(layer.is_group() for layer in psd.descendants()):
-        notes.append(NOTE_GROUPS)
-        if any(_group_changes_look(g) for g in psd.descendants() if g.is_group()):
-            notes.append(NOTE_GROUP_PROPS)
-
     # Корекції з CMYK чи відтінків сірого мають інші канали — їх не переносимо
     rgb = psd.color_mode == ColorMode.RGB
-    for record in leaves:
-        try:
-            layer = _convert(record, width, height, notes, rgb)
-        except Exception:  # один зіпсований шар не повинен ламати весь файл
-            layer = None
-            notes.append(NOTE_EMPTY)
-        if layer is not None:
-            doc.layers.append(layer)
+    by_id: dict[int, Layer] = {}
+    _read_items(psd, 0, doc.layers, by_id, width, height, notes, rgb)
+    _check_clipping(doc.layers, notes)
 
     if not doc.layers:
         # PSD без шарів (збережений без них) — беремо злите зображення
@@ -135,11 +125,77 @@ def load(path: Path) -> Document:
         return flat
 
     _mark_background(psd, leaves, doc)
-    has_groups = NOTE_GROUPS in notes
-    doc.active = len(doc.layers) - 1 if has_groups or len(doc.layers) != len(leaves) \
-        else _active_index(psd, len(doc.layers))
+    _read_selection(psd, doc, by_id)
     doc.import_notes = _unique(notes)
     return doc
+
+
+# --- групи (етап 10б) ---------------------------------------------------------------
+
+def _read_items(container, depth: int, out: list[Layer], by_id: dict, width: int,
+                height: int, notes: list[str], rgb: bool) -> None:
+    """Перенести вміст групи (або всього файлу) у плаский список Photonux:
+    знизу вгору, група — одразу над своїм вмістом, depth — вкладеність."""
+    for record in container:
+        if record.is_group():
+            _read_items(record, depth + 1, out, by_id, width, height, notes, rgb)
+            layer = _convert_group(record, depth, width, height)
+        else:
+            try:
+                layer = _convert(record, width, height, notes, rgb)
+            except Exception:  # один зіпсований шар не повинен ламати весь файл
+                layer = None
+                notes.append(NOTE_EMPTY)
+            if layer is None:
+                continue
+            layer.depth = depth
+        layer.clipped = bool(record.clipping)
+        layer.color = _color_of(record)
+        out.append(layer)
+        by_id[record.layer_id] = layer
+
+
+def _convert_group(record, depth: int, width: int, height: int) -> Layer:
+    """Група CS5 → група Photonux: назва, видимість, згорнутість, непрозорість,
+    режим, маска, замки й колір."""
+    mode = record.blend_mode
+    key = PASS_THROUGH if mode == BlendMode.PASS_THROUGH else _FROM_PSD.get(mode, "normal")
+    layer = new_group(record.name, width, height, key, record.opacity / 255, depth)
+    layer.visible = record.visible
+    divider = record.tagged_blocks.get_data(Tag.SECTION_DIVIDER_SETTING)
+    kind = getattr(divider, "kind", SectionDivider.OPEN_FOLDER)
+    layer.expanded = kind != SectionDivider.CLOSED_FOLDER
+    locks = record.locks
+    layer.lock_all = bool(locks and locks.complete)
+    _convert_mask(record, layer, width, height)
+    return layer
+
+
+def _color_of(record) -> str:
+    """Колір рядка в палітрі (блок lclr): 0 — немає, 1 — червоний … 7 — сірий."""
+    value = record.tagged_blocks.get_data(Tag.SHEET_COLOR_SETTING)
+    try:
+        index = int(value)
+    except (TypeError, ValueError):
+        return "none"
+    return COLOR_KEYS[index] if 0 <= index < len(COLOR_KEYS) else "none"
+
+
+def _check_clipping(layers: list[Layer], notes: list[str]) -> None:
+    """Обтравлювання, яке Photonux не вміє показати (основа — група чи
+    коригувальний шар), лишаємо у файлі, але повідомляємо."""
+    for index, layer in enumerate(layers):
+        if layer.clipped and clip_base(layers, index) is None and _has_base_below(layers, index):
+            notes.append(NOTE_CLIPPING)
+            return
+
+
+def _has_base_below(layers: list[Layer], index: int) -> bool:
+    """Чи є під шаром у тій самій групі хоч що-небудь (найнижчий шар групи
+    з прапорцем обтравлювання CS5 показує як звичайний — як і Photonux)."""
+    parent = parent_index(layers, index)
+    siblings = children(layers, parent) if parent is not None else top_items(layers)
+    return siblings.index(index) > 0
 
 
 # --- перенесення одного шару ---------------------------------------------------------
@@ -191,7 +247,7 @@ def _convert(record, width: int, height: int, notes: list[str],
     layer = Layer(
         name=record.name,
         pixels=pixels,
-        visible=record.is_visible(),
+        visible=record.visible,
         opacity=opacity,
         blend_mode=mode,
         lock_transparency=bool(locks and locks.transparency),
@@ -207,8 +263,6 @@ def _convert(record, width: int, height: int, notes: list[str],
         notes.append(NOTE_EFFECTS)
     if record.has_vector_mask():
         notes.append(NOTE_VECTOR_MASKS)
-    if record.clipping:
-        notes.append(NOTE_CLIPPING)
     return layer
 
 
@@ -307,22 +361,36 @@ def _mark_background(psd: PSDImage, leaves: list, doc: Document) -> None:
     layer.lock_transparency = False
 
 
-def _active_index(psd: PSDImage, count: int) -> int:
-    """Вибраний шар із ресурсу «Layer state» (номер від низу), інакше — верхній.
-    Номер рахує всі записи шарів, тому беремо його лише без груп і пропусків."""
-    index = psd.image_resources.get_data(Resource.LAYER_STATE_INFO)
+def _read_selection(psd: PSDImage, doc: Document, by_id: dict[int, Layer]) -> None:
+    """Вибраний шар і вибрані шари, як їх зберіг CS5.
+
+    «Layer state» (1024) — номер вибраного запису від низу (рахуються й службові
+    записи «кінець групи»), «Layer selection ID(s)» (1069) — ідентифікатори всіх
+    вибраних шарів. Шар шукаємо за ідентифікатором, тож пропущені шари не зсувають
+    номер. Нічого не знайшли — вибираємо верхній шар."""
+    doc.active = len(doc.layers) - 1
+    records = psd._record.layer_and_mask_information.layer_info.layer_records
+    resources = psd.image_resources
+    active = None
     try:
-        index = int(index)
+        index = int(resources.get_data(Resource.LAYER_STATE_INFO))
+        if 0 <= index < len(records):
+            active = by_id.get(int(records[index].tagged_blocks.get_data(Tag.LAYER_ID)))
     except (TypeError, ValueError):
-        return count - 1
-    return index if 0 <= index < count else count - 1
-
-
-def _group_changes_look(group: Group) -> bool:
-    """Чи впливала група на вигляд (крім видимості — її переносимо на шари)."""
-    return (group.opacity < 255 or group.blend_mode not in (BlendMode.PASS_THROUGH,
-                                                            BlendMode.NORMAL)
-            or group.has_mask())
+        active = None
+    picked = []
+    selection = resources.get_data(Resource.LAYER_SELECTION_IDS)
+    try:
+        picked = [by_id[int(i)] for i in selection if int(i) in by_id]
+    except (TypeError, ValueError):
+        picked = []
+    if active is None and picked:
+        active = picked[-1]
+    if active is None:
+        return
+    doc.active = doc.layers.index(active)
+    if len(picked) > 1 and active in picked:
+        doc.picked = picked
 
 
 def _unique(notes: list[str]) -> list[str]:
@@ -336,6 +404,7 @@ def _unique(notes: list[str]) -> list[str]:
 # psd-tools (швидка реалізація на C).
 
 _LAYER_STATE = 1024
+_LAYER_SELECTION = 1069
 _VERSION_INFO = 1057
 _EXIF = 1058
 _RESOLUTION = 1005
@@ -375,7 +444,10 @@ def _unicode(text: str) -> bytes:
 def _resources(doc: Document, maximize: bool) -> bytes:
     res = int(round(doc.resolution * 65536))
     out = _resource(_RESOLUTION, struct.pack(">IHHIHH", res, 1, 1, res, 1, 1))
-    out += _resource(_LAYER_STATE, struct.pack(">H", max(0, doc.active)))
+    active, picked = _selection_ids(doc)
+    out += _resource(_LAYER_STATE, struct.pack(">H", active))
+    out += _resource(_LAYER_SELECTION, struct.pack(">H", len(picked))
+                     + b"".join(struct.pack(">I", i) for i in picked))
     out += _resource(_VERSION_INFO, struct.pack(">I?", 1, maximize) + _unicode("Photonux")
                      + _unicode("Photonux") + struct.pack(">I", 1))
     if doc.exif:
@@ -419,11 +491,123 @@ def _tagged(key: bytes, data: bytes) -> bytes:
     return b"8BIM" + key + struct.pack(">I", len(data)) + data
 
 
+# Службовий запис «кінець групи» — так його називає й пише CS5
+DIVIDER_NAME = "</Layer group>"
+# Прапорці запису групи: біт 3 (є біт 4) і біт 4 «пікселі не впливають на вигляд»
+_GROUP_FLAGS = 8 | 16
+
+
+def records_order(layers: list[Layer]) -> list[tuple[str, int]]:
+    """Порядок записів у PSD знизу вгору: ("layer", номер) або ("divider", номер групи).
+
+    У Photonux група стоїть одразу над своїм вмістом, а в PSD під вмістом іще
+    лежить запис «кінець групи». Для вкладених груп зовнішній «кінець» нижче."""
+    starts: dict[int, list[int]] = {}
+    for index, layer in enumerate(layers):
+        if layer.is_group:
+            starts.setdefault(subtree_start(layers, index), []).append(index)
+    order: list[tuple[str, int]] = []
+    for index in range(len(layers)):
+        for group in sorted(starts.get(index, []), key=lambda g: layers[g].depth):
+            order.append(("divider", group))
+        order.append(("layer", index))
+    return order
+
+
+def _mask_block(layer: Layer) -> tuple[bytes, np.ndarray | None]:
+    """Блок маски шару і площина маски для запису (None — маски немає)."""
+    if layer.mask is None:
+        return b"", None
+    mask = layer.mask
+    mt, ml, mb, mr = _bbox(mask != layer.mask_default)
+    flags = (2 if not layer.mask_enabled else 0)
+    params = b""
+    density = int(round(layer.mask_density * 255))
+    if density < 255 or layer.mask_feather > 0:
+        flags |= 16
+        which = (1 if density < 255 else 0) | (2 if layer.mask_feather > 0 else 0)
+        params = bytes([which])
+        if density < 255:
+            params += bytes([density])
+        if layer.mask_feather > 0:
+            params += struct.pack(">d", float(layer.mask_feather))
+    block = struct.pack(">4iBB", mt, ml, mb, mr, layer.mask_default & 255, flags) + params
+    block += b"\0" * max(0, 20 - len(block))
+    block += b"\0" * (-len(block) % 2)
+    return block, mask[mt:mb, ml:mr]
+
+
+def _record(bounds, planes, mode_key: bytes, opacity: float, clipping: bool, flags: int,
+            mask_block: bytes, name: str, blocks: list[tuple[bytes, bytes]]):
+    """Один запис шару PSD і дані його каналів."""
+    datas = [_channel(plane) for _, plane in planes]
+    record = struct.pack(">4iH", *bounds, len(planes))
+    for (cid, _), data in zip(planes, datas):
+        record += struct.pack(">hI", cid, len(data))
+    record += b"8BIM" + mode_key + struct.pack(">BBBx", int(round(opacity * 255)),
+                                               1 if clipping else 0, flags)
+    extra = struct.pack(">I", len(mask_block)) + mask_block
+    extra += struct.pack(">I", 0)                             # діапазони накладання
+    extra += _pascal(name)
+    for key, data in blocks:
+        extra += _tagged(key, data)
+    record += struct.pack(">I", len(extra)) + extra
+    return record, datas
+
+
+def _color_block(layer: Layer | None) -> bytes:
+    """Блок lclr: номер кольору (0 — немає … 7 — сірий) і 6 нульових байтів."""
+    index = COLOR_KEYS.index(layer.color) if layer is not None and layer.color in COLOR_KEYS \
+        else 0
+    return struct.pack(">H6x", index)
+
+
+def _empty_planes() -> list[tuple[int, np.ndarray]]:
+    """Канали групи і «кінця групи»: як у CS5 — чотири порожні."""
+    empty = np.zeros((0, 0), np.uint8)
+    return [(-1, empty), (0, empty), (1, empty), (2, empty)]
+
+
 def _layer_info(doc: Document, has_background: bool) -> bytes:
     records, images = [], []
-    # Групи шарів у PSD — етап 10б; поки що їхні шари пишемо як звичайні
-    written = [layer for layer in doc.layers if not layer.is_group]
-    for index, layer in enumerate(written):
+    order = records_order(doc.layers)
+    for number, (kind, index) in enumerate(order):
+        layer = doc.layers[index]
+        layer_id = struct.pack(">I", number + 1)
+        if kind == "divider":
+            record, datas = _record(
+                (0, 0, 0, 0), _empty_planes(), BlendMode.NORMAL.value, 1.0, False,
+                _GROUP_FLAGS, b"", DIVIDER_NAME,
+                [(b"lsct", struct.pack(">I", int(SectionDivider.BOUNDING_SECTION_DIVIDER))),
+                 (b"luni", _unicode(DIVIDER_NAME)), (b"lyid", layer_id),
+                 (b"lclr", _color_block(None))])
+            records.append(record)
+            images.extend(datas)
+            continue
+
+        locks = (1 if layer.lock_transparency else 0) | (0x80000000 if layer.lock_all else 0)
+        mask_block, mask_plane = _mask_block(layer)
+        if layer.is_group:
+            # Група: без пікселів; режим «Пропускати» CS5 пише в lsct, а в записі — «norm»
+            pass_through = layer.blend_mode == PASS_THROUGH
+            mode = BlendMode.PASS_THROUGH if pass_through \
+                else PSD_BLEND_MODES.get(layer.blend_mode, BlendMode.NORMAL)
+            record_mode = BlendMode.NORMAL if pass_through else mode
+            folder = SectionDivider.OPEN_FOLDER if layer.expanded \
+                else SectionDivider.CLOSED_FOLDER
+            planes = _empty_planes()
+            if mask_plane is not None:
+                planes.append((-2, mask_plane))
+            record, datas = _record(
+                (0, 0, 0, 0), planes, record_mode.value, layer.opacity, layer.clipped,
+                _GROUP_FLAGS | (0 if layer.visible else 2), mask_block, layer.name,
+                [(b"lsct", struct.pack(">I", int(folder)) + b"8BIM" + mode.value),
+                 (b"luni", _unicode(layer.name)), (b"lyid", layer_id),
+                 (b"lspf", struct.pack(">I", locks)), (b"lclr", _color_block(layer))])
+            records.append(record)
+            images.extend(datas)
+            continue
+
         background = has_background and index == 0
         pixels = layer.pixels
         if background:
@@ -435,55 +619,34 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
         crop = pixels[top:bottom, left:right]
         planes = [] if background else [(-1, crop[..., 3])]
         planes += [(0, crop[..., 0]), (1, crop[..., 1]), (2, crop[..., 2])]
-
-        mask_block = b""
-        if layer.mask is not None:
-            mask = layer.mask
-            mt, ml, mb, mr = _bbox(mask != layer.mask_default)
-            planes.append((-2, mask[mt:mb, ml:mr]))
-            flags = (2 if not layer.mask_enabled else 0)
-            params = b""
-            density = int(round(layer.mask_density * 255))
-            if density < 255 or layer.mask_feather > 0:
-                flags |= 16
-                which = (1 if density < 255 else 0) | (2 if layer.mask_feather > 0 else 0)
-                params = bytes([which])
-                if density < 255:
-                    params += bytes([density])
-                if layer.mask_feather > 0:
-                    params += struct.pack(">d", float(layer.mask_feather))
-            mask_block = struct.pack(">4iBB", mt, ml, mb, mr, layer.mask_default & 255,
-                                     flags) + params
-            mask_block += b"\0" * max(0, 20 - len(mask_block))
-            mask_block += b"\0" * (-len(mask_block) % 2)
-
-        datas = [_channel(plane) for _, plane in planes]
-        record = struct.pack(">4iH", top, left, bottom, right, len(planes))
-        for (cid, _), data in zip(planes, datas):
-            record += struct.pack(">hI", cid, len(data))
+        if mask_plane is not None:
+            planes.append((-2, mask_plane))
         mode = PSD_BLEND_MODES.get(layer.blend_mode, BlendMode.NORMAL)
         flags = (1 if layer.lock_transparency else 0) | (0 if layer.visible else 2) | 8
         if layer.is_adjustment:
             flags |= 16                  # як у Photoshop: пікселі шару не впливають на вигляд
-        record += b"8BIM" + mode.value + struct.pack(">BBBx", int(round(layer.opacity * 255)),
-                                                     0, flags)
-        locks = (1 if layer.lock_transparency else 0) | (0x80000000 if layer.lock_all else 0)
-        extra = struct.pack(">I", len(mask_block)) + mask_block
-        extra += struct.pack(">I", 0)                         # діапазони накладання
-        extra += _pascal(layer.name)
-        if layer.is_adjustment:
-            for key, data in psd_adjust.blocks(layer.adjustment):
-                extra += _tagged(key, data)
-        extra += _tagged(b"luni", _unicode(layer.name))
-        extra += _tagged(b"lyid", struct.pack(">I", index + 1))
-        extra += _tagged(b"lspf", struct.pack(">I", locks))
-        record += struct.pack(">I", len(extra)) + extra
+        blocks = list(psd_adjust.blocks(layer.adjustment)) if layer.is_adjustment else []
+        blocks += [(b"luni", _unicode(layer.name)), (b"lyid", layer_id),
+                   (b"lspf", struct.pack(">I", locks)), (b"lclr", _color_block(layer))]
+        record, datas = _record((top, left, bottom, right), planes, mode.value, layer.opacity,
+                                layer.clipped, flags, mask_block, layer.name, blocks)
         records.append(record)
         images.extend(datas)
 
-    count = len(written) if has_background else -len(written)
+    count = len(order) if has_background else -len(order)
     body = struct.pack(">h", count) + b"".join(records) + b"".join(images)
     return body + b"\0" * (-len(body) % 4)
+
+
+def _selection_ids(doc: Document) -> tuple[int, list[int]]:
+    """Номер запису вибраного шару (для «Layer state») і ідентифікатори
+    вибраних шарів (для «Layer selection ID(s)»), як їх пише _layer_info."""
+    order = records_order(doc.layers)
+    number_of = {index: n for n, (kind, index) in enumerate(order) if kind == "layer"}
+    active = number_of.get(doc.active, 0)
+    picked = [number_of[doc.layers.index(layer)] + 1 for layer in doc.picked
+              if layer in doc.layers] if doc.picked else []
+    return active, picked or [active + 1]
 
 
 def _merged(doc: Document, channels: int, maximize: bool) -> bytes:

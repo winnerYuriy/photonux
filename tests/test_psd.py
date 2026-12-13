@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from PIL import Image
 from psd_tools import PSDImage
-from psd_tools.api.layers import Group, PixelLayer
+from psd_tools.api.layers import PixelLayer
 from psd_tools.constants import BlendMode
 
 from photonux.core import blend
@@ -114,23 +114,7 @@ def test_background_layer(tmp_path):
     assert doc.layers[0].name == "Фон"
 
 
-def test_groups_become_layers(tmp_path):
-    psd = PSDImage.new("RGBA", (8, 8))
-    add(psd, rgba(8, 8, (9, 9, 9, 255)), "Низ")
-    group = Group.new(psd, "g")
-    group.name = "Група"
-    add(psd, rgba(2, 2, (0, 255, 0, 255)), "У групі", parent=group)
-    group.opacity = 100
-    group.visible = False
-    add(psd, rgba(2, 2, (255, 0, 0, 255)), "Верх")
-    doc = open_file(save(psd, tmp_path))
-    assert [layer.name for layer in doc.layers] == ["Низ", "У групі", "Верх"]
-    assert not doc.layers[1].visible                         # прихована група — шар прихований
-    assert psdio.NOTE_GROUPS in doc.import_notes
-    assert psdio.NOTE_GROUP_PROPS in doc.import_notes
-
-
-def test_clipping_and_fill_opacity_notes(tmp_path):
+def test_fill_opacity_note(tmp_path):
     psd = PSDImage.new("RGBA", (8, 8))
     add(psd, rgba(8, 8, (9, 9, 9, 255)), "Низ")
     top = add(psd, rgba(8, 8, (200, 9, 9, 255)), "Верх")
@@ -138,7 +122,8 @@ def test_clipping_and_fill_opacity_notes(tmp_path):
     top.opacity = 200
     top.tagged_blocks.set_data(psdio.Tag.BLEND_FILL_OPACITY, 51)
     doc = open_file(save(psd, tmp_path))
-    assert psdio.NOTE_CLIPPING in doc.import_notes
+    assert doc.layers[1].clipped                    # обтравлювання переноситься (етап 10б)
+    assert psdio.NOTE_CLIPPING not in doc.import_notes
     assert psdio.NOTE_FILL_OPACITY in doc.import_notes
     assert doc.layers[1].opacity == pytest.approx(200 / 255 * 51 / 255)
 
@@ -213,17 +198,17 @@ def test_open_extensions():
 def test_open_in_window_shows_notes(window, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
     psd = PSDImage.new("RGBA", (8, 8))
-    group = Group.new(psd, "g")
-    add(psd, rgba(2, 2, (0, 255, 0, 255)), "У групі", parent=group)
+    layer = add(psd, rgba(2, 2, (0, 255, 0, 255)), "Шар")
+    layer.tagged_blocks.set_data(psdio.Tag.BLEND_FILL_OPACITY, 51)
     path = save(psd, tmp_path)
     shown = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: shown.append(args[2]))
     window.open_path(path)
     canvas = window.current_canvas()
-    assert canvas.document.layers[0].name == "У групі"
+    assert canvas.document.layers[0].name == "Шар"
     assert canvas.history.names() == ["Відкрити"]
     assert len(shown) == 1 and "t.psd" in shown[0]
-    assert "• Групи шарів" in shown[0]
+    assert "• Непрозорість заливки" in shown[0]
 
 
 def test_open_plain_psd_no_notes(window, tmp_path, monkeypatch):
