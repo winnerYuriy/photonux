@@ -5,6 +5,9 @@
     layers/0.png    — пікселі першого (нижнього) шару, далі 1.png, 2.png…
     masks/0.png     — маска шару 0 (відтінки сірого), лише в шарів із маскою (версія 2)
     коригувальний шар (версія 3) — без файлу пікселів, у document.json поле "adjustment"
+    група шарів (версія 4) — без файлу пікселів, поле "group": true; у кожного шару
+                    "depth" (вкладеність), "clipped" (обтравлювальна маска), "color";
+                    у групи — "expanded" (розгорнута в палітрі)
     exif.bin        — метадані фото (якщо є)
 
 Правило сумісності: нова версія Photonux завжди відкриває файли
@@ -24,10 +27,12 @@ from PIL import Image
 
 from photonux.core.document import Document
 from photonux.core.adjust_layer import Adjustment
-from photonux.core.layer import MASK_PROPS, Layer, empty_pixels
+from photonux.core.groups import is_valid
+from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 3  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8)
+FORMAT_VERSION = 4  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
+# 4 — групи шарів, обтравлювальні маски й колір шару (етап 10)
 EXTENSION = ".pnx"
 
 
@@ -51,7 +56,7 @@ def save(doc: Document, path: Path) -> None:
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
         for i, layer in enumerate(doc.layers):
             name = None
-            if not layer.is_adjustment:
+            if layer.has_pixels:
                 name = f"layers/{i}.png"
                 buf = io.BytesIO()
                 Image.fromarray(layer.pixels, "RGBA").save(buf, "PNG", compress_level=1)
@@ -65,7 +70,13 @@ def save(doc: Document, path: Path) -> None:
                 "is_background": layer.is_background,
                 "lock_transparency": layer.lock_transparency,
                 "lock_all": layer.lock_all,
+                "depth": layer.depth,
+                "clipped": layer.clipped,
+                "color": layer.color,
             }
+            if layer.is_group:
+                info["group"] = True
+                info["expanded"] = layer.expanded
             if layer.is_adjustment:
                 info["adjustment"] = layer.adjustment.to_dict()
             if layer.mask is not None:
@@ -98,6 +109,8 @@ def load(path: Path) -> Document:
                 if info.get("adjustment"):   # з'явилося у версії 3
                     adjustment = Adjustment.from_dict(info["adjustment"])
                     pixels = empty_pixels(doc.width, doc.height)
+                elif info.get("group"):      # з'явилося у версії 4
+                    pixels = empty_pixels(doc.width, doc.height)
                 else:
                     with Image.open(io.BytesIO(z.read(info["file"]))) as img:
                         pixels = np.asarray(img.convert("RGBA")).copy()
@@ -110,6 +123,12 @@ def load(path: Path) -> Document:
                     is_background=bool(info.get("is_background", False)),
                     lock_transparency=bool(info.get("lock_transparency", False)),
                     lock_all=bool(info.get("lock_all", False)),
+                    # Версія 4; у старіших файлах груп немає — усе на рівні 0
+                    is_group=bool(info.get("group", False)),
+                    depth=int(info.get("depth", 0)),
+                    expanded=bool(info.get("expanded", True)),
+                    clipped=bool(info.get("clipped", False)),
+                    color=c if (c := str(info.get("color", "none"))) in COLOR_KEYS else "none",
                 )
                 if adjustment is not None:
                     layer.adjustment = adjustment
@@ -124,6 +143,8 @@ def load(path: Path) -> Document:
                         if key in mask_info:
                             setattr(layer, key, types[key](mask_info[key]))
                 doc.layers.append(layer)
+            if not is_valid(doc.layers):
+                raise FormatError("Файл пошкоджено: неправильна будова груп шарів")
             doc.active = int(meta.get("active", len(doc.layers) - 1))
             doc.clamp_active()
             if "exif.bin" in z.namelist():

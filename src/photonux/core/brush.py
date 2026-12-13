@@ -239,12 +239,14 @@ class Stroke:
     @staticmethod
     def blocked_reason(doc: Document, layer_index: int) -> str | None:
         """Чому не можна малювати на шарі: "locked", "hidden", "not_editable" або None."""
+        from photonux.core import groups as gr
+
         layer = doc.layers[layer_index]
-        if layer.lock_all:
+        if gr.is_locked(doc.layers, layer_index):
             return "locked"
-        if not layer.visible:
+        if not gr.is_shown(doc.layers, layer_index):
             return "hidden"
-        if layer.is_adjustment and not (layer.mask is not None and layer.edit_mask):
+        if not layer.has_pixels and not (layer.mask is not None and layer.edit_mask):
             return "not_editable"   # коригувальний шар без маски: малювати нікуди
         return None
 

@@ -85,10 +85,13 @@ def test_background_controls_disabled(window):
 def test_blend_list_has_twelve_enabled_modes(window):
     combo = window.layers_panel.blend
     model = combo.model()
-    enabled = [combo.itemData(i) for i in range(combo.count())
+    view = combo.view()
+    # «Пропускати» (рядок 0) — лише для груп; для шару він схований
+    assert combo.itemData(0) == "pass_through" and view.isRowHidden(0)
+    enabled = [combo.itemData(i) for i in range(1, combo.count())
                if combo.itemData(i) and model.item(i).isEnabled()]
     assert enabled == IMPLEMENTED
-    assert combo.itemText(0) == "Звичайний"
+    assert combo.itemText(1) == "Звичайний"
 
 
 def test_choose_blend_mode(window):

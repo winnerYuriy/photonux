@@ -8,6 +8,8 @@ float32 у діапазоні 0..1 (висота × ширина × 3): b — н
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 from PySide6.QtCore import QT_TRANSLATE_NOOP
 
@@ -46,6 +48,11 @@ BLEND_MODES: list[tuple[str, str]] = [
     ("saturation", QT_TRANSLATE_NOOP("BlendModes", "Saturation")),
     ("color", QT_TRANSLATE_NOOP("BlendModes", "Color")),
     ("luminosity", QT_TRANSLATE_NOOP("BlendModes", "Luminosity")),
+]
+
+# Режим лише для груп шарів (перший у списку, коли вибрано групу), як у CS5
+GROUP_MODES: list[tuple[str, str]] = [
+    ("pass_through", QT_TRANSLATE_NOOP("BlendModes", "Pass Through")),
 ]
 
 # Режими лише для інструментів малювання (у списку після «Розчинення»)
@@ -161,15 +168,147 @@ def _adjust_over(rgb: np.ndarray, adjustment, opacity: float, mode: str,
     rgb += new
 
 
+@dataclass
+class GroupSource:
+    """Група шарів у зведенні: children — її джерела (знизу вгору).
+
+    mode "pass_through" («Пропускати») — шари групи накладаються на все під нею,
+    ніби групи немає, а непрозорість і маска групи діють на результат. Інший
+    режим — вміст групи спершу зводиться окремо й накладається одним шаром.
+    """
+    children: list
+    opacity: float
+    mode: str
+    mask: np.ndarray | None = None
+
+
+@dataclass
+class ClipSource:
+    """Обтравлювальна маска: base — джерело основи, clipped — джерела над нею.
+
+    Як у CS5: обтравлені шари видно лише там, де непрозора основа, а
+    непрозорість і режим основи діють на всю обтравлену групу."""
+    base: tuple
+    clipped: list
+
+
+def _alpha_of(opacity: float, mask: np.ndarray | None, a8: np.ndarray | None = None):
+    """Прозорість джерела (висота × ширина × 1, 0..1): a8 × маска × непрозорість."""
+    if a8 is None:
+        if mask is None:
+            return np.float32(opacity)
+        out = mask[..., None].astype(np.float32)
+        out *= np.float32(opacity / 255)
+        return out
+    out = a8.astype(np.float32)
+    if mask is None:
+        out *= np.float32(opacity / 255)
+    else:
+        out *= mask[..., None]
+        out *= np.float32(opacity / (255 * 255))
+    return out
+
+
+def _leaf_over(rgb: np.ndarray, alpha: np.ndarray, source) -> None:
+    """Накласти одне джерело (шар або корекцію) на основу rgb/alpha на місці."""
+    pixels, opacity, mode = source[:3]
+    mask = source[3] if len(source) > 3 else None
+    if not isinstance(pixels, np.ndarray):
+        _adjust_over(rgb, pixels, opacity, mode, mask)
+        return
+    a8 = pixels[..., 3:4]
+    if not a8.any() or (mask is not None and not mask.any()):
+        return  # порожній (або повністю прихований маскою) шматок нічого не змінює
+    src_rgb = pixels[..., :3].astype(np.float32)
+    src_rgb *= 1 / 255
+    composite_over(rgb, alpha, src_rgb, _alpha_of(opacity, mask, a8), mode)
+
+
+def _leaf_atop(rgb: np.ndarray, alpha: np.ndarray, source) -> None:
+    """Обтравлене джерело: змінює кольори, але не прозорість основи (накладання «зверху»)."""
+    pixels, opacity, mode = source[:3]
+    mask = source[3] if len(source) > 3 else None
+    if not isinstance(pixels, np.ndarray):
+        _adjust_over(rgb, pixels, opacity, mode, mask)
+        return
+    a8 = pixels[..., 3:4]
+    if not a8.any() or (mask is not None and not mask.any()):
+        return
+    src_rgb = pixels[..., :3].astype(np.float32)
+    src_rgb *= 1 / 255
+    if mode == "normal":
+        mixed = src_rgb
+    else:
+        mixed = blend_rgb(mode, rgb, src_rgb) - src_rgb
+        mixed *= alpha
+        mixed += src_rgb
+    mixed -= rgb
+    mixed *= _alpha_of(opacity, mask, a8)
+    rgb += mixed
+
+
+def _group_over(rgb: np.ndarray, alpha: np.ndarray, group: GroupSource) -> None:
+    if group.mode == "pass_through":
+        if group.opacity >= 1.0 and group.mask is None:
+            _blend_into(rgb, alpha, group.children)
+            return
+        old_rgb, old_a = rgb.copy(), alpha.copy()
+        _blend_into(rgb, alpha, group.children)
+        # Непрозорість і маска групи: суміш «без групи» і «з групою»
+        # (у кольорах, помножених на прозорість)
+        k = _alpha_of(group.opacity, group.mask)
+        new_p = rgb * alpha
+        old_p = old_rgb * old_a
+        out_a = old_a + (alpha - old_a) * k
+        out_p = old_p + (new_p - old_p) * k
+        np.divide(out_p, out_a, out=rgb, where=out_a > 0)
+        rgb[np.broadcast_to(out_a <= 0, rgb.shape)] = 0.0
+        np.copyto(alpha, out_a)
+        return
+    sub_rgb = np.zeros_like(rgb)
+    sub_a = np.zeros_like(alpha)
+    _blend_into(sub_rgb, sub_a, group.children)
+    if not sub_a.any():
+        return
+    sub_a *= _alpha_of(group.opacity, group.mask)
+    composite_over(rgb, alpha, sub_rgb, sub_a, group.mode)
+
+
+def _clip_over(rgb: np.ndarray, alpha: np.ndarray, clip: ClipSource) -> None:
+    pixels, opacity, mode = clip.base[:3]
+    mask = clip.base[3] if len(clip.base) > 3 else None
+    sub_rgb = np.zeros_like(rgb)
+    sub_a = np.zeros_like(alpha)
+    _leaf_over(sub_rgb, sub_a, (pixels, 1.0, "normal", mask))
+    if not sub_a.any():
+        return
+    for source in clip.clipped:
+        _leaf_atop(sub_rgb, sub_a, source)
+    sub_a *= np.float32(opacity)
+    composite_over(rgb, alpha, sub_rgb, sub_a, mode)
+
+
+def _blend_into(rgb: np.ndarray, alpha: np.ndarray, sources) -> None:
+    for source in sources:
+        if isinstance(source, GroupSource):
+            _group_over(rgb, alpha, source)
+        elif isinstance(source, ClipSource):
+            _clip_over(rgb, alpha, source)
+        else:
+            _leaf_over(rgb, alpha, source)
+
+
 def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.ndarray:
     """Звести шматок: sources — список (пікселі uint8 RGBA, непрозорість, режим[, маска]),
     base — уже зведена основа (uint8 RGBA) або None (прозоро). Результат — uint8 RGBA.
 
     Замість пікселів може бути корекція (core.adjust_layer.Adjustment) — коригувальний шар.
     Маска — шматок маски шару (uint8, висота × ширина) або None: прозорість шару
-    множиться на маску / 255."""
+    множиться на маску / 255. Джерелом може бути й група (GroupSource) чи
+    обтравлювальна маска (ClipSource)."""
     h, w = shape
-    if base is None and len(sources) == 1 and isinstance(sources[0][0], np.ndarray):
+    if base is None and len(sources) == 1 and isinstance(sources[0], tuple) \
+            and isinstance(sources[0][0], np.ndarray):
         pixels, opacity = sources[0][:2]
         mask = sources[0][3] if len(sources[0]) > 3 else None
         if opacity >= 1.0 and mask is None:
@@ -185,24 +324,7 @@ def blend_stack(sources, base: np.ndarray | None, shape: tuple[int, int]) -> np.
         rgb *= 1 / 255
         alpha = base[..., 3:4].astype(np.float32)
         alpha *= 1 / 255
-    for source in sources:
-        pixels, opacity, mode = source[:3]
-        mask = source[3] if len(source) > 3 else None
-        if not isinstance(pixels, np.ndarray):
-            _adjust_over(rgb, pixels, opacity, mode, mask)
-            continue
-        a8 = pixels[..., 3:4]
-        if not a8.any() or (mask is not None and not mask.any()):
-            continue  # порожній (або повністю прихований маскою) шматок нічого не змінює
-        src_rgb = pixels[..., :3].astype(np.float32)
-        src_rgb *= 1 / 255
-        src_a = a8.astype(np.float32)
-        if mask is None:
-            src_a *= np.float32(opacity / 255)
-        else:
-            src_a *= mask[..., None]
-            src_a *= np.float32(opacity / (255 * 255))
-        composite_over(rgb, alpha, src_rgb, src_a, mode)
+    _blend_into(rgb, alpha, sources)
     out = np.empty((h, w, 4), np.uint8)
     rgb *= 255
     alpha *= 255

@@ -97,13 +97,16 @@ class NewLayerFromPixelsCommand(Command):
         if x1 > x0 and y1 > y0:
             pixels[y0:y1, x0:x1] = self.rgba[y0 - self.y:y1 - self.y, x0 - self.x:x1 - self.x]
         layer = Layer(layer_name(next_layer_number(doc)), pixels)
-        doc.layers.insert(doc.active + 1, layer)
-        doc.active += 1
+        from photonux.core.groups import place_new_layer
+
+        self.old_picked = list(doc.picked)
+        place_new_layer(doc, layer)
         doc.selection = None   # як у CS5, після вставлення виділення знімається
 
     def undo(self, doc: Document) -> None:
         del doc.layers[doc.active]
         doc.active = self.old_active
+        doc.picked = self.old_picked
         if self.source_before is not None:
             source = doc.layers[doc.active]
             source.pixels = self.source_before
