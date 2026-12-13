@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="src/photonux/resources/icons/photonux.svg" alt="Значок Photonux: кольорова діафрагма на синьому тлі" width="160">
+  <img src="docs/banner/banner.png" alt="Photonux — ретуш фото на Linux у знайомому інтерфейсі. Значок-діафрагма й об'ємний веселковий напис на тлі космічної туманності зі світловими хвилями" width="100%">
 </p>
-
-<h1 align="center">Photonux</h1>
 
 <p align="center">
   <b>Ретуш фото на Linux у знайомому інтерфейсі.</b><br>
