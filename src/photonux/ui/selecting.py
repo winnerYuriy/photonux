@@ -17,6 +17,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, QT_TRANSLATE_NOOP, Qt
 from PySide6.QtGui import QColor, QPainterPath, QPen
 
+from photonux.core.select_color import wand_mask
 from photonux.core.selection import SelectCommand, Selection, combine, marquee_rect, snap_45
 
 SELECTION_TOOLS = ("rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso")
@@ -26,6 +27,7 @@ STEP_NAMES = {
     "elliptical_marquee": QT_TRANSLATE_NOOP("Commands", "Elliptical Marquee"),
     "lasso": QT_TRANSLATE_NOOP("Commands", "Lasso"),
     "polygonal_lasso": QT_TRANSLATE_NOOP("Commands", "Polygonal Lasso"),
+    "magic_wand": QT_TRANSLATE_NOOP("Commands", "Magic Wand"),
     "deselect": QT_TRANSLATE_NOOP("Commands", "Deselect"),
     "move_selection": QT_TRANSLATE_NOOP("Commands", "Move Selection"),
 }
@@ -172,6 +174,31 @@ class SelectionHandler:
             canvas.history.push(SelectCommand(STEP_NAMES[tool], result))
         self.reset()
         canvas.selection_changed()
+
+    def wand(self, canvas, x: float, y: float, modifiers) -> None:
+        """Клік чарівною паличкою (Shift — додати, Alt — відняти, Shift+Alt — перетин)."""
+        doc = canvas.document
+        ix, iy = int(math.floor(x)), int(math.floor(y))
+        if not (0 <= ix < doc.width and 0 <= iy < doc.height):
+            return
+        self.op = op_from_modifiers(modifiers, self.settings.selection_op)
+        wand = self.settings.wand
+        layer = doc.layers[doc.active]
+        # Як у CS5: пікселі вибраного шару, або зведене зображення («Зразок з усіх
+        # шарів», група чи шар без пікселів)
+        if wand.sample_all or layer.is_group or not layer.has_pixels:
+            image = doc.composite()
+        else:
+            image = layer.pixels
+        within = None
+        if self.op in ("subtract", "intersect") and doc.selection is not None:
+            within = doc.selection.full_mask(doc.width, doc.height)
+        mask = wand_mask(image, ix, iy, wand, within)
+        shape = Selection._finish(0, 0, mask, doc.width, doc.height)
+        if shape is None and self.op in ("add", "subtract"):
+            self.reset()
+            return
+        self._apply(canvas, "magic_wand", shape)
 
     def finish_polygon(self, canvas) -> None:
         doc = canvas.document

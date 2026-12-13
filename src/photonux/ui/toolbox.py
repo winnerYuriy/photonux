@@ -148,6 +148,7 @@ class ToolboxWidget(QWidget):
             for tool in group.tools:
                 text = f"{tool_name(tool)}\t{tool.key}" if tool.key else tool_name(tool)
                 action = menu.addAction(icon(tool.id), text)
+                action.setEnabled(tool.enabled)
                 action.triggered.connect(lambda _=False, t=tool.id: self.toolbox.select(t))
             button.setMenu(menu)
             button.setPopupMode(QToolButton.DelayedPopup)

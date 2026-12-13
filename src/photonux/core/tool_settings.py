@@ -15,6 +15,7 @@ from photonux.core.fill import FillSettings
 from photonux.core.heal import PATCH_SOURCE, PROXIMITY
 from photonux.core.retouch import TOOLS as RETOUCH_TOOLS
 from photonux.core.retouch import RetouchOptions
+from photonux.core.select_color import WandSettings
 
 # Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
 SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
@@ -80,6 +81,8 @@ class ToolSettings:
     burn_options: RetouchOptions = field(default_factory=RetouchOptions)
     sponge_options: RetouchOptions = field(default_factory=RetouchOptions)
     fill: FillSettings = field(default_factory=FillSettings)
+    # Чарівна паличка (етап 13б); її допуск беруть і «Розширити», «Подібні відтінки»
+    wand: WandSettings = field(default_factory=WandSettings)
     sample_size: str = "point"
     sample_all_layers: bool = True
     # Виділення: спосіб поєднання ("new", "add", "subtract", "intersect"),

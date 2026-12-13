@@ -72,17 +72,29 @@ def flood_mask(image: np.ndarray, x: int, y: int, tolerance: int,
     similar = _similar(image, x, y, tolerance)
     if not contiguous:
         return similar
+    seeds = np.zeros_like(similar)
+    seeds[y, x] = True
+    return connected_from(similar, seeds)
+
+
+def connected_from(mask: np.ndarray, seeds: np.ndarray) -> np.ndarray:
+    """Ділянки mask (зв'язність за сторонами пікселів), що містять хоч один піксель seeds."""
     # Суцільні відрізки в рядках з'єднуються, якщо перекриваються з відрізками
-    # сусіднього рядка; заливаються всі відрізки групи, до якої належить клік.
-    ids = _run_ids(similar)
-    both = similar[:-1] & similar[1:]
+    # сусіднього рядка; лишаються всі відрізки груп, до яких належить якесь зерно.
+    mask = mask.astype(np.bool_)
+    if not mask.any():
+        return mask
+    ids = _run_ids(mask)
+    both = mask[:-1] & mask[1:]
     overlap_starts = both.copy()
     overlap_starts[:, 1:] &= ~both[:, :-1]
     a = ids[:-1][overlap_starts]
     b = ids[1:][overlap_starts]
     roots = _components(int(ids[-1, -1]) + 1, a, b)
-    seed_root = roots[ids[y, x]]
-    return similar & (roots[ids] == seed_root)
+    seed_roots = np.unique(roots[ids[seeds & mask]])
+    keep = np.zeros(roots.shape[0], np.bool_)
+    keep[seed_roots] = True
+    return mask & keep[roots[ids]]
 
 
 def _soften(mask: np.ndarray) -> np.ndarray:

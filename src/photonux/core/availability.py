@@ -45,7 +45,7 @@ PIXEL_TARGET = (
 # Пункти, яким потрібен лише відкритий документ
 DOCUMENT = (
     "close_document", "save_document_as", "print_document", "print_one_copy",
-    "select_all", "select_all_layers",
+    "select_all", "select_all_layers", "color_range", "quick_mask_menu",
     "image_size", "canvas_size",
     "rotate_180", "rotate_cw", "rotate_ccw", "flip_horizontal", "flip_vertical",
     "new_layer", "layer_via_copy", "duplicate_layer", "new_group_dialog", "layer_properties",
@@ -57,7 +57,9 @@ DOCUMENT = (
 
 # Пункти, яким потрібне виділення
 SELECTION = ("cut", "copy", "copy_merged", "clear_selection", "deselect", "select_inverse",
-             "layer_via_cut")
+             "layer_via_cut", "grow_selection", "similar_selection",
+             *(f"modify_selection:{kind}" for kind in
+               ("border", "smooth", "expand", "contract", "feather")))
 
 ARRANGE = ("bring_to_front", "bring_forward", "send_backward", "send_to_back")
 
