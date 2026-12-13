@@ -25,6 +25,7 @@ import numpy as np
 from photonux.core.blend import blend_stack
 from photonux.core.groups import build_sources, cache_split
 from photonux.core.mask import effective_mask
+from photonux.core.style_sources import Styler, style_reach_for
 
 TILE = 256
 MAX_LEVEL = 5          # найменша копія — 1/32
@@ -145,8 +146,11 @@ def _key(layer):
     # Коригувальний шар: мітка параметрів (змінюються без Layer.dirty — плитки нижніх
     # шарів лишаються в кеші, перераховується лише сама корекція)
     adjustment = None if layer.adjustment is None else layer.adjustment.stamp
+    # Стиль шару: мітка параметрів (ефекти, змінені «на місці» мазком, оновлюються
+    # через Layer.dirty із запасом на розмір ефекту, див. sync)
+    style = None if layer.style is None else layer.style.stamp
     return (weakref.ref(layer.pixels), layer.visible, layer.opacity, layer.blend_mode, mask,
-            adjustment, layer.is_group, layer.depth, layer.clipped)
+            adjustment, layer.is_group, layer.depth, layer.clipped, layer.fill_opacity, style)
 
 
 def _same(a, b) -> bool:
@@ -218,7 +222,8 @@ class TileRenderer:
         """Врахувати зміни пікселів шарів «на місці» (мазки пензля, скасування):
         оновити зменшені копії й відкинути плитки лише в змінених місцях."""
         changed = []
-        for layer in self.doc.layers:
+        layers = self.doc.layers
+        for index, layer in enumerate(layers):
             if not layer.dirty:
                 continue
             rects = list(layer.dirty)
@@ -231,6 +236,11 @@ class TileRenderer:
             rect = _union(rects)
             _update_levels(layer, rect)
             _update_mask_levels(layer, rect)
+            # Ефекти шару (і груп над ним) змінюють і пікселі навколо (тінь, обведення)
+            reach = style_reach_for(layers, index)
+            if reach:
+                x, y, w, h = rect
+                rect = (x - reach, y - reach, w + 2 * reach, h + 2 * reach)
             changed.append(rect)
         if not changed:
             return
@@ -302,7 +312,8 @@ class TileRenderer:
             gray = self._previewed(raw[y0:y1, x0:x1], "mask", level, x0, y0)
             return _gray_tile(gray, 0, 0, x1 - x0, y1 - y0)
         keys = [_key(layer) for layer in layers]
-        cache_key = (level, tx, ty, doc.width, doc.height)
+        cache_key = (level, tx, ty, doc.width, doc.height, doc.global_angle,
+                     doc.global_altitude)
         preview = self.preview is not None and self.preview.target in ("layer", "mask")
         with self._lock:
             entry = self._tiles.get(cache_key)
@@ -314,6 +325,16 @@ class TileRenderer:
 
         active_layer = layers[active]
         rows, cols = slice(y0, y1), slice(x0, x1)
+
+        def background():
+            bottom = layers[0]
+            if bottom.is_background and bottom.visible:
+                return _level_pixels(bottom, level)[rows, cols]
+            return None
+
+        styler = Styler(layers, (doc.global_angle, doc.global_altitude), doc.width,
+                        doc.height, lambda piece: piece.level(level)[rows, cols],
+                        background, (y0, x0), (y1 - y0, x1 - x0))
 
         def leaf(layer):
             if layer.is_adjustment:
@@ -327,7 +348,7 @@ class TileRenderer:
                     pixels = self.preview.apply(pixels, level, x0, y0)
                 elif mask is not None:
                     mask = self.preview.apply(mask, level, x0, y0)
-            return (pixels, layer.opacity, layer.blend_mode, mask)
+            return styler.leaf(layer, (pixels, layer.opacity, layer.blend_mode, mask))
 
         def group_mask(layer):
             mask = _level_mask(layer, level)
@@ -338,7 +359,7 @@ class TileRenderer:
             return mask
 
         def sources(lo, hi):
-            return build_sources(layers, leaf, group_mask, lo, hi)
+            return build_sources(layers, leaf, group_mask, lo, hi, styler.group, styler.noise)
 
         # Нижні шари — цілі елементи під тим, що містить вибраний шар (див. core.groups)
         split = cache_split(layers, active)

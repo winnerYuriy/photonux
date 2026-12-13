@@ -16,17 +16,27 @@ import numpy as np
 
 from photonux.core.blend import blend_stack
 from photonux.core.groups import build_sources, cache_split, has_structure
+from photonux.core.layer_style import GLOBAL_ALTITUDE, GLOBAL_ANGLE, style_active
 from photonux.core.mask import effective_mask, mask_key
+from photonux.core.style_sources import Styler
 
 DEFAULT_CHUNK_ROWS = 64
+# Глобальне освітлення, коли документ невідомий (як у новому документі CS5)
+DEFAULT_LIGHT = (GLOBAL_ANGLE, GLOBAL_ALTITUDE)
+
+
+def doc_light(doc) -> tuple[int, int]:
+    """Глобальне освітлення документа (кут, висота)."""
+    return (doc.global_angle, doc.global_altitude)
 
 
 def _layer_key(layer):
     """Усе, від чого залежить внесок шару в зведення."""
     adjustment = None if layer.adjustment is None else layer.adjustment.stamp
+    style = None if layer.style is None else layer.style.stamp
     return (weakref.ref(layer.pixels), layer.revision, layer.visible, layer.opacity,
             layer.blend_mode, mask_key(layer), adjustment, layer.is_group, layer.depth,
-            layer.clipped)
+            layer.clipped, layer.fill_opacity, style)
 
 
 def _same(keys_a, keys_b) -> bool:
@@ -39,32 +49,65 @@ def _same(keys_a, keys_b) -> bool:
     return True
 
 
-def _sources(layers, rows: slice, cols: slice, lo: int = 0, hi: int | None = None):
-    """Джерела для blend_stack з шматка rows × cols (з групами й обтравлюванням)."""
+def _sources(layers, rows: slice, cols: slice, lo: int = 0, hi: int | None = None,
+             light=DEFAULT_LIGHT):
+    """Джерела для blend_stack з шматка rows × cols (з групами, обтравлюванням і стилями)."""
+    if not layers:
+        return []
+    height, width = layers[0].pixels.shape[:2]
+    shape = layers[0].pixels[rows, cols].shape[:2]
+    origin = (rows.start or 0, cols.start or 0)
+
+    def background():
+        bottom = layers[0]
+        if bottom.is_background and bottom.visible:
+            return bottom.pixels[rows, cols]
+        return None
+
+    styler = Styler(layers, light, width, height, lambda piece: piece.alpha[rows, cols],
+                    background, origin, shape)
+
     def leaf(layer):
         mask = effective_mask(layer)
         pixels = layer.adjustment if layer.is_adjustment else layer.pixels[rows, cols]
-        return (pixels, layer.opacity, layer.blend_mode,
-                None if mask is None else mask[rows, cols])
+        return styler.leaf(layer, (pixels, layer.opacity, layer.blend_mode,
+                                   None if mask is None else mask[rows, cols]))
 
     def group_mask(layer):
         mask = effective_mask(layer)
         return None if mask is None else mask[rows, cols]
 
-    return build_sources(layers, leaf, group_mask, lo, hi)
+    return build_sources(layers, leaf, group_mask, lo, hi, styler.group, styler.noise)
+
+
+def region_composite(layers, rows: slice, cols: slice, lo: int = 0, hi: int | None = None,
+                     light=DEFAULT_LIGHT) -> np.ndarray:
+    """Звести шари [lo, hi) лише в прямокутнику rows × cols (без кешу)."""
+    shape = layers[0].pixels[rows, cols].shape[:2]
+    sources = _sources(layers, rows, cols, lo, hi, light)
+    if not sources:
+        return np.zeros((*shape, 4), np.uint8)
+    return blend_stack(sources, None, shape)
+
+
+def _has_sources(layers, lo, hi) -> bool:
+    """Є що зводити (видимі шари) — без малювання ефектів."""
+    return bool(build_sources(layers, lambda layer: (None, 1, "normal"), lambda layer: None,
+                              lo, hi))
 
 
 def _composite_range(layers, lo: int, hi: int, width: int, height: int, base=None,
-                     chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray | None:
+                     chunk_rows: int = DEFAULT_CHUNK_ROWS,
+                     light=DEFAULT_LIGHT) -> np.ndarray | None:
     """Звести шари [lo, hi) поверх base. None — немає жодного видимого шару й основи."""
     every = slice(None)
-    if not _sources(layers, slice(0, 0), every, lo, hi):
+    if not _has_sources(layers, lo, hi):
         return base
     result = np.empty((height, width, 4), np.uint8)
     for y0 in range(0, height, chunk_rows):
         y1 = min(height, y0 + chunk_rows)
         rows = slice(y0, y1)
-        result[y0:y1] = blend_stack(_sources(layers, rows, every, lo, hi),
+        result[y0:y1] = blend_stack(_sources(layers, rows, every, lo, hi, light),
                                     None if base is None else base[y0:y1], (y1 - y0, width))
     return result
 
@@ -75,7 +118,9 @@ def _visible(layers):
 
 def _as_is(layer) -> bool:
     """Шар, який у зведенні дорівнює своїм пікселям (можна не копіювати)."""
-    return (layer.opacity >= 1.0 and not layer.mask_active and layer.has_pixels)
+    return (layer.opacity >= 1.0 and not layer.mask_active and layer.has_pixels
+            and layer.fill_opacity >= 1.0 and not style_active(layer)
+            and layer.blend_mode != "dissolve")
 
 
 def _single_plain(layers):
@@ -89,15 +134,17 @@ def _single_plain(layers):
 
 
 def composite_list(layers, width: int, height: int,
-                   chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
-    """Звести довільний список шарів (без кешу) — для об'єднання шарів."""
-    result = _composite_range(layers, 0, len(layers), width, height, None, chunk_rows)
+                   chunk_rows: int = DEFAULT_CHUNK_ROWS, light=DEFAULT_LIGHT) -> np.ndarray:
+    """Звести довільний список шарів (без кешу) — для об'єднання шарів.
+
+    light — глобальне освітлення документа (для ефектів шарів)."""
+    result = _composite_range(layers, 0, len(layers), width, height, None, chunk_rows, light)
     if result is None:
         return np.zeros((height, width, 4), np.uint8)
     return result
 
 
-def composite_region(layers, rows: slice, cols: slice) -> np.ndarray:
+def composite_region(layers, rows: slice, cols: slice, light=DEFAULT_LIGHT) -> np.ndarray:
     """Звести лише частину полотна: rows/cols — зрізи (можна з кроком).
 
     Для піпеток і гістограм коригувального шару: звести все під ним на
@@ -106,7 +153,7 @@ def composite_region(layers, rows: slice, cols: slice) -> np.ndarray:
     if not layers:
         return np.zeros((0, 0, 4), np.uint8)
     shape = layers[0].pixels[rows, cols].shape[:2]
-    sources = _sources(layers, rows, cols)
+    sources = _sources(layers, rows, cols, light=light)
     if not sources:
         return np.zeros((*shape, 4), np.uint8)
     return blend_stack(sources, None, shape)
@@ -128,7 +175,8 @@ def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
     below = layers[:split]
     keys = [_layer_key(layer) for layer in below]
     cache = getattr(doc, "_below_cache", None)
-    size = (doc.width, doc.height, chunk_rows)
+    light = doc_light(doc)
+    size = (doc.width, doc.height, chunk_rows, light)
     if cache is not None and cache[0] == size and _same(cache[1], keys):
         base = cache[2]
     else:
@@ -136,10 +184,11 @@ def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
         if plain is not None:
             base = plain.pixels  # без копії
         else:
-            base = _composite_range(layers, 0, split, doc.width, doc.height, None, chunk_rows)
+            base = _composite_range(layers, 0, split, doc.width, doc.height, None, chunk_rows,
+                                    light)
         doc._below_cache = (size, keys, base)
     result = _composite_range(layers, split, len(layers), doc.width, doc.height, base,
-                              chunk_rows)
+                              chunk_rows, light)
     if result is None:
         return np.zeros((doc.height, doc.width, 4), np.uint8)
     return result
