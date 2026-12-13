@@ -21,12 +21,14 @@ class Tool:
 
     id    — внутрішня назва (також ім'я файлу іконки);
     name  — назва для людини (англійською, перекладається в інтерфейсі);
-    key   — гаряча клавіша групи.
+    key   — гаряча клавіша групи;
+    enabled — False для інструмента, якого ще немає (у списку групи сірий).
     """
 
     id: str
     name: str
     key: str
+    enabled: bool = True
 
 
 @dataclass
@@ -55,8 +57,8 @@ TR_CONTEXT = "Tools"
 def _default_groups() -> list[ToolGroup]:
     """Інструменти першої версії у класичному порядку."""
 
-    def t(id_: str, name: str, key: str) -> Tool:
-        return Tool(id_, name, key)
+    def t(id_: str, name: str, key: str, enabled: bool = True) -> Tool:
+        return Tool(id_, name, key, enabled)
 
     return [
         ToolGroup([t("move", QT_TRANSLATE_NOOP("Tools", "Move Tool"), "V")]),
@@ -68,6 +70,12 @@ def _default_groups() -> list[ToolGroup]:
             t("lasso", QT_TRANSLATE_NOOP("Tools", "Lasso Tool"), "L"),
             t("polygonal_lasso", QT_TRANSLATE_NOOP("Tools", "Polygonal Lasso Tool"), "L"),
         ]),
+        # «Швидке виділення» поки сіре, тож за замовчуванням обрано паличку
+        ToolGroup([
+            t("quick_selection", QT_TRANSLATE_NOOP("Tools", "Quick Selection Tool"), "W",
+              enabled=False),
+            t("magic_wand", QT_TRANSLATE_NOOP("Tools", "Magic Wand Tool"), "W"),
+        ], active=1),
         ToolGroup([t("crop", QT_TRANSLATE_NOOP("Tools", "Crop Tool"), "C")]),
         ToolGroup([t("eyedropper", QT_TRANSLATE_NOOP("Tools", "Eyedropper Tool"), "I")]),
         ToolGroup([
@@ -126,6 +134,8 @@ class ToolBox:
     def select(self, tool_id: str) -> None:
         """Обрати інструмент за його id."""
         g, i = self.find(tool_id)
+        if not self.groups[g].tools[i].enabled:
+            return
         self._set(g, i)
 
     def handle_key(self, key: str, shift: bool = False) -> bool:
@@ -143,7 +153,11 @@ class ToolBox:
                 continue
             index = group.active
             if shift and g == self._current_group:
-                index = (group.active + 1) % len(group.tools)
+                # наступний доступний інструмент групи (сірі пропускаються)
+                for step in range(1, len(group.tools) + 1):
+                    index = (group.active + step) % len(group.tools)
+                    if group.tools[index].enabled:
+                        break
             self._set(g, index)
             return True
         return False

@@ -12,7 +12,7 @@ def test_tools_follow_cs5_order():
     box = ToolBox()
     first_in_groups = [group.tools[0].id for group in box.groups]
     assert first_in_groups == [
-        "move", "rect_marquee", "lasso", "crop", "eyedropper", "spot_healing",
+        "move", "rect_marquee", "lasso", "quick_selection", "crop", "eyedropper", "spot_healing",
         "brush", "clone_stamp", "eraser", "paint_bucket", "blur", "dodge", "hand", "zoom",
     ]
 
@@ -89,3 +89,11 @@ def test_blur_group_has_no_key_like_cs5():
     assert box.groups[g].key == ""
     assert box.handle_key("") is False
     assert box.handle_key("R") is False
+
+
+def test_w_group_like_cs5():
+    box = ToolBox()
+    g, _ = box.find("magic_wand")
+    assert [t.id for t in box.groups[g].tools] == ["quick_selection", "magic_wand"]
+    assert not box.groups[g].tools[0].enabled     # «Швидке виділення» поки сіре
+    assert box.handle_key("W") and box.current.id == "magic_wand"

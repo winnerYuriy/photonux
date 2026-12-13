@@ -44,11 +44,12 @@ NOT_EDITABLE_MESSAGE = QT_TRANSLATE_NOOP(
 BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing",
                "healing_brush") + rt.TOOLS
 # Група J без пензля: латка й червоні очі
-CLICK_TOOLS = ("patch", "red_eye")
+CLICK_TOOLS = ("patch", "red_eye", "magic_wand")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
 TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
-                   "spot_healing", "healing_brush", "patch", "red_eye") + rt.TOOLS
+                   "spot_healing", "healing_brush", "patch", "red_eye",
+                   "magic_wand") + rt.TOOLS
 ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
@@ -113,6 +114,9 @@ class ToolController:
             return
         if tool in SELECTION_TOOLS:
             self.selecting.press(canvas, tool, x, y, modifiers)
+            return
+        if tool == "magic_wand":
+            self.selecting.wand(canvas, x, y, modifiers)
             return
         if tool == "patch":
             if self._can_heal(canvas):
