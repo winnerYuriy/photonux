@@ -107,6 +107,17 @@ def test_spot_heal_texture_removes_spot():
     assert np.abs(spot - 120).max() < 40
 
 
+def test_spot_heal_content_aware_removes_spot():
+    doc = doc_with_spot()
+    before = doc.layers[0].pixels.copy()
+    spot_stroke(doc, hl.CONTENT_AWARE)
+    after = doc.layers[0].pixels
+    assert np.abs(after[32:38, 82:88, :3].astype(int) - 120).max() < 40
+    changed = np.any(after != before, axis=2)
+    ys, xs = np.nonzero(changed)
+    assert xs.min() >= 85 - 10 - hl.MARGIN and xs.max() <= 85 + 10 + hl.MARGIN
+
+
 def test_spot_heal_undo_restores():
     doc = doc_with_spot()
     before = doc.layers[0].pixels.copy()
