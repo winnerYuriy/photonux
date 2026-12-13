@@ -277,87 +277,87 @@
 <context>
     <name>AdjustmentLayers</name>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="39"/>
+        <location filename="../ui/adjustments_panel.py" line="40"/>
         <source>Exposure</source>
         <translation>Експозиція</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="41"/>
+        <location filename="../ui/adjustments_panel.py" line="42"/>
         <source>Vibrance</source>
         <translation>Соковитість</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="43"/>
+        <location filename="../ui/adjustments_panel.py" line="44"/>
         <source>Color Balance</source>
         <translation>Колірний баланс</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="44"/>
+        <location filename="../ui/adjustments_panel.py" line="45"/>
         <source>Black &amp; White</source>
         <translation>Чорно-біле</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="45"/>
+        <location filename="../ui/adjustments_panel.py" line="46"/>
         <source>Photo Filter</source>
         <translation>Фотофільтр</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="46"/>
+        <location filename="../ui/adjustments_panel.py" line="47"/>
         <source>Channel Mixer</source>
         <translation>Змішування каналів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="49"/>
+        <location filename="../ui/adjustments_panel.py" line="50"/>
         <source>Posterize</source>
         <translation>Постеризація</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="50"/>
+        <location filename="../ui/adjustments_panel.py" line="51"/>
         <source>Threshold</source>
         <translation>Поріг</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="51"/>
+        <location filename="../ui/adjustments_panel.py" line="52"/>
         <source>Gradient Map</source>
         <translation>Карта градієнта</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="52"/>
+        <location filename="../ui/adjustments_panel.py" line="53"/>
         <source>Selective Color</source>
         <translation>Вибірковий колір</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="57"/>
+        <location filename="../ui/adjustments_panel.py" line="58"/>
         <source>Levels Presets</source>
         <translation>Набори рівнів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="58"/>
+        <location filename="../ui/adjustments_panel.py" line="59"/>
         <source>Curves Presets</source>
         <translation>Набори кривих</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="59"/>
+        <location filename="../ui/adjustments_panel.py" line="60"/>
         <source>Exposure Presets</source>
         <translation>Набори експозиції</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="60"/>
+        <location filename="../ui/adjustments_panel.py" line="61"/>
         <source>Hue/Saturation Presets</source>
         <translation>Набори відтінку/насиченості</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="61"/>
+        <location filename="../ui/adjustments_panel.py" line="62"/>
         <source>Black &amp; White Presets</source>
         <translation>Набори «Чорно-біле»</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="62"/>
+        <location filename="../ui/adjustments_panel.py" line="63"/>
         <source>Channel Mixer Presets</source>
         <translation>Набори змішування каналів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="63"/>
+        <location filename="../ui/adjustments_panel.py" line="64"/>
         <source>Selective Color Presets</source>
         <translation>Набори вибіркового кольору</translation>
     </message>
@@ -390,52 +390,64 @@
 <context>
     <name>AdjustmentsPanel</name>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="113"/>
-        <location filename="../ui/adjustments_panel.py" line="383"/>
-        <location filename="../ui/adjustments_panel.py" line="398"/>
+        <location filename="../ui/adjustments_panel.py" line="114"/>
+        <location filename="../ui/adjustments_panel.py" line="388"/>
+        <location filename="../ui/adjustments_panel.py" line="408"/>
         <source>Return to adjustment list</source>
         <translation>Повернутися до списку коригувань</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="117"/>
+        <location filename="../ui/adjustments_panel.py" line="118"/>
+        <location filename="../ui/adjustments_panel.py" line="399"/>
+        <location filename="../ui/adjustments_panel.py" line="416"/>
         <source>Click to clip to layer (affects only the layer below)</source>
         <translation>Обтравити до шару (впливає лише на шар нижче)</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="119"/>
+        <location filename="../ui/adjustments_panel.py" line="124"/>
         <source>Toggle layer visibility</source>
         <translation>Перемкнути видимість шару</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="124"/>
+        <location filename="../ui/adjustments_panel.py" line="129"/>
         <source>Press to view previous state</source>
         <translation>Натисніть, щоб побачити попередній стан</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="129"/>
+        <location filename="../ui/adjustments_panel.py" line="134"/>
         <source>Reset to adjustment defaults</source>
         <translation>Скинути до типових значень коригування</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="132"/>
+        <location filename="../ui/adjustments_panel.py" line="137"/>
         <source>Delete this adjustment layer</source>
         <translation>Видалити цей коригувальний шар</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="162"/>
-        <location filename="../ui/adjustments_panel.py" line="204"/>
+        <location filename="../ui/adjustments_panel.py" line="167"/>
+        <location filename="../ui/adjustments_panel.py" line="209"/>
         <source>Add an adjustment</source>
         <translation>Додати коригування</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="352"/>
+        <location filename="../ui/adjustments_panel.py" line="357"/>
         <source>No properties</source>
         <translation>Немає параметрів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="382"/>
+        <location filename="../ui/adjustments_panel.py" line="387"/>
         <source>Return to adjustment controls</source>
         <translation>Повернутися до параметрів коригування</translation>
+    </message>
+    <message>
+        <location filename="../ui/adjustments_panel.py" line="400"/>
+        <source>Click to make new adjustment layers affect all layers below</source>
+        <translation>Нові коригувальні шари впливатимуть на всі шари нижче</translation>
+    </message>
+    <message>
+        <location filename="../ui/adjustments_panel.py" line="415"/>
+        <source>Click to affect all layers below</source>
+        <translation>Впливати на всі шари нижче</translation>
     </message>
 </context>
 <context>
@@ -1469,7 +1481,7 @@
     </message>
     <message>
         <location filename="../core/group_commands.py" line="359"/>
-        <location filename="../core/layer_commands.py" line="56"/>
+        <location filename="../core/layer_commands.py" line="52"/>
         <source>Duplicate Layer</source>
         <translation>Дублювати шар</translation>
     </message>
@@ -1530,7 +1542,7 @@
     </message>
     <message>
         <location filename="../core/clipboard.py" line="26"/>
-        <location filename="../core/layer_commands.py" line="74"/>
+        <location filename="../core/layer_commands.py" line="75"/>
         <source>Layer Via Copy</source>
         <translation>Шар через копіювання</translation>
     </message>
@@ -1546,68 +1558,68 @@
     </message>
     <message>
         <location filename="../core/group_commands.py" line="314"/>
-        <location filename="../core/layer_commands.py" line="80"/>
+        <location filename="../core/layer_commands.py" line="81"/>
         <source>Delete Layer</source>
         <translation>Видалити шар</translation>
     </message>
     <message>
         <location filename="../core/group_commands.py" line="243"/>
-        <location filename="../core/layer_commands.py" line="101"/>
+        <location filename="../core/layer_commands.py" line="102"/>
         <source>Layer Order</source>
         <translation>Порядок шарів</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="154"/>
+        <location filename="../core/layer_commands.py" line="155"/>
         <source>Show Layer</source>
         <translation>Показати шар</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="155"/>
+        <location filename="../core/layer_commands.py" line="156"/>
         <source>Hide Layer</source>
         <translation>Сховати шар</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="157"/>
+        <location filename="../core/layer_commands.py" line="158"/>
         <source>Opacity Change</source>
         <translation>Зміна непрозорості</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="159"/>
+        <location filename="../core/layer_commands.py" line="160"/>
         <source>Blending Change</source>
         <translation>Зміна режиму</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="161"/>
+        <location filename="../core/layer_commands.py" line="162"/>
         <source>Rename Layer</source>
         <translation>Перейменувати шар</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="163"/>
+        <location filename="../core/layer_commands.py" line="164"/>
         <source>Layer Properties</source>
         <translation>Властивості шару</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="164"/>
+        <location filename="../core/layer_commands.py" line="165"/>
         <source>Layer Lock Change</source>
         <translation>Замок шару</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="193"/>
+        <location filename="../core/layer_commands.py" line="194"/>
         <source>Layer From Background</source>
         <translation>Шар із фону</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="217"/>
+        <location filename="../core/layer_commands.py" line="218"/>
         <source>Merge Down</source>
         <translation>Об&apos;єднати з нижнім</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="300"/>
+        <location filename="../core/layer_commands.py" line="301"/>
         <source>Merge Visible</source>
         <translation>Об&apos;єднати видимі</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="348"/>
+        <location filename="../core/layer_commands.py" line="349"/>
         <source>Flatten Image</source>
         <translation>Звести зображення</translation>
     </message>
@@ -2753,32 +2765,32 @@
 <context>
     <name>LayerRow</name>
     <message>
-        <location filename="../ui/layers_panel.py" line="184"/>
+        <location filename="../ui/layers_panel.py" line="186"/>
         <source>Indicates layer visibility</source>
         <translation>Показує видимість шару</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="197"/>
+        <location filename="../ui/layers_panel.py" line="200"/>
         <source>Expand or collapse the group</source>
         <translation>Розгорнути чи згорнути групу</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="210"/>
+        <location filename="../ui/layers_panel.py" line="213"/>
         <source>Double-click to edit the group properties</source>
         <translation>Двічі клацніть, щоб змінити властивості групи</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="216"/>
+        <location filename="../ui/layers_panel.py" line="219"/>
         <source>Double-click to edit the adjustment</source>
         <translation>Подвійний клік — змінити коригування</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="233"/>
+        <location filename="../ui/layers_panel.py" line="236"/>
         <source>Indicates layer mask is linked to layer</source>
         <translation>Маску шару зв&apos;язано з шаром</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="240"/>
+        <location filename="../ui/layers_panel.py" line="243"/>
         <source>Layer mask thumbnail</source>
         <translation>Мініатюра маски шару</translation>
     </message>
@@ -2849,72 +2861,72 @@
 <context>
     <name>LayersPanel</name>
     <message>
-        <location filename="../ui/layers_panel.py" line="47"/>
+        <location filename="../ui/layers_panel.py" line="49"/>
         <source>Solid Color...</source>
         <translation>Колір...</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="48"/>
+        <location filename="../ui/layers_panel.py" line="50"/>
         <source>Gradient...</source>
         <translation>Градієнт...</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="49"/>
+        <location filename="../ui/layers_panel.py" line="51"/>
         <source>Pattern...</source>
         <translation>Візерунок...</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="382"/>
+        <location filename="../ui/layers_panel.py" line="394"/>
         <source>Set the blending mode for the layer</source>
         <translation>Режим накладання шару</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="406"/>
+        <location filename="../ui/layers_panel.py" line="418"/>
         <source>Set the master opacity for the layer</source>
         <translation>Непрозорість шару</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="416"/>
+        <location filename="../ui/layers_panel.py" line="428"/>
         <source>Opacity:</source>
         <translation>Непрозор.:</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="421"/>
+        <location filename="../ui/layers_panel.py" line="433"/>
         <source>Lock transparent pixels</source>
         <translation>Закріпити прозорі пікселі</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="424"/>
+        <location filename="../ui/layers_panel.py" line="436"/>
         <source>Lock all</source>
         <translation>Закріпити все</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="427"/>
+        <location filename="../ui/layers_panel.py" line="439"/>
         <source>Lock:</source>
         <translation>Закріпити:</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="447"/>
+        <location filename="../ui/layers_panel.py" line="459"/>
         <source>Add layer mask</source>
         <translation>Додати маску шару</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="451"/>
+        <location filename="../ui/layers_panel.py" line="463"/>
         <source>Create new fill or adjustment layer</source>
         <translation>Створити новий шар заливки чи коригувальний шар</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="459"/>
+        <location filename="../ui/layers_panel.py" line="471"/>
         <source>Create a new group</source>
         <translation>Створити нову групу</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="462"/>
+        <location filename="../ui/layers_panel.py" line="474"/>
         <source>Create a new layer</source>
         <translation>Створити новий шар</translation>
     </message>
     <message>
-        <location filename="../ui/layers_panel.py" line="464"/>
+        <location filename="../ui/layers_panel.py" line="476"/>
         <source>Delete layer</source>
         <translation>Видалити шар</translation>
     </message>
@@ -4021,7 +4033,7 @@
     </message>
     <message>
         <location filename="../ui/main_window.py" line="1007"/>
-        <location filename="../ui/main_window.py" line="1800"/>
+        <location filename="../ui/main_window.py" line="1802"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
@@ -4075,42 +4087,42 @@ Save anyway?</source>
         <translation>%1, Маска шару</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1796"/>
+        <location filename="../ui/main_window.py" line="1798"/>
         <source>Delete the group &quot;%1&quot; and its contents, or delete only the group?</source>
         <translation>Видалити групу «%1» разом із вмістом чи лише саму групу?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1798"/>
+        <location filename="../ui/main_window.py" line="1800"/>
         <source>Group and Contents</source>
         <translation>Групу і вміст</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1799"/>
+        <location filename="../ui/main_window.py" line="1801"/>
         <source>Group Only</source>
         <translation>Лише групу</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1930"/>
+        <location filename="../ui/main_window.py" line="1932"/>
         <source>New Group from Layers</source>
         <translation>Нова група з шарів</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2147"/>
+        <location filename="../ui/main_window.py" line="2149"/>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2173"/>
+        <location filename="../ui/main_window.py" line="2175"/>
         <source>Photonux %1 — raster image editor for Linux.</source>
         <translation>Photonux %1 — растровий графічний редактор для Linux.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2174"/>
+        <location filename="../ui/main_window.py" line="2176"/>
         <source>Icons: Tabler Icons (MIT License).</source>
         <translation>Іконки: Tabler Icons (ліцензія MIT).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2177"/>
+        <location filename="../ui/main_window.py" line="2179"/>
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
@@ -4584,16 +4596,6 @@ Save anyway?</source>
 </context>
 <context>
     <name>PsdImport</name>
-    <message>
-        <location filename="../io/psd.py" line="40"/>
-        <source>Layer groups were removed: their layers became ordinary layers.</source>
-        <translation>Групи шарів прибрано: шари з груп стали звичайними шарами.</translation>
-    </message>
-    <message>
-        <location filename="../io/psd.py" line="42"/>
-        <source>The opacity, blend mode or mask of some groups was lost.</source>
-        <translation>Непрозорість, режим накладання чи маску деяких груп втрачено.</translation>
-    </message>
     <message>
         <location filename="../io/psd.py" line="44"/>
         <source>Text layers were rasterized.</source>
