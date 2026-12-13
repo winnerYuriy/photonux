@@ -90,9 +90,11 @@ class RetouchOptions:
     exposure: float = 0.5
     protect_tones: bool = True
     sponge_mode: str = DESATURATE
-    vibrance: bool = True
+    # «Природна насиченість» і «Захист деталей» з'явилися після CS5 [понад CS5],
+    # тож за замовчуванням вимкнені — поведінка як у CS5
+    vibrance: bool = False
     strength: float = 0.5
-    protect_detail: bool = True
+    protect_detail: bool = False
     finger_painting: bool = False
     sample_all: bool = False
     foreground: tuple[int, int, int] = (0, 0, 0)
@@ -423,7 +425,7 @@ class RetouchStroke(Stroke):
         s, o = self.settings, self.options
         saturate = o.sponge_mode == SATURATE
         out = cur.copy()
-        if self.gray and o.vibrance and abs(s.flow - 0.5) < 1e-4:
+        if self.gray and abs(s.flow - 0.5) < 1e-4:
             # Перший відбиток — повністю, наступні — своєю часткою одного проходу
             kk = cov if self.first_dab else 1 - np.power(1 - np.clip(cov, 0, 1),
                                                          min(max(s.spacing, 0.01), 1.0))
