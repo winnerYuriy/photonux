@@ -164,7 +164,7 @@ def _convert(record, width: int, height: int, notes: list[str],
     else:
         pixels = np.zeros((height, width, 4), np.uint8)
     left, top, right, bottom = record.bbox
-    image = record.topil() if record.has_pixels() and adjustment is None else None
+    image = _layer_image(record) if record.has_pixels() and adjustment is None else None
     if image is None and action == "raster":
         image = record.composite()
         if image is not None:
@@ -210,6 +210,28 @@ def _convert(record, width: int, height: int, notes: list[str],
     if record.clipping:
         notes.append(NOTE_CLIPPING)
     return layer
+
+
+def _layer_image(record) -> Image.Image | None:
+    """Пікселі шару разом із прозорістю.
+
+    Для CMYK-файлів без ICC-профілю psd-tools віддає шар у режимі CMYK без
+    каналу прозорості (у Pillow CMYK його не має). Тоді прозорі ділянки
+    ставали суцільними: текст — білими плашками, а краї вирізаних фото —
+    «сміттям», яке в CS5 сховане. Тому прозорість читаємо окремо й
+    накладаємо після перетворення в RGB."""
+    image = record.topil()
+    if image is None or "A" in image.getbands():
+        return image
+    channels = {info.id for info in record._record.channel_info}
+    if ChannelID.TRANSPARENCY_MASK not in channels:
+        return image
+    alpha = record.topil(channel=ChannelID.TRANSPARENCY_MASK)
+    if alpha is None or alpha.size != image.size:
+        return image
+    image = image.convert("RGB")
+    image.putalpha(alpha.convert("L"))
+    return image
 
 
 def _convert_mask(record, layer: Layer, width: int, height: int) -> None:
