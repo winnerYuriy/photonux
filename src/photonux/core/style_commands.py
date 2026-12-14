@@ -8,8 +8,9 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.compositor import doc_light
 from photonux.core.document import Document

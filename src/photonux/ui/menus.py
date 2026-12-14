@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 # Пункти «Шар → Маска шару», що змінюють текст (як у CS5)
 MASK_ENABLE = QT_TRANSLATE_NOOP("MainWindow", "Ena&ble")

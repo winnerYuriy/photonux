@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, QT_TRANSLATE_NOOP, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainterPath, QPen
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.select_color import wand_mask
 from photonux.core.selection import SelectCommand, Selection, combine, marquee_rect, snap_45
 

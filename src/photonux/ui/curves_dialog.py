@@ -13,13 +13,14 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton,
     QRadioButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import adjust as aj
 from photonux.core.render import Preview
 from photonux.ui.adjust_dialog import AdjustDialog

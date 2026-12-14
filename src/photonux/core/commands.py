@@ -9,8 +9,9 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.document import Document
 from photonux.core.layer import empty_pixels
 

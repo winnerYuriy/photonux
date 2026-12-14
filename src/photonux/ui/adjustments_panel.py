@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QCoreApplication, QSize, Qt, QT_TRANSLATE_NOOP
+from PySide6.QtCore import QCoreApplication, QSize, Qt
 from PySide6.QtWidgets import (
     QApplication, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QToolButton, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import adjust as aj
 from photonux.core import adjust_layer as al
 from photonux.core import hue_sat as hs

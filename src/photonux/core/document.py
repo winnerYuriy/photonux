@@ -5,10 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from photonux.core.layer import Layer, background_name, layer_name
+
+if TYPE_CHECKING:   # лише для перевірки типів: ці модулі самі імпортують document
+    from photonux.core.print_layout import PrintSettings
+    from photonux.core.quick_mask import QuickMask
+    from photonux.core.selection import Selection
 
 RGB = tuple[int, int, int]
 
@@ -39,15 +45,16 @@ class Document:
     exif: bytes | None = None
     active: int = 0
     # Поточне виділення (core.selection.Selection) або None — нічого не виділено
-    selection: object = None
+    selection: Selection | None = None
     # «Швидка маска» (core.quick_mask.QuickMask) або None — режим вимкнено
-    quick_mask: object = field(default=None, repr=False, compare=False)
+    quick_mask: QuickMask | None = field(default=None, repr=False, compare=False)
     # Останнє зняте виділення — для «Виділення → Виділити знову»
-    last_selection: object = field(default=None, repr=False, compare=False)
+    last_selection: Selection | None = field(default=None, repr=False, compare=False)
     # Що змінено під час відкриття чужого формату (PSD) — показати користувачу
     import_notes: list = field(default_factory=list, repr=False, compare=False)
     # Налаштування «Файл → Друк…» (core.print_layout.PrintSettings) на час сесії
-    print_settings: object = field(default=None, repr=False, compare=False)
+    print_settings: PrintSettings | None = field(default=None, repr=False,
+                                                 compare=False)
     # Шари, вибрані в палітрі «Шари» разом з активним (Ctrl+клік, Shift+клік), —
     # самі об'єкти шарів, тож номери можуть змінюватися. Діє, лише поки серед
     # них є активний шар: дія, що вибрала інший шар, сама скидає вибір кількох.

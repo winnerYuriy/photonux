@@ -4,27 +4,27 @@
 <context>
     <name>Adjust</name>
     <message>
-        <location filename="../ui/curves_dialog.py" line="30"/>
+        <location filename="../ui/curves_dialog.py" line="31"/>
         <source>RGB</source>
         <translation>RGB</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="31"/>
+        <location filename="../ui/curves_dialog.py" line="32"/>
         <source>Red</source>
         <translation>Червоний</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="32"/>
+        <location filename="../ui/curves_dialog.py" line="33"/>
         <source>Green</source>
         <translation>Зелений</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="33"/>
+        <location filename="../ui/curves_dialog.py" line="34"/>
         <source>Blue</source>
         <translation>Синій</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="35"/>
+        <location filename="../ui/curves_dialog.py" line="36"/>
         <source>Gray</source>
         <translation>Сірий</translation>
     </message>
@@ -89,77 +89,77 @@
         <translation>Темніше</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="33"/>
+        <location filename="../core/hue_sat.py" line="34"/>
         <source>Master</source>
         <translation>Усі</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="34"/>
+        <location filename="../core/hue_sat.py" line="35"/>
         <source>Reds</source>
         <translation>Червоні</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="35"/>
+        <location filename="../core/hue_sat.py" line="36"/>
         <source>Yellows</source>
         <translation>Жовті</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="36"/>
+        <location filename="../core/hue_sat.py" line="37"/>
         <source>Greens</source>
         <translation>Зелені</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="37"/>
+        <location filename="../core/hue_sat.py" line="38"/>
         <source>Cyans</source>
         <translation>Блакитні</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="38"/>
+        <location filename="../core/hue_sat.py" line="39"/>
         <source>Blues</source>
         <translation>Сині</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="39"/>
+        <location filename="../core/hue_sat.py" line="40"/>
         <source>Magentas</source>
         <translation>Пурпурові</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="381"/>
+        <location filename="../core/hue_sat.py" line="382"/>
         <source>Increase Saturation</source>
         <translation>Підсилити насиченість</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="382"/>
+        <location filename="../core/hue_sat.py" line="383"/>
         <source>Strong Saturation</source>
         <translation>Сильна насиченість</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="383"/>
+        <location filename="../core/hue_sat.py" line="384"/>
         <source>Sepia</source>
         <translation>Сепія</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="384"/>
+        <location filename="../core/hue_sat.py" line="385"/>
         <source>Cyanotype</source>
         <translation>Ціанотипія</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="385"/>
+        <location filename="../core/hue_sat.py" line="386"/>
         <source>Old Photo</source>
         <translation>Старе фото</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="386"/>
+        <location filename="../core/hue_sat.py" line="387"/>
         <source>Boost Reds</source>
         <translation>Підсилити червоні</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="387"/>
+        <location filename="../core/hue_sat.py" line="388"/>
         <source>Boost Blue Sky</source>
         <translation>Синіше небо</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="388"/>
+        <location filename="../core/hue_sat.py" line="389"/>
         <source>Greener Foliage</source>
         <translation>Зеленіше листя</translation>
     </message>
@@ -277,112 +277,112 @@
 <context>
     <name>AdjustmentLayers</name>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="40"/>
+        <location filename="../ui/adjustments_panel.py" line="41"/>
         <source>Exposure</source>
         <translation>Експозиція</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="42"/>
+        <location filename="../ui/adjustments_panel.py" line="43"/>
         <source>Vibrance</source>
         <translation>Соковитість</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="44"/>
+        <location filename="../ui/adjustments_panel.py" line="45"/>
         <source>Color Balance</source>
         <translation>Колірний баланс</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="45"/>
+        <location filename="../ui/adjustments_panel.py" line="46"/>
         <source>Black &amp; White</source>
         <translation>Чорно-біле</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="46"/>
+        <location filename="../ui/adjustments_panel.py" line="47"/>
         <source>Photo Filter</source>
         <translation>Фотофільтр</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="47"/>
+        <location filename="../ui/adjustments_panel.py" line="48"/>
         <source>Channel Mixer</source>
         <translation>Змішування каналів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="50"/>
+        <location filename="../ui/adjustments_panel.py" line="51"/>
         <source>Posterize</source>
         <translation>Постеризація</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="51"/>
+        <location filename="../ui/adjustments_panel.py" line="52"/>
         <source>Threshold</source>
         <translation>Поріг</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="52"/>
+        <location filename="../ui/adjustments_panel.py" line="53"/>
         <source>Gradient Map</source>
         <translation>Карта градієнта</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="53"/>
+        <location filename="../ui/adjustments_panel.py" line="54"/>
         <source>Selective Color</source>
         <translation>Вибірковий колір</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="58"/>
+        <location filename="../ui/adjustments_panel.py" line="59"/>
         <source>Levels Presets</source>
         <translation>Набори рівнів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="59"/>
+        <location filename="../ui/adjustments_panel.py" line="60"/>
         <source>Curves Presets</source>
         <translation>Набори кривих</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="60"/>
+        <location filename="../ui/adjustments_panel.py" line="61"/>
         <source>Exposure Presets</source>
         <translation>Набори експозиції</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="61"/>
+        <location filename="../ui/adjustments_panel.py" line="62"/>
         <source>Hue/Saturation Presets</source>
         <translation>Набори відтінку/насиченості</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="62"/>
+        <location filename="../ui/adjustments_panel.py" line="63"/>
         <source>Black &amp; White Presets</source>
         <translation>Набори «Чорно-біле»</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="63"/>
+        <location filename="../ui/adjustments_panel.py" line="64"/>
         <source>Channel Mixer Presets</source>
         <translation>Набори змішування каналів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="64"/>
+        <location filename="../ui/adjustments_panel.py" line="65"/>
         <source>Selective Color Presets</source>
         <translation>Набори вибіркового кольору</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="34"/>
+        <location filename="../core/adjust_layer.py" line="35"/>
         <source>Brightness/Contrast</source>
         <translation>Яскравість/контраст</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="35"/>
+        <location filename="../core/adjust_layer.py" line="36"/>
         <source>Levels</source>
         <translation>Рівні</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="36"/>
+        <location filename="../core/adjust_layer.py" line="37"/>
         <source>Curves</source>
         <translation>Криві</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="37"/>
+        <location filename="../core/adjust_layer.py" line="38"/>
         <source>Hue/Saturation</source>
         <translation>Відтінок/насиченість</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="38"/>
+        <location filename="../core/adjust_layer.py" line="39"/>
         <source>Invert</source>
         <translation>Інверсія</translation>
     </message>
@@ -390,62 +390,62 @@
 <context>
     <name>AdjustmentsPanel</name>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="114"/>
-        <location filename="../ui/adjustments_panel.py" line="388"/>
-        <location filename="../ui/adjustments_panel.py" line="408"/>
+        <location filename="../ui/adjustments_panel.py" line="115"/>
+        <location filename="../ui/adjustments_panel.py" line="389"/>
+        <location filename="../ui/adjustments_panel.py" line="409"/>
         <source>Return to adjustment list</source>
         <translation>Повернутися до списку коригувань</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="118"/>
-        <location filename="../ui/adjustments_panel.py" line="399"/>
-        <location filename="../ui/adjustments_panel.py" line="416"/>
+        <location filename="../ui/adjustments_panel.py" line="119"/>
+        <location filename="../ui/adjustments_panel.py" line="400"/>
+        <location filename="../ui/adjustments_panel.py" line="417"/>
         <source>Click to clip to layer (affects only the layer below)</source>
         <translation>Обтравити до шару (впливає лише на шар нижче)</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="124"/>
+        <location filename="../ui/adjustments_panel.py" line="125"/>
         <source>Toggle layer visibility</source>
         <translation>Перемкнути видимість шару</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="129"/>
+        <location filename="../ui/adjustments_panel.py" line="130"/>
         <source>Press to view previous state</source>
         <translation>Натисніть, щоб побачити попередній стан</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="134"/>
+        <location filename="../ui/adjustments_panel.py" line="135"/>
         <source>Reset to adjustment defaults</source>
         <translation>Скинути до типових значень коригування</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="137"/>
+        <location filename="../ui/adjustments_panel.py" line="138"/>
         <source>Delete this adjustment layer</source>
         <translation>Видалити цей коригувальний шар</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="167"/>
-        <location filename="../ui/adjustments_panel.py" line="209"/>
+        <location filename="../ui/adjustments_panel.py" line="168"/>
+        <location filename="../ui/adjustments_panel.py" line="210"/>
         <source>Add an adjustment</source>
         <translation>Додати коригування</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="357"/>
+        <location filename="../ui/adjustments_panel.py" line="358"/>
         <source>No properties</source>
         <translation>Немає параметрів</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="387"/>
+        <location filename="../ui/adjustments_panel.py" line="388"/>
         <source>Return to adjustment controls</source>
         <translation>Повернутися до параметрів коригування</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="400"/>
+        <location filename="../ui/adjustments_panel.py" line="401"/>
         <source>Click to make new adjustment layers affect all layers below</source>
         <translation>Нові коригувальні шари впливатимуть на всі шари нижче</translation>
     </message>
     <message>
-        <location filename="../ui/adjustments_panel.py" line="415"/>
+        <location filename="../ui/adjustments_panel.py" line="416"/>
         <source>Click to affect all layers below</source>
         <translation>Впливати на всі шари нижче</translation>
     </message>
@@ -511,152 +511,152 @@
 <context>
     <name>BlendModes</name>
     <message>
-        <location filename="../core/blend.py" line="19"/>
+        <location filename="../core/blend.py" line="20"/>
         <source>Normal</source>
         <translation>Звичайний</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="20"/>
+        <location filename="../core/blend.py" line="21"/>
         <source>Dissolve</source>
         <translation>Розчинення</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="22"/>
+        <location filename="../core/blend.py" line="23"/>
         <source>Darken</source>
         <translation>Затемнення</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="23"/>
+        <location filename="../core/blend.py" line="24"/>
         <source>Multiply</source>
         <translation>Множення</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="24"/>
+        <location filename="../core/blend.py" line="25"/>
         <source>Color Burn</source>
         <translation>Затемнення основи</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="25"/>
+        <location filename="../core/blend.py" line="26"/>
         <source>Linear Burn</source>
         <translation>Лінійний затемнювач</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="26"/>
+        <location filename="../core/blend.py" line="27"/>
         <source>Darker Color</source>
         <translation>Темніший колір</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="28"/>
+        <location filename="../core/blend.py" line="29"/>
         <source>Lighten</source>
         <translation>Освітлення</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="29"/>
+        <location filename="../core/blend.py" line="30"/>
         <source>Screen</source>
         <translation>Екран</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="30"/>
+        <location filename="../core/blend.py" line="31"/>
         <source>Color Dodge</source>
         <translation>Освітлення основи</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="31"/>
+        <location filename="../core/blend.py" line="32"/>
         <source>Linear Dodge (Add)</source>
         <translation>Лінійний освітлювач (додавання)</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="32"/>
+        <location filename="../core/blend.py" line="33"/>
         <source>Lighter Color</source>
         <translation>Світліший колір</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="34"/>
+        <location filename="../core/blend.py" line="35"/>
         <source>Overlay</source>
         <translation>Перекриття</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="35"/>
+        <location filename="../core/blend.py" line="36"/>
         <source>Soft Light</source>
         <translation>М&apos;яке світло</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="36"/>
+        <location filename="../core/blend.py" line="37"/>
         <source>Hard Light</source>
         <translation>Жорстке світло</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="37"/>
+        <location filename="../core/blend.py" line="38"/>
         <source>Vivid Light</source>
         <translation>Яскраве світло</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="38"/>
+        <location filename="../core/blend.py" line="39"/>
         <source>Linear Light</source>
         <translation>Лінійне світло</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="39"/>
+        <location filename="../core/blend.py" line="40"/>
         <source>Pin Light</source>
         <translation>Точкове світло</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="40"/>
+        <location filename="../core/blend.py" line="41"/>
         <source>Hard Mix</source>
         <translation>Жорстке змішування</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="42"/>
+        <location filename="../core/blend.py" line="43"/>
         <source>Difference</source>
         <translation>Різниця</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="43"/>
+        <location filename="../core/blend.py" line="44"/>
         <source>Exclusion</source>
         <translation>Виключення</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="44"/>
+        <location filename="../core/blend.py" line="45"/>
         <source>Subtract</source>
         <translation>Віднімання</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="45"/>
+        <location filename="../core/blend.py" line="46"/>
         <source>Divide</source>
         <translation>Ділення</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="47"/>
+        <location filename="../core/blend.py" line="48"/>
         <source>Hue</source>
         <translation>Колірний тон</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="48"/>
+        <location filename="../core/blend.py" line="49"/>
         <source>Saturation</source>
         <translation>Насиченість</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="49"/>
+        <location filename="../core/blend.py" line="50"/>
         <source>Color</source>
         <translation>Колір</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="50"/>
+        <location filename="../core/blend.py" line="51"/>
         <source>Luminosity</source>
         <translation>Яскравість</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="55"/>
+        <location filename="../core/blend.py" line="56"/>
         <source>Pass Through</source>
         <translation>Пропускати</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="60"/>
+        <location filename="../core/blend.py" line="61"/>
         <source>Behind</source>
         <translation>Позаду</translation>
     </message>
     <message>
-        <location filename="../core/blend.py" line="61"/>
+        <location filename="../core/blend.py" line="62"/>
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
@@ -715,247 +715,247 @@
 <context>
     <name>BrushPanel</name>
     <message>
-        <location filename="../ui/brush_panel.py" line="77"/>
+        <location filename="../ui/brush_panel.py" line="78"/>
         <source>Brush Name</source>
         <translation>Назва пензля</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="84"/>
+        <location filename="../ui/brush_panel.py" line="85"/>
         <source>Name:</source>
         <translation>Назва:</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="92"/>
+        <location filename="../ui/brush_panel.py" line="93"/>
         <source>Brush %1</source>
         <translation>Пензель %1</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="97"/>
+        <location filename="../ui/brush_panel.py" line="98"/>
         <source>Brushes (*.pnxbrush)</source>
         <translation>Пензлі (*.pnxbrush)</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="184"/>
+        <location filename="../ui/brush_panel.py" line="185"/>
         <source>Brush Tip Shape</source>
         <translation>Форма відбитка</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="185"/>
+        <location filename="../ui/brush_panel.py" line="186"/>
         <source>Shape Dynamics</source>
         <translation>Динаміка форми</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="186"/>
+        <location filename="../ui/brush_panel.py" line="187"/>
         <source>Scattering</source>
         <translation>Розсіювання</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="187"/>
+        <location filename="../ui/brush_panel.py" line="188"/>
         <source>Texture</source>
         <translation>Текстура</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="188"/>
+        <location filename="../ui/brush_panel.py" line="189"/>
         <source>Dual Brush</source>
         <translation>Подвійний пензель</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="189"/>
+        <location filename="../ui/brush_panel.py" line="190"/>
         <source>Color Dynamics</source>
         <translation>Динаміка кольору</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="190"/>
+        <location filename="../ui/brush_panel.py" line="191"/>
         <source>Other Dynamics</source>
         <translation>Інша динаміка</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="191"/>
+        <location filename="../ui/brush_panel.py" line="192"/>
         <source>Noise</source>
         <translation>Шум</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="192"/>
+        <location filename="../ui/brush_panel.py" line="193"/>
         <source>Wet Edges</source>
         <translation>Вологі краї</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="193"/>
+        <location filename="../ui/brush_panel.py" line="194"/>
         <source>Airbrush</source>
         <translation>Аерограф</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="194"/>
+        <location filename="../ui/brush_panel.py" line="195"/>
         <source>Smoothing</source>
         <translation>Згладжування</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="195"/>
+        <location filename="../ui/brush_panel.py" line="196"/>
         <source>Protect Texture</source>
         <translation>Захист текстури</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="234"/>
+        <location filename="../ui/brush_panel.py" line="235"/>
         <source>Brush Presets</source>
         <translation>Набори пензлів</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="256"/>
+        <location filename="../ui/brush_panel.py" line="257"/>
         <source>Not available yet: needs patterns and sampled brushes.</source>
         <translation>Поки недоступно: потрібні візерунки й пензлі з картинки.</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="279"/>
+        <location filename="../ui/brush_panel.py" line="280"/>
         <source>Create new brush</source>
         <translation>Створити новий пензель</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="318"/>
+        <location filename="../ui/brush_panel.py" line="319"/>
         <source>Control:</source>
         <translation>Керування:</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="320"/>
+        <location filename="../ui/brush_panel.py" line="321"/>
         <source>Off</source>
         <translation>Вимк.</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="322"/>
+        <location filename="../ui/brush_panel.py" line="323"/>
         <source>Initial Direction</source>
         <translation>Початковий напрямок</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="323"/>
+        <location filename="../ui/brush_panel.py" line="324"/>
         <source>Direction</source>
         <translation>Напрямок</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="325"/>
+        <location filename="../ui/brush_panel.py" line="326"/>
         <source>Fade</source>
         <translation>Згасання</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="334"/>
+        <location filename="../ui/brush_panel.py" line="335"/>
         <source>Fade steps</source>
         <translation>Кроки згасання</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="349"/>
+        <location filename="../ui/brush_panel.py" line="350"/>
         <source>Size</source>
         <translation>Розмір</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="350"/>
+        <location filename="../ui/brush_panel.py" line="351"/>
         <source> px</source>
         <translation> пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="352"/>
+        <location filename="../ui/brush_panel.py" line="353"/>
         <source>Flip X</source>
         <translation>Відбити по X</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="353"/>
+        <location filename="../ui/brush_panel.py" line="354"/>
         <source>Flip Y</source>
         <translation>Відбити по Y</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="368"/>
+        <location filename="../ui/brush_panel.py" line="369"/>
         <source>Angle:</source>
         <translation>Кут:</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="369"/>
+        <location filename="../ui/brush_panel.py" line="370"/>
         <source>Roundness:</source>
         <translation>Форма:</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="375"/>
+        <location filename="../ui/brush_panel.py" line="376"/>
         <source>Hardness</source>
         <translation>Жорсткість</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="377"/>
+        <location filename="../ui/brush_panel.py" line="378"/>
         <source>Spacing</source>
         <translation>Інтервал</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="382"/>
+        <location filename="../ui/brush_panel.py" line="383"/>
         <source>Size Jitter</source>
         <translation>Коливання розміру</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="384"/>
+        <location filename="../ui/brush_panel.py" line="385"/>
         <source>Minimum Diameter</source>
         <translation>Мінімальний діаметр</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="385"/>
+        <location filename="../ui/brush_panel.py" line="386"/>
         <source>Angle Jitter</source>
         <translation>Коливання кута</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="387"/>
+        <location filename="../ui/brush_panel.py" line="388"/>
         <source>Roundness Jitter</source>
         <translation>Коливання форми</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="390"/>
+        <location filename="../ui/brush_panel.py" line="391"/>
         <source>Minimum Roundness</source>
         <translation>Мінімальна форма</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="394"/>
+        <location filename="../ui/brush_panel.py" line="395"/>
         <source>Scatter</source>
         <translation>Розсіювання</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="396"/>
+        <location filename="../ui/brush_panel.py" line="397"/>
         <source>Both Axes</source>
         <translation>Обидві осі</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="398"/>
+        <location filename="../ui/brush_panel.py" line="399"/>
         <source>Count</source>
         <translation>Лічильник</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="399"/>
+        <location filename="../ui/brush_panel.py" line="400"/>
         <source>Count Jitter</source>
         <translation>Коливання лічильника</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="402"/>
+        <location filename="../ui/brush_panel.py" line="403"/>
         <source>Foreground/Background Jitter</source>
         <translation>Коливання основного/фонового</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="404"/>
+        <location filename="../ui/brush_panel.py" line="405"/>
         <source>Hue Jitter</source>
         <translation>Коливання відтінку</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="405"/>
+        <location filename="../ui/brush_panel.py" line="406"/>
         <source>Saturation Jitter</source>
         <translation>Коливання насиченості</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="406"/>
+        <location filename="../ui/brush_panel.py" line="407"/>
         <source>Brightness Jitter</source>
         <translation>Коливання яскравості</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="407"/>
+        <location filename="../ui/brush_panel.py" line="408"/>
         <source>Purity</source>
         <translation>Чистота</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="410"/>
+        <location filename="../ui/brush_panel.py" line="411"/>
         <source>Opacity Jitter</source>
         <translation>Коливання непрозорості</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="412"/>
+        <location filename="../ui/brush_panel.py" line="413"/>
         <source>Flow Jitter</source>
         <translation>Коливання натиску</translation>
     </message>
@@ -986,17 +986,17 @@
 <context>
     <name>BrushPresets</name>
     <message>
-        <location filename="../core/brush_presets.py" line="25"/>
+        <location filename="../core/brush_presets.py" line="24"/>
         <source>Hard Round</source>
         <translation>Жорсткий круглий</translation>
     </message>
     <message>
-        <location filename="../core/brush_presets.py" line="26"/>
+        <location filename="../core/brush_presets.py" line="25"/>
         <source>Soft Round</source>
         <translation>М&apos;який круглий</translation>
     </message>
     <message>
-        <location filename="../core/brush_presets.py" line="27"/>
+        <location filename="../core/brush_presets.py" line="26"/>
         <source>Airbrush Soft Round</source>
         <translation>Аерограф м&apos;який круглий</translation>
     </message>
@@ -1004,119 +1004,119 @@
 <context>
     <name>BrushPresetsPanel</name>
     <message>
-        <location filename="../ui/brush_panel.py" line="558"/>
+        <location filename="../ui/brush_panel.py" line="559"/>
         <source>Size:</source>
         <translation>Розмір:</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="558"/>
+        <location filename="../ui/brush_panel.py" line="559"/>
         <source> px</source>
         <translation> пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="569"/>
+        <location filename="../ui/brush_panel.py" line="570"/>
         <source>Toggle the Brush panel</source>
         <translation>Показати палітру «Пензель»</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="574"/>
+        <location filename="../ui/brush_panel.py" line="575"/>
         <source>Create new brush</source>
         <translation>Створити новий пензель</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="579"/>
+        <location filename="../ui/brush_panel.py" line="580"/>
         <source>Delete brush</source>
         <translation>Видалити пензель</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="602"/>
+        <location filename="../ui/brush_panel.py" line="603"/>
         <source>New Brush Preset...</source>
         <translation>Новий набір пензля...</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="603"/>
-        <location filename="../ui/brush_panel.py" line="629"/>
+        <location filename="../ui/brush_panel.py" line="604"/>
+        <location filename="../ui/brush_panel.py" line="630"/>
         <source>Rename Brush...</source>
         <translation>Перейменувати пензель...</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="604"/>
-        <location filename="../ui/brush_panel.py" line="630"/>
+        <location filename="../ui/brush_panel.py" line="605"/>
+        <location filename="../ui/brush_panel.py" line="631"/>
         <source>Delete Brush</source>
         <translation>Видалити пензель</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="606"/>
+        <location filename="../ui/brush_panel.py" line="607"/>
         <source>Text Only</source>
         <translation>Лише текст</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="607"/>
+        <location filename="../ui/brush_panel.py" line="608"/>
         <source>Small Thumbnail</source>
         <translation>Малі мініатюри</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="608"/>
+        <location filename="../ui/brush_panel.py" line="609"/>
         <source>Large Thumbnail</source>
         <translation>Великі мініатюри</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="609"/>
+        <location filename="../ui/brush_panel.py" line="610"/>
         <source>Small List</source>
         <translation>Малий список</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="609"/>
+        <location filename="../ui/brush_panel.py" line="610"/>
         <source>Large List</source>
         <translation>Великий список</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="610"/>
+        <location filename="../ui/brush_panel.py" line="611"/>
         <source>Stroke Thumbnail</source>
         <translation>Мініатюра мазка</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="617"/>
+        <location filename="../ui/brush_panel.py" line="618"/>
         <source>Reset Brushes...</source>
         <translation>Відновити пензлі...</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="618"/>
+        <location filename="../ui/brush_panel.py" line="619"/>
         <source>Load Brushes...</source>
         <translation>Завантажити пензлі...</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="619"/>
+        <location filename="../ui/brush_panel.py" line="620"/>
         <source>Save Brushes...</source>
         <translation>Зберегти пензлі...</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="620"/>
+        <location filename="../ui/brush_panel.py" line="621"/>
         <source>Replace Brushes...</source>
         <translation>Замінити пензлі...</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="722"/>
+        <location filename="../ui/brush_panel.py" line="723"/>
         <source>Append</source>
         <translation>Додати</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="732"/>
+        <location filename="../ui/brush_panel.py" line="733"/>
         <source>Replace current brushes with the default brushes?</source>
         <translation>Замінити поточні пензлі стандартними?</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="737"/>
+        <location filename="../ui/brush_panel.py" line="738"/>
         <source>Load</source>
         <translation>Завантажити</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="741"/>
+        <location filename="../ui/brush_panel.py" line="742"/>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
     <message>
-        <location filename="../ui/brush_panel.py" line="754"/>
+        <location filename="../ui/brush_panel.py" line="755"/>
         <source>Could not load the brushes because the file is not compatible with this version of Photonux.</source>
         <translation>Не вдалося завантажити пензлі: файл несумісний з цією версією Photonux.</translation>
     </message>
@@ -1124,80 +1124,80 @@
 <context>
     <name>CanvasSizeDialog</name>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="291"/>
+        <location filename="../ui/image_size_dialog.py" line="292"/>
         <source>Foreground</source>
         <translation>Основний колір</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="292"/>
+        <location filename="../ui/image_size_dialog.py" line="293"/>
         <source>Background</source>
         <translation>Фоновий колір</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="293"/>
+        <location filename="../ui/image_size_dialog.py" line="294"/>
         <source>White</source>
         <translation>Білий</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="294"/>
+        <location filename="../ui/image_size_dialog.py" line="295"/>
         <source>Black</source>
         <translation>Чорний</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="295"/>
+        <location filename="../ui/image_size_dialog.py" line="296"/>
         <source>Gray</source>
         <translation>Сірий</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="296"/>
+        <location filename="../ui/image_size_dialog.py" line="297"/>
         <source>Other...</source>
         <translation>Інший...</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="306"/>
+        <location filename="../ui/image_size_dialog.py" line="307"/>
         <source>Canvas Size</source>
         <translation>Розмір полотна</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="315"/>
+        <location filename="../ui/image_size_dialog.py" line="316"/>
         <source>Current Size: %1</source>
         <translation>Поточний розмір: %1</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="323"/>
-        <location filename="../ui/image_size_dialog.py" line="352"/>
+        <location filename="../ui/image_size_dialog.py" line="324"/>
+        <location filename="../ui/image_size_dialog.py" line="353"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="325"/>
-        <location filename="../ui/image_size_dialog.py" line="355"/>
+        <location filename="../ui/image_size_dialog.py" line="326"/>
+        <location filename="../ui/image_size_dialog.py" line="356"/>
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="334"/>
+        <location filename="../ui/image_size_dialog.py" line="335"/>
         <source>Relative</source>
         <translation>Відносно</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="359"/>
+        <location filename="../ui/image_size_dialog.py" line="360"/>
         <source>Anchor:</source>
         <translation>Розташування:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="375"/>
+        <location filename="../ui/image_size_dialog.py" line="376"/>
         <source>Canvas extension color:</source>
         <translation>Колір розширення полотна:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="432"/>
-        <location filename="../ui/image_size_dialog.py" line="451"/>
+        <location filename="../ui/image_size_dialog.py" line="433"/>
+        <location filename="../ui/image_size_dialog.py" line="452"/>
         <source>New Size: %1</source>
         <translation>Новий розмір: %1</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="509"/>
+        <location filename="../ui/image_size_dialog.py" line="510"/>
         <source>The new canvas size is smaller than the current canvas size; some clipping will occur.</source>
         <translation>Новий розмір полотна менший за поточний; частину зображення буде обрізано.</translation>
     </message>
@@ -1588,27 +1588,27 @@
 <context>
     <name>Commands</name>
     <message>
-        <location filename="../core/commands.py" line="42"/>
+        <location filename="../core/commands.py" line="43"/>
         <source>Rotate Canvas 90° CW</source>
         <translation>Поворот 90° за год. стрілкою</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="43"/>
+        <location filename="../core/commands.py" line="44"/>
         <source>Rotate Canvas 90° CCW</source>
         <translation>Поворот 90° проти год. стрілки</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="44"/>
+        <location filename="../core/commands.py" line="45"/>
         <source>Rotate Canvas 180°</source>
         <translation>Поворот 180°</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="80"/>
+        <location filename="../core/commands.py" line="81"/>
         <source>Flip Canvas Horizontal</source>
         <translation>Віддзеркалити по горизонталі</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="81"/>
+        <location filename="../core/commands.py" line="82"/>
         <source>Flip Canvas Vertical</source>
         <translation>Віддзеркалити по вертикалі</translation>
     </message>
@@ -1792,46 +1792,46 @@
         <translation>Звести зображення</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="28"/>
+        <location filename="../ui/painting.py" line="29"/>
         <source>Brush Tool</source>
         <translation>Пензель</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="29"/>
+        <location filename="../ui/painting.py" line="30"/>
         <source>Pencil</source>
         <translation>Олівець</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="30"/>
+        <location filename="../ui/painting.py" line="31"/>
         <source>Eraser</source>
         <translation>Гумка</translation>
     </message>
     <message>
         <location filename="../core/clone.py" line="32"/>
-        <location filename="../ui/painting.py" line="31"/>
+        <location filename="../ui/painting.py" line="32"/>
         <source>Clone Stamp</source>
         <translation>Штамп</translation>
     </message>
     <message>
         <location filename="../core/heal.py" line="29"/>
-        <location filename="../ui/painting.py" line="32"/>
+        <location filename="../ui/painting.py" line="33"/>
         <source>Spot Healing Brush</source>
         <translation>Точковий відновлювальний пензель</translation>
     </message>
     <message>
         <location filename="../core/heal.py" line="28"/>
-        <location filename="../ui/painting.py" line="33"/>
+        <location filename="../ui/painting.py" line="34"/>
         <source>Healing Brush</source>
         <translation>Відновлювальний пензель</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="34"/>
+        <location filename="../ui/painting.py" line="35"/>
         <source>Paint Bucket</source>
         <translation>Заливка</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="54"/>
-        <location filename="../ui/selecting.py" line="32"/>
+        <location filename="../ui/painting.py" line="55"/>
+        <location filename="../ui/selecting.py" line="33"/>
         <source>Move Selection</source>
         <translation>Переміщення виділення</translation>
     </message>
@@ -1857,7 +1857,7 @@
     </message>
     <message>
         <location filename="../ui/main_window.py" line="608"/>
-        <location filename="../ui/selecting.py" line="31"/>
+        <location filename="../ui/selecting.py" line="32"/>
         <source>Deselect</source>
         <translation>Зняти виділення</translation>
     </message>
@@ -1917,33 +1917,33 @@
         <translation>Очистити</translation>
     </message>
     <message>
-        <location filename="../core/fill.py" line="169"/>
+        <location filename="../core/fill.py" line="168"/>
         <location filename="../ui/main_window.py" line="951"/>
         <source>Fill</source>
         <translation>Заливка</translation>
     </message>
     <message>
-        <location filename="../ui/selecting.py" line="26"/>
+        <location filename="../ui/selecting.py" line="27"/>
         <source>Rectangular Marquee</source>
         <translation>Прямокутне виділення</translation>
     </message>
     <message>
-        <location filename="../ui/selecting.py" line="27"/>
+        <location filename="../ui/selecting.py" line="28"/>
         <source>Elliptical Marquee</source>
         <translation>Овальне виділення</translation>
     </message>
     <message>
-        <location filename="../ui/selecting.py" line="28"/>
+        <location filename="../ui/selecting.py" line="29"/>
         <source>Lasso</source>
         <translation>Ласо</translation>
     </message>
     <message>
-        <location filename="../ui/selecting.py" line="29"/>
+        <location filename="../ui/selecting.py" line="30"/>
         <source>Polygonal Lasso</source>
         <translation>Багатокутне ласо</translation>
     </message>
     <message>
-        <location filename="../ui/selecting.py" line="30"/>
+        <location filename="../ui/selecting.py" line="31"/>
         <source>Magic Wand</source>
         <translation>Чарівна паличка</translation>
     </message>
@@ -2049,7 +2049,7 @@
         <translation>Автоколір</translation>
     </message>
     <message>
-        <location filename="../core/hue_sat.py" line="28"/>
+        <location filename="../core/hue_sat.py" line="29"/>
         <source>Hue/Saturation</source>
         <translation>Відтінок/насиченість</translation>
     </message>
@@ -2064,52 +2064,52 @@
         <translation>Розмір полотна</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="43"/>
+        <location filename="../core/adjust_layer.py" line="44"/>
         <source>New Brightness/Contrast Layer</source>
         <translation>Новий шар «Яскравість/контраст»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="44"/>
+        <location filename="../core/adjust_layer.py" line="45"/>
         <source>New Levels Layer</source>
         <translation>Новий шар «Рівні»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="45"/>
+        <location filename="../core/adjust_layer.py" line="46"/>
         <source>New Curves Layer</source>
         <translation>Новий шар «Криві»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="46"/>
+        <location filename="../core/adjust_layer.py" line="47"/>
         <source>New Hue/Saturation Layer</source>
         <translation>Новий шар «Відтінок/насиченість»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="47"/>
+        <location filename="../core/adjust_layer.py" line="48"/>
         <source>New Invert Layer</source>
         <translation>Новий шар «Інверсія»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="50"/>
+        <location filename="../core/adjust_layer.py" line="51"/>
         <source>Modify Brightness/Contrast Layer</source>
         <translation>Змінити шар «Яскравість/контраст»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="51"/>
+        <location filename="../core/adjust_layer.py" line="52"/>
         <source>Modify Levels Layer</source>
         <translation>Змінити шар «Рівні»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="52"/>
+        <location filename="../core/adjust_layer.py" line="53"/>
         <source>Modify Curves Layer</source>
         <translation>Змінити шар «Криві»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="53"/>
+        <location filename="../core/adjust_layer.py" line="54"/>
         <source>Modify Hue/Saturation Layer</source>
         <translation>Змінити шар «Відтінок/насиченість»</translation>
     </message>
     <message>
-        <location filename="../core/adjust_layer.py" line="54"/>
+        <location filename="../core/adjust_layer.py" line="55"/>
         <source>Modify Invert Layer</source>
         <translation>Змінити шар «Інверсія»</translation>
     </message>
@@ -2174,87 +2174,87 @@
         <translation>Додати шум</translation>
     </message>
     <message>
-        <location filename="../core/fade.py" line="20"/>
+        <location filename="../core/fade.py" line="21"/>
         <source>Fade %1</source>
         <translation>Ослабити: %1</translation>
     </message>
     <message>
-        <location filename="../core/fill.py" line="170"/>
+        <location filename="../core/fill.py" line="169"/>
         <source>Content-Aware Fill</source>
         <translation>Заливка з урахуванням вмісту</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="20"/>
+        <location filename="../core/style_commands.py" line="21"/>
         <source>Layer Style</source>
         <translation>Стиль шару</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="21"/>
+        <location filename="../core/style_commands.py" line="22"/>
         <source>Paste Layer Style</source>
         <translation>Вставити стиль шару</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="22"/>
+        <location filename="../core/style_commands.py" line="23"/>
         <source>Clear Layer Style</source>
         <translation>Очистити стиль шару</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="23"/>
+        <location filename="../core/style_commands.py" line="24"/>
         <source>Scale Effects</source>
         <translation>Масштабувати ефекти</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="24"/>
+        <location filename="../core/style_commands.py" line="25"/>
         <source>Apply Style</source>
         <translation>Застосувати стиль</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="25"/>
+        <location filename="../core/style_commands.py" line="26"/>
         <source>Show Effect</source>
         <translation>Показати ефект</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="26"/>
+        <location filename="../core/style_commands.py" line="27"/>
         <source>Hide Effect</source>
         <translation>Сховати ефект</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="27"/>
+        <location filename="../core/style_commands.py" line="28"/>
         <source>Show Layer Effects</source>
         <translation>Показати ефекти шару</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="28"/>
+        <location filename="../core/style_commands.py" line="29"/>
         <source>Hide Layer Effects</source>
         <translation>Сховати ефекти шару</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="29"/>
+        <location filename="../core/style_commands.py" line="30"/>
         <source>Show All Effects</source>
         <translation>Показати всі ефекти</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="30"/>
+        <location filename="../core/style_commands.py" line="31"/>
         <source>Hide All Effects</source>
         <translation>Сховати всі ефекти</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="31"/>
+        <location filename="../core/style_commands.py" line="32"/>
         <source>Global Light</source>
         <translation>Глобальне освітлення</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="32"/>
+        <location filename="../core/style_commands.py" line="33"/>
         <source>Create Layers</source>
         <translation>Створити шари</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="33"/>
+        <location filename="../core/style_commands.py" line="34"/>
         <source>Move Layer Style</source>
         <translation>Перемістити стиль шару</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="34"/>
+        <location filename="../core/style_commands.py" line="35"/>
         <source>Copy Layer Style</source>
         <translation>Копіювати стиль шару</translation>
     </message>
@@ -2323,62 +2323,62 @@
 <context>
     <name>Contours</name>
     <message>
-        <location filename="../core/contours.py" line="17"/>
+        <location filename="../core/contours.py" line="18"/>
         <source>Linear</source>
         <translation>Лінійний</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="18"/>
+        <location filename="../core/contours.py" line="19"/>
         <source>Cone</source>
         <translation>Конус</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="19"/>
+        <location filename="../core/contours.py" line="20"/>
         <source>Cone - Inverted</source>
         <translation>Конус — інвертований</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="21"/>
+        <location filename="../core/contours.py" line="22"/>
         <source>Gaussian</source>
         <translation>За Гаусом</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="23"/>
+        <location filename="../core/contours.py" line="24"/>
         <source>Half Round</source>
         <translation>Півколо</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="25"/>
+        <location filename="../core/contours.py" line="26"/>
         <source>Cove - Deep</source>
         <translation>Жолоб — глибокий</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="27"/>
+        <location filename="../core/contours.py" line="28"/>
         <source>Cove - Shallow</source>
         <translation>Жолоб — мілкий</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="29"/>
+        <location filename="../core/contours.py" line="30"/>
         <source>Ring</source>
         <translation>Кільце</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="31"/>
+        <location filename="../core/contours.py" line="32"/>
         <source>Ring - Double</source>
         <translation>Подвійне кільце</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="34"/>
+        <location filename="../core/contours.py" line="35"/>
         <source>Rolling Slope - Descending</source>
         <translation>Пологий спуск</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="36"/>
+        <location filename="../core/contours.py" line="37"/>
         <source>Rounded Steps</source>
         <translation>Заокруглені сходинки</translation>
     </message>
     <message>
-        <location filename="../core/contours.py" line="38"/>
+        <location filename="../core/contours.py" line="39"/>
         <source>Sawtooth</source>
         <translation>Пилка</translation>
     </message>
@@ -2474,102 +2474,102 @@
 <context>
     <name>CurvesDialog</name>
     <message>
-        <location filename="../ui/curves_dialog.py" line="61"/>
+        <location filename="../ui/curves_dialog.py" line="62"/>
         <source>Curves</source>
         <translation>Криві</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="79"/>
+        <location filename="../ui/curves_dialog.py" line="80"/>
         <source>Click and drag in image to modify the curve</source>
         <translation>Клацніть і потягніть по зображенню, щоб змінити криву</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="86"/>
+        <location filename="../ui/curves_dialog.py" line="87"/>
         <source>Edit points to modify the curve</source>
         <translation>Змінювати криву точками</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="91"/>
+        <location filename="../ui/curves_dialog.py" line="92"/>
         <source>Draw to modify the curve</source>
         <translation>Малювати криву</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="106"/>
+        <location filename="../ui/curves_dialog.py" line="107"/>
         <source>Show Clipping</source>
         <translation>Показати відсікання</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="111"/>
+        <location filename="../ui/curves_dialog.py" line="112"/>
         <source>Output:</source>
         <translation>Вихід:</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="113"/>
+        <location filename="../ui/curves_dialog.py" line="114"/>
         <source>Input:</source>
         <translation>Вхід:</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="127"/>
+        <location filename="../ui/curves_dialog.py" line="128"/>
         <source>Curve Display Options</source>
         <translation>Параметри відображення кривої</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="130"/>
+        <location filename="../ui/curves_dialog.py" line="131"/>
         <source>Light (0-255)</source>
         <translation>Світло (0-255)</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="131"/>
+        <location filename="../ui/curves_dialog.py" line="132"/>
         <source>Pigment/Ink %</source>
         <translation>Пігмент/фарба, %</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="137"/>
+        <location filename="../ui/curves_dialog.py" line="138"/>
         <source>Simple grid</source>
         <translation>Проста сітка</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="140"/>
+        <location filename="../ui/curves_dialog.py" line="141"/>
         <source>Detailed grid</source>
         <translation>Детальна сітка</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="143"/>
+        <location filename="../ui/curves_dialog.py" line="144"/>
         <source>Channel Overlays</source>
         <translation>Накладання каналів</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="144"/>
+        <location filename="../ui/curves_dialog.py" line="145"/>
         <source>Histogram</source>
         <translation>Гістограма</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="145"/>
+        <location filename="../ui/curves_dialog.py" line="146"/>
         <source>Baseline</source>
         <translation>Базова лінія</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="146"/>
+        <location filename="../ui/curves_dialog.py" line="147"/>
         <source>Intersection Line</source>
         <translation>Лінія перетину</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="154"/>
+        <location filename="../ui/curves_dialog.py" line="155"/>
         <source>Show Amount of:</source>
         <translation>Показати кількість:</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="159"/>
+        <location filename="../ui/curves_dialog.py" line="160"/>
         <source>Show:</source>
         <translation>Показати:</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="166"/>
+        <location filename="../ui/curves_dialog.py" line="167"/>
         <source>Smooth</source>
         <translation>Згладити</translation>
     </message>
     <message>
-        <location filename="../ui/curves_dialog.py" line="175"/>
+        <location filename="../ui/curves_dialog.py" line="176"/>
         <source>Channel:</source>
         <translation>Канал:</translation>
     </message>
@@ -3115,64 +3115,64 @@ Photonux працюватиме далі, але безпечніше зараз
 <context>
     <name>ImageSizeDialog</name>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="34"/>
+        <location filename="../ui/image_size_dialog.py" line="35"/>
         <source>%1K</source>
         <translation>%1 КБ</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="36"/>
+        <location filename="../ui/image_size_dialog.py" line="37"/>
         <source>%1M</source>
         <translation>%1 МБ</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="63"/>
+        <location filename="../ui/image_size_dialog.py" line="64"/>
         <source>Image Size</source>
         <translation>Розмір зображення</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="76"/>
-        <location filename="../ui/image_size_dialog.py" line="99"/>
+        <location filename="../ui/image_size_dialog.py" line="77"/>
+        <location filename="../ui/image_size_dialog.py" line="100"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="79"/>
-        <location filename="../ui/image_size_dialog.py" line="102"/>
+        <location filename="../ui/image_size_dialog.py" line="80"/>
+        <location filename="../ui/image_size_dialog.py" line="103"/>
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="85"/>
+        <location filename="../ui/image_size_dialog.py" line="86"/>
         <source>Document Size:</source>
         <translation>Розмір документа:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="105"/>
+        <location filename="../ui/image_size_dialog.py" line="106"/>
         <source>Resolution:</source>
         <translation>Роздільна здатність:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="111"/>
+        <location filename="../ui/image_size_dialog.py" line="112"/>
         <source>Scale Styles</source>
         <translation>Масштабувати стилі</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="114"/>
+        <location filename="../ui/image_size_dialog.py" line="115"/>
         <source>Constrain Proportions</source>
         <translation>Зберігати пропорції</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="117"/>
+        <location filename="../ui/image_size_dialog.py" line="118"/>
         <source>Resample Image:</source>
         <translation>Інтерполяція:</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="200"/>
+        <location filename="../ui/image_size_dialog.py" line="201"/>
         <source>Pixel Dimensions: %1</source>
         <translation>Розмірність у пікселях: %1</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="202"/>
+        <location filename="../ui/image_size_dialog.py" line="203"/>
         <source>Pixel Dimensions: %1 (was %2)</source>
         <translation>Розмірність у пікселях: %1 (було %2)</translation>
     </message>
@@ -3180,42 +3180,42 @@ Photonux працюватиме далі, але безпечніше зараз
 <context>
     <name>JpegDialog</name>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="15"/>
+        <location filename="../ui/jpeg_dialog.py" line="16"/>
         <source>Low</source>
         <translation>Низька</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="16"/>
+        <location filename="../ui/jpeg_dialog.py" line="17"/>
         <source>Medium</source>
         <translation>Середня</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="17"/>
+        <location filename="../ui/jpeg_dialog.py" line="18"/>
         <source>High</source>
         <translation>Висока</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="18"/>
+        <location filename="../ui/jpeg_dialog.py" line="19"/>
         <source>Maximum</source>
         <translation>Максимальна</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="33"/>
+        <location filename="../ui/jpeg_dialog.py" line="34"/>
         <source>JPEG Options</source>
         <translation>Параметри JPEG</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="48"/>
+        <location filename="../ui/jpeg_dialog.py" line="49"/>
         <source>Quality:</source>
         <translation>Якість:</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="54"/>
+        <location filename="../ui/jpeg_dialog.py" line="55"/>
         <source>smaller file</source>
         <translation>менший файл</translation>
     </message>
     <message>
-        <location filename="../ui/jpeg_dialog.py" line="56"/>
+        <location filename="../ui/jpeg_dialog.py" line="57"/>
         <source>larger file</source>
         <translation>більший файл</translation>
     </message>
@@ -3284,97 +3284,97 @@ Photonux працюватиме далі, але безпечніше зараз
 <context>
     <name>LayerStyle</name>
     <message>
-        <location filename="../core/layer_style.py" line="21"/>
+        <location filename="../core/layer_style.py" line="23"/>
         <source>Drop Shadow</source>
         <translation>Тінь</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="22"/>
+        <location filename="../core/layer_style.py" line="24"/>
         <source>Inner Shadow</source>
         <translation>Внутрішня тінь</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="23"/>
+        <location filename="../core/layer_style.py" line="25"/>
         <source>Outer Glow</source>
         <translation>Зовнішнє світіння</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="24"/>
+        <location filename="../core/layer_style.py" line="26"/>
         <source>Inner Glow</source>
         <translation>Внутрішнє світіння</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="25"/>
+        <location filename="../core/layer_style.py" line="27"/>
         <source>Bevel and Emboss</source>
         <translation>Тиснення</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="26"/>
+        <location filename="../core/layer_style.py" line="28"/>
         <source>Satin</source>
         <translation>Глянець</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="27"/>
+        <location filename="../core/layer_style.py" line="29"/>
         <source>Color Overlay</source>
         <translation>Накладання кольору</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="28"/>
+        <location filename="../core/layer_style.py" line="30"/>
         <source>Gradient Overlay</source>
         <translation>Накладання градієнта</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="29"/>
+        <location filename="../core/layer_style.py" line="31"/>
         <source>Pattern Overlay</source>
         <translation>Накладання візерунка</translation>
     </message>
     <message>
-        <location filename="../core/layer_style.py" line="30"/>
+        <location filename="../core/layer_style.py" line="32"/>
         <source>Stroke</source>
         <translation>Обведення</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="38"/>
+        <location filename="../core/style_commands.py" line="39"/>
         <source>%1&apos;s Drop Shadow</source>
         <translation>Тінь шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="39"/>
+        <location filename="../core/style_commands.py" line="40"/>
         <source>%1&apos;s Outer Glow</source>
         <translation>Зовнішнє світіння шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="40"/>
+        <location filename="../core/style_commands.py" line="41"/>
         <source>%1&apos;s Color Fill</source>
         <translation>Заливка кольором шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="41"/>
+        <location filename="../core/style_commands.py" line="42"/>
         <source>%1&apos;s Satin</source>
         <translation>Глянець шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="42"/>
+        <location filename="../core/style_commands.py" line="43"/>
         <source>%1&apos;s Inner Glow</source>
         <translation>Внутрішнє світіння шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="43"/>
+        <location filename="../core/style_commands.py" line="44"/>
         <source>%1&apos;s Inner Shadow</source>
         <translation>Внутрішня тінь шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="44"/>
+        <location filename="../core/style_commands.py" line="45"/>
         <source>%1&apos;s Inner Bevel Shadows</source>
         <translation>Тіні тиснення шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="45"/>
+        <location filename="../core/style_commands.py" line="46"/>
         <source>%1&apos;s Inner Bevel Highlights</source>
         <translation>Підсвічування тиснення шару «%1»</translation>
     </message>
     <message>
-        <location filename="../core/style_commands.py" line="46"/>
+        <location filename="../core/style_commands.py" line="47"/>
         <source>%1&apos;s Outer Stroke</source>
         <translation>Обведення шару «%1»</translation>
     </message>
@@ -3846,62 +3846,62 @@ Photonux працюватиме далі, але безпечніше зараз
 <context>
     <name>Layers</name>
     <message>
-        <location filename="../core/layer.py" line="11"/>
+        <location filename="../core/layer.py" line="13"/>
         <source>Background</source>
         <translation>Фон</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="12"/>
+        <location filename="../core/layer.py" line="14"/>
         <source>Layer %1</source>
         <translation>Шар %1</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="13"/>
+        <location filename="../core/layer.py" line="15"/>
         <source>%1 copy</source>
         <translation>%1 копія</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="224"/>
+        <location filename="../core/layer.py" line="226"/>
         <source>None</source>
         <translation>Немає</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="225"/>
+        <location filename="../core/layer.py" line="227"/>
         <source>Red</source>
         <translation>Червоний</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="226"/>
+        <location filename="../core/layer.py" line="228"/>
         <source>Orange</source>
         <translation>Помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="227"/>
+        <location filename="../core/layer.py" line="229"/>
         <source>Yellow</source>
         <translation>Жовтий</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="228"/>
+        <location filename="../core/layer.py" line="230"/>
         <source>Green</source>
         <translation>Зелений</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="229"/>
+        <location filename="../core/layer.py" line="231"/>
         <source>Blue</source>
         <translation>Синій</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="230"/>
+        <location filename="../core/layer.py" line="232"/>
         <source>Violet</source>
         <translation>Фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="231"/>
+        <location filename="../core/layer.py" line="233"/>
         <source>Gray</source>
         <translation>Сірий</translation>
     </message>
     <message>
-        <location filename="../core/groups.py" line="31"/>
+        <location filename="../core/groups.py" line="32"/>
         <source>Group %1</source>
         <translation>Група %1</translation>
     </message>
@@ -5794,27 +5794,27 @@ Save anyway?</source>
 <context>
     <name>Painting</name>
     <message>
-        <location filename="../ui/painting.py" line="38"/>
+        <location filename="../ui/painting.py" line="39"/>
         <source>Could not use the %1 because the layer is locked.</source>
         <translation>Не вдалося використати інструмент «%1»: шар заблоковано.</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="39"/>
+        <location filename="../ui/painting.py" line="40"/>
         <source>Could not use the %1 because the target layer is hidden.</source>
         <translation>Не вдалося використати інструмент «%1»: шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="41"/>
+        <location filename="../ui/painting.py" line="42"/>
         <source>Could not use the %1 because the content of the layer is not directly editable.</source>
         <translation>Не вдалося використати інструмент «%1»: вміст шару не можна редагувати безпосередньо.</translation>
     </message>
     <message>
-        <location filename="../ui/cloning.py" line="25"/>
+        <location filename="../ui/cloning.py" line="26"/>
         <source>Could not use the clone stamp because the area to clone has not been defined (Alt-click to define a source point).</source>
         <translation>Неможливо скористатися штампом: не задано ділянку для клонування (щоб задати точку джерела, клацніть з Alt).</translation>
     </message>
     <message>
-        <location filename="../ui/cloning.py" line="28"/>
+        <location filename="../ui/cloning.py" line="29"/>
         <source>Could not use the healing brush because the area to clone has not been defined (Alt-click to define a source point).</source>
         <translation>Неможливо скористатися відновлювальним пензлем: не задано ділянку для клонування (щоб задати точку джерела, клацніть з Alt).</translation>
     </message>
@@ -6302,67 +6302,67 @@ Save anyway?</source>
 <context>
     <name>Styles</name>
     <message>
-        <location filename="../core/style_library.py" line="18"/>
+        <location filename="../core/style_library.py" line="19"/>
         <source>Style %1</source>
         <translation>Стиль %1</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="48"/>
+        <location filename="../core/style_library.py" line="49"/>
         <source>Default Style (None)</source>
         <translation>Стиль за замовчуванням (немає)</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="49"/>
+        <location filename="../core/style_library.py" line="50"/>
         <source>Soft Shadow</source>
         <translation>М&apos;яка тінь</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="51"/>
+        <location filename="../core/style_library.py" line="52"/>
         <source>Hard Shadow</source>
         <translation>Різка тінь</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="53"/>
+        <location filename="../core/style_library.py" line="54"/>
         <source>Black Stroke</source>
         <translation>Чорне обведення</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="55"/>
+        <location filename="../core/style_library.py" line="56"/>
         <source>White Stroke with Shadow</source>
         <translation>Біле обведення з тінню</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="58"/>
+        <location filename="../core/style_library.py" line="59"/>
         <source>Outline Only</source>
         <translation>Лише контур</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="61"/>
+        <location filename="../core/style_library.py" line="62"/>
         <source>Warm Glow</source>
         <translation>Тепле світіння</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="63"/>
+        <location filename="../core/style_library.py" line="64"/>
         <source>Blue Glow</source>
         <translation>Синє світіння</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="66"/>
+        <location filename="../core/style_library.py" line="67"/>
         <source>Soft Bevel</source>
         <translation>М&apos;який скіс</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="68"/>
+        <location filename="../core/style_library.py" line="69"/>
         <source>Pressed Button</source>
         <translation>Натиснута кнопка</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="71"/>
+        <location filename="../core/style_library.py" line="72"/>
         <source>Emboss</source>
         <translation>Тиснення</translation>
     </message>
     <message>
-        <location filename="../core/style_library.py" line="73"/>
+        <location filename="../core/style_library.py" line="74"/>
         <source>Satin Gloss</source>
         <translation>Глянцевий блиск</translation>
     </message>
@@ -6457,387 +6457,387 @@ Save anyway?</source>
 <context>
     <name>Swatches</name>
     <message>
-        <location filename="../core/swatches.py" line="29"/>
+        <location filename="../core/swatches.py" line="28"/>
         <source>RGB Red</source>
         <translation>Червоний RGB</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="30"/>
+        <location filename="../core/swatches.py" line="29"/>
         <source>RGB Yellow</source>
         <translation>Жовтий RGB</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="31"/>
+        <location filename="../core/swatches.py" line="30"/>
         <source>RGB Green</source>
         <translation>Зелений RGB</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="32"/>
+        <location filename="../core/swatches.py" line="31"/>
         <source>RGB Cyan</source>
         <translation>Блакитний RGB</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="33"/>
+        <location filename="../core/swatches.py" line="32"/>
         <source>RGB Blue</source>
         <translation>Синій RGB</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="34"/>
+        <location filename="../core/swatches.py" line="33"/>
         <source>RGB Magenta</source>
         <translation>Пурпуровий RGB</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="37"/>
+        <location filename="../core/swatches.py" line="36"/>
         <source>White</source>
         <translation>Білий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="38"/>
+        <location filename="../core/swatches.py" line="37"/>
         <source>10% Gray</source>
         <translation>Сірий 10%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="39"/>
+        <location filename="../core/swatches.py" line="38"/>
         <source>20% Gray</source>
         <translation>Сірий 20%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="40"/>
+        <location filename="../core/swatches.py" line="39"/>
         <source>30% Gray</source>
         <translation>Сірий 30%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="41"/>
+        <location filename="../core/swatches.py" line="40"/>
         <source>40% Gray</source>
         <translation>Сірий 40%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="42"/>
+        <location filename="../core/swatches.py" line="41"/>
         <source>50% Gray</source>
         <translation>Сірий 50%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="43"/>
+        <location filename="../core/swatches.py" line="42"/>
         <source>60% Gray</source>
         <translation>Сірий 60%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="44"/>
+        <location filename="../core/swatches.py" line="43"/>
         <source>70% Gray</source>
         <translation>Сірий 70%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="45"/>
+        <location filename="../core/swatches.py" line="44"/>
         <source>80% Gray</source>
         <translation>Сірий 80%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="46"/>
+        <location filename="../core/swatches.py" line="45"/>
         <source>90% Gray</source>
         <translation>Сірий 90%</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="47"/>
+        <location filename="../core/swatches.py" line="46"/>
         <source>Black</source>
         <translation>Чорний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="52"/>
+        <location filename="../core/swatches.py" line="51"/>
         <source>Pure Red</source>
         <translation>Чистий червоний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="52"/>
+        <location filename="../core/swatches.py" line="51"/>
         <source>Pure Orange</source>
         <translation>Чистий помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="53"/>
+        <location filename="../core/swatches.py" line="52"/>
         <source>Pure Yellow</source>
         <translation>Чистий жовтий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="54"/>
+        <location filename="../core/swatches.py" line="53"/>
         <source>Pure Yellow Green</source>
         <translation>Чистий жовто-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="55"/>
+        <location filename="../core/swatches.py" line="54"/>
         <source>Pure Green</source>
         <translation>Чистий зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="56"/>
+        <location filename="../core/swatches.py" line="55"/>
         <source>Pure Spring Green</source>
         <translation>Чистий весняно-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="57"/>
+        <location filename="../core/swatches.py" line="56"/>
         <source>Pure Cyan</source>
         <translation>Чистий блакитний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="57"/>
+        <location filename="../core/swatches.py" line="56"/>
         <source>Pure Azure</source>
         <translation>Чистий лазуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="58"/>
+        <location filename="../core/swatches.py" line="57"/>
         <source>Pure Blue</source>
         <translation>Чистий синій</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="58"/>
+        <location filename="../core/swatches.py" line="57"/>
         <source>Pure Violet</source>
         <translation>Чистий фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="59"/>
+        <location filename="../core/swatches.py" line="58"/>
         <source>Pure Magenta</source>
         <translation>Чистий пурпуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="59"/>
+        <location filename="../core/swatches.py" line="58"/>
         <source>Pure Rose</source>
         <translation>Чистий рожевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="62"/>
+        <location filename="../core/swatches.py" line="61"/>
         <source>Light Red</source>
         <translation>Світлий червоний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="62"/>
+        <location filename="../core/swatches.py" line="61"/>
         <source>Light Orange</source>
         <translation>Світлий помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="63"/>
+        <location filename="../core/swatches.py" line="62"/>
         <source>Light Yellow</source>
         <translation>Світлий жовтий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="64"/>
+        <location filename="../core/swatches.py" line="63"/>
         <source>Light Yellow Green</source>
         <translation>Світлий жовто-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="65"/>
+        <location filename="../core/swatches.py" line="64"/>
         <source>Light Green</source>
         <translation>Світлий зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="66"/>
+        <location filename="../core/swatches.py" line="65"/>
         <source>Light Spring Green</source>
         <translation>Світлий весняно-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="67"/>
+        <location filename="../core/swatches.py" line="66"/>
         <source>Light Cyan</source>
         <translation>Світлий блакитний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="67"/>
+        <location filename="../core/swatches.py" line="66"/>
         <source>Light Azure</source>
         <translation>Світлий лазуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="68"/>
+        <location filename="../core/swatches.py" line="67"/>
         <source>Light Blue</source>
         <translation>Світлий синій</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="69"/>
+        <location filename="../core/swatches.py" line="68"/>
         <source>Light Violet</source>
         <translation>Світлий фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="70"/>
+        <location filename="../core/swatches.py" line="69"/>
         <source>Light Magenta</source>
         <translation>Світлий пурпуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="71"/>
+        <location filename="../core/swatches.py" line="70"/>
         <source>Light Rose</source>
         <translation>Світлий рожевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="74"/>
+        <location filename="../core/swatches.py" line="73"/>
         <source>Dark Red</source>
         <translation>Темний червоний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="74"/>
+        <location filename="../core/swatches.py" line="73"/>
         <source>Dark Orange</source>
         <translation>Темний помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="75"/>
+        <location filename="../core/swatches.py" line="74"/>
         <source>Dark Yellow</source>
         <translation>Темний жовтий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="76"/>
+        <location filename="../core/swatches.py" line="75"/>
         <source>Dark Yellow Green</source>
         <translation>Темний жовто-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="77"/>
+        <location filename="../core/swatches.py" line="76"/>
         <source>Dark Green</source>
         <translation>Темний зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="78"/>
+        <location filename="../core/swatches.py" line="77"/>
         <source>Dark Spring Green</source>
         <translation>Темний весняно-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="79"/>
+        <location filename="../core/swatches.py" line="78"/>
         <source>Dark Cyan</source>
         <translation>Темний блакитний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="79"/>
+        <location filename="../core/swatches.py" line="78"/>
         <source>Dark Azure</source>
         <translation>Темний лазуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="80"/>
+        <location filename="../core/swatches.py" line="79"/>
         <source>Dark Blue</source>
         <translation>Темний синій</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="80"/>
+        <location filename="../core/swatches.py" line="79"/>
         <source>Dark Violet</source>
         <translation>Темний фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="81"/>
+        <location filename="../core/swatches.py" line="80"/>
         <source>Dark Magenta</source>
         <translation>Темний пурпуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="81"/>
+        <location filename="../core/swatches.py" line="80"/>
         <source>Dark Rose</source>
         <translation>Темний рожевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="84"/>
+        <location filename="../core/swatches.py" line="83"/>
         <source>Darker Red</source>
         <translation>Темніший червоний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="85"/>
+        <location filename="../core/swatches.py" line="84"/>
         <source>Darker Orange</source>
         <translation>Темніший помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="86"/>
+        <location filename="../core/swatches.py" line="85"/>
         <source>Darker Yellow</source>
         <translation>Темніший жовтий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="87"/>
+        <location filename="../core/swatches.py" line="86"/>
         <source>Darker Yellow Green</source>
         <translation>Темніший жовто-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="88"/>
+        <location filename="../core/swatches.py" line="87"/>
         <source>Darker Green</source>
         <translation>Темніший зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="89"/>
+        <location filename="../core/swatches.py" line="88"/>
         <source>Darker Spring Green</source>
         <translation>Темніший весняно-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="90"/>
+        <location filename="../core/swatches.py" line="89"/>
         <source>Darker Cyan</source>
         <translation>Темніший блакитний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="91"/>
+        <location filename="../core/swatches.py" line="90"/>
         <source>Darker Azure</source>
         <translation>Темніший лазуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="92"/>
+        <location filename="../core/swatches.py" line="91"/>
         <source>Darker Blue</source>
         <translation>Темніший синій</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="93"/>
+        <location filename="../core/swatches.py" line="92"/>
         <source>Darker Violet</source>
         <translation>Темніший фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="94"/>
+        <location filename="../core/swatches.py" line="93"/>
         <source>Darker Magenta</source>
         <translation>Темніший пурпуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="95"/>
+        <location filename="../core/swatches.py" line="94"/>
         <source>Darker Rose</source>
         <translation>Темніший рожевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="98"/>
+        <location filename="../core/swatches.py" line="97"/>
         <source>Pastel Red</source>
         <translation>Пастельний червоний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="99"/>
+        <location filename="../core/swatches.py" line="98"/>
         <source>Pastel Orange</source>
         <translation>Пастельний помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="100"/>
+        <location filename="../core/swatches.py" line="99"/>
         <source>Pastel Yellow</source>
         <translation>Пастельний жовтий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="101"/>
+        <location filename="../core/swatches.py" line="100"/>
         <source>Pastel Yellow Green</source>
         <translation>Пастельний жовто-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="102"/>
+        <location filename="../core/swatches.py" line="101"/>
         <source>Pastel Green</source>
         <translation>Пастельний зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="103"/>
+        <location filename="../core/swatches.py" line="102"/>
         <source>Pastel Spring Green</source>
         <translation>Пастельний весняно-зелений</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="104"/>
+        <location filename="../core/swatches.py" line="103"/>
         <source>Pastel Cyan</source>
         <translation>Пастельний блакитний</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="105"/>
+        <location filename="../core/swatches.py" line="104"/>
         <source>Pastel Azure</source>
         <translation>Пастельний лазуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="106"/>
+        <location filename="../core/swatches.py" line="105"/>
         <source>Pastel Blue</source>
         <translation>Пастельний синій</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="107"/>
+        <location filename="../core/swatches.py" line="106"/>
         <source>Pastel Violet</source>
         <translation>Пастельний фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="108"/>
+        <location filename="../core/swatches.py" line="107"/>
         <source>Pastel Magenta</source>
         <translation>Пастельний пурпуровий</translation>
     </message>
     <message>
-        <location filename="../core/swatches.py" line="109"/>
+        <location filename="../core/swatches.py" line="108"/>
         <source>Pastel Rose</source>
         <translation>Пастельний рожевий</translation>
     </message>
@@ -7180,47 +7180,47 @@ Save anyway?</source>
 <context>
     <name>Units</name>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="18"/>
+        <location filename="../ui/image_size_dialog.py" line="19"/>
         <source>percent</source>
         <translation>відсотки</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="19"/>
+        <location filename="../ui/image_size_dialog.py" line="20"/>
         <source>pixels</source>
         <translation>пікселі</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="20"/>
+        <location filename="../ui/image_size_dialog.py" line="21"/>
         <source>inches</source>
         <translation>дюйми</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="21"/>
+        <location filename="../ui/image_size_dialog.py" line="22"/>
         <source>cm</source>
         <translation>см</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="22"/>
+        <location filename="../ui/image_size_dialog.py" line="23"/>
         <source>mm</source>
         <translation>мм</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="23"/>
+        <location filename="../ui/image_size_dialog.py" line="24"/>
         <source>points</source>
         <translation>пункти</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="24"/>
+        <location filename="../ui/image_size_dialog.py" line="25"/>
         <source>picas</source>
         <translation>піки</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="26"/>
+        <location filename="../ui/image_size_dialog.py" line="27"/>
         <source>pixels/inch</source>
         <translation>пікселі/дюйм</translation>
     </message>
     <message>
-        <location filename="../ui/image_size_dialog.py" line="27"/>
+        <location filename="../ui/image_size_dialog.py" line="28"/>
         <source>pixels/cm</source>
         <translation>пікселі/см</translation>
     </message>

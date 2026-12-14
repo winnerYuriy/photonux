@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, Qt, QTimer
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import retouch as rt
 from photonux.core.brush import Stroke
 from photonux.core.fill import fill

@@ -25,8 +25,7 @@ Alt+клік — показати саму маску, Shift+клік — вим
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import (QT_TRANSLATE_NOOP, QCoreApplication, QItemSelectionModel, QSize,
-                            Qt, Signal)
+from PySide6.QtCore import QCoreApplication, QItemSelectionModel, QSize, Qt, Signal
 from functools import lru_cache
 
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
@@ -35,6 +34,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem, QMenu, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import group_commands as gc
 from photonux.core import groups as gr
 from photonux.core import layer_commands as lc

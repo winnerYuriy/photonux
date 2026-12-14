@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 import os
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.adjust import _target_rect, blend_selected
 from photonux.core.commands import PatchCommand
 from photonux.core.document import Document

@@ -26,8 +26,8 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.blend import blend_rgb
 from photonux.core.brush import BrushSettings, Stroke, _dab_shape
 from photonux.core.document import Document

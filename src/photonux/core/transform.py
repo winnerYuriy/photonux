@@ -12,8 +12,8 @@ import math
 
 import numpy as np
 from PIL import Image
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import PatchCommand
 from photonux.core.move import MoveCommand, Mover, over_uint8
 from photonux.core.selection import Selection

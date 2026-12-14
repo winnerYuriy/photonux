@@ -23,7 +23,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
+
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 HUE_SAT_NAME = QT_TRANSLATE_NOOP("Commands", "Hue/Saturation")
 

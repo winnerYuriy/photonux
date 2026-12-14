@@ -11,8 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.adjust import PixelCommand
 from photonux.core.blend import blend_rgb
 from photonux.core.commands import Command, PatchCommand

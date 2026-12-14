@@ -5,8 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import (QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt,
-                            QTimer)
+from PySide6.QtCore import QCoreApplication, QMimeData, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux import __version__
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import adjust as aj
 from photonux.core.availability import EditorState, action_states, undo_label
 from photonux.core import adjust_layer as al

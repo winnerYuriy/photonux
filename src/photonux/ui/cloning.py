@@ -13,9 +13,10 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QPointF, QRectF
+from PySide6.QtCore import QCoreApplication, QPointF, QRectF
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTransform
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.clone import SAMPLE_CURRENT, SAMPLE_CURRENT_BELOW, CloneStroke, \
     gray_image, sample_image
 from photonux.core.compositor import composite_list, doc_light

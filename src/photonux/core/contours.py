@@ -8,8 +8,9 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.adjust import curve_values
 
 # Набір контурів: ключ, назва (контекст "Contours"), точки кривої

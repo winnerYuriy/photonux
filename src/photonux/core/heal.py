@@ -17,8 +17,8 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.brush import BrushSettings, Stroke
 from photonux.core.clone import CloneSource, CloneStroke
 from photonux.core.commands import PatchCommand
