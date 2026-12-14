@@ -8,17 +8,19 @@ on:
     types: [published]
   workflow_dispatch:
 
+# Токен лише для читання: збірка запускає сторонній код (pip, appimagetool).
+# Писати у випуск може тільки завдання publish наприкінці.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     # Старіша Ubuntu — щоб AppImage працював і на старіших, і на нових дистрибутивах
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
 
@@ -63,21 +65,14 @@ jobs:
       - name: Збірка RPM (з тієї ж теки, що й AppImage)
         run: scripts/build_rpm.sh --reuse
 
-      - name: Прикріпити AppImage до випуску
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/*.AppImage --clobber
-
-      - name: Зберегти AppImage як артефакт (ручний запуск)
-        if: github.event_name != 'release'
-        uses: actions/upload-artifact@v4
+      - name: Зберегти AppImage як артефакт
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: Photonux-AppImage
           path: dist/*.AppImage
 
       - name: Зберегти RPM як артефакт
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: Photonux-RPM
           path: dist/*.rpm
@@ -88,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:45
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: Photonux-RPM
 
@@ -128,16 +123,20 @@ jobs:
           test ! -e /opt/photonux
           test ! -e /usr/bin/photonux
 
-  attach-rpm:
+  # Публікація у випуск: єдине завдання з правом запису, без встановлення й збірки
+  publish:
     needs: rpm-fedora
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
-          name: Photonux-RPM
+          pattern: Photonux-*
+          merge-multiple: true
 
-      - name: Прикріпити RPM до випуску
+      - name: Прикріпити AppImage і RPM до випуску
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" photonux-*.rpm --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$GITHUB_REF_NAME" Photonux-*.AppImage photonux-*.rpm --clobber --repo "$GITHUB_REPOSITORY"
