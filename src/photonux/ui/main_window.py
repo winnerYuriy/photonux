@@ -51,6 +51,7 @@ from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
 from photonux.io import images, open_file, pnx, psd, save_file
 
+from photonux.ui.background import run_in_background
 from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
@@ -441,6 +442,7 @@ def tr(text: str) -> str:
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        self._busy = False   # іде робота з файлом у фоновому потоці (див. _in_background)
         self.setObjectName("main_window")
         self.setWindowTitle("Photonux")
         self.setWindowIcon(app_icon())
@@ -909,8 +911,8 @@ class MainWindow(QMainWindow):
                 self.tabs.setCurrentIndex(i)
                 return
         try:
-            with busy_cursor():
-                document = open_file(path)
+            document = self._in_background(self.tr("Opening “%1”…").replace("%1", path.name),
+                                           open_file, path)
         except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
             self.show_error(self.tr("Could not open “%1”:\n%2")
                             .replace("%1", path.name).replace("%2", str(error)))
@@ -1044,8 +1046,8 @@ class MainWindow(QMainWindow):
                 return False
             maximize = asked
         try:
-            with busy_cursor():
-                save_file(canvas.document, path, quality, maximize)
+            self._in_background(self.tr("Saving “%1”…").replace("%1", path.name),
+                                save_file, canvas.document, path, quality, maximize)
         except Exception as error:
             self.show_error(self.tr("Could not save “%1”:\n%2")
                             .replace("%1", path.name).replace("%2", str(error)))
@@ -2622,7 +2624,18 @@ class MainWindow(QMainWindow):
         self.toolbox_widget.set_columns(1)
         self._default_dock_sizes()
 
+    def _in_background(self, label: str, func, *args):
+        """Довга робота з файлом у фоновому потоці; вікно тим часом не зависає."""
+        self._busy = True
+        try:
+            return run_in_background(self, label, func, *args)
+        finally:
+            self._busy = False
+
     def closeEvent(self, event) -> None:  # noqa: N802
+        if self._busy:   # файл саме пишеться — закривати не можна
+            event.ignore()
+            return
         # Спершу питаємо про незбережені документи; «Скасувати» зупиняє вихід
         for i in reversed(range(self.tabs.count())):
             if not self._close_tab(i):
