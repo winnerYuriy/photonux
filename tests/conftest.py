@@ -17,8 +17,9 @@ def _ukrainian(qapp):
 
 
 @pytest.fixture(autouse=True)
-def isolated_settings(tmp_path):
-    """Кожен тест має власні налаштування, щоб не чіпати справжні."""
+def isolated_settings(tmp_path, monkeypatch):
+    """Кожен тест має власні налаштування й дані (автозбереження), щоб не чіпати справжні."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     QCoreApplication.setOrganizationName("PhotonuxTests")
     QCoreApplication.setApplicationName("PhotonuxTests")
     QSettings.setDefaultFormat(QSettings.IniFormat)
