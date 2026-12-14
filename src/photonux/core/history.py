@@ -1,33 +1,51 @@
 """Історія змін документа (палітра «Історія»).
 
 Перший рядок — знімок стану при відкритті/створенні (повна копія),
-далі — кроки (дії). Зберігається не більше limit кроків; найстаріші
-відкидаються, але знімок лишається, тож до початкового стану можна
-повернутися завжди.
+далі — кроки (дії). Зберігається не більше limit кроків і не більше
+memory_limit байтів у кроках; найстаріші відкидаються, але знімок лишається,
+тож до початкового стану можна повернутися завжди.
 """
 
 from __future__ import annotations
 
+import os
 from typing import Callable
-
 
 from photonux.core.commands import Command
 from photonux.core.document import Document
 
 DEFAULT_LIMIT = 20  # як у CS5 за замовчуванням
 
+MIN_MEMORY_LIMIT = 512 * 2**20
+MAX_MEMORY_LIMIT = 4 * 2**30
+
+
+def default_memory_limit() -> int:
+    """Скільки пам'яті можуть займати кроки історії: чверть оперативної, від 512 МБ до 4 ГБ.
+
+    Фільтр на великому шарі тримає повні «до» і «після», тож 20 кроків на 8K
+    займали понад 5 ГБ. Межа в байтах не дає історії вичерпати пам'ять.
+    """
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, ValueError, OSError):
+        total = 4 * 2**30
+    return max(MIN_MEMORY_LIMIT, min(MAX_MEMORY_LIMIT, total // 4))
+
 
 class History:
-    def __init__(self, doc: Document, snapshot_name: str, limit: int = DEFAULT_LIMIT) -> None:
+    def __init__(self, doc: Document, snapshot_name: str, limit: int = DEFAULT_LIMIT,
+                 memory_limit: int | None = None) -> None:
         self.doc = doc
         self.snapshot_name = snapshot_name
         self.limit = limit
+        self.memory_limit = default_memory_limit() if memory_limit is None else memory_limit
         self.steps: list[Command] = []
         # position: 0 — стан знімка, N — після N-го кроку
         self.position = 0
         self._snapshot = self._copy_state()
         # Стан перед першим збереженим кроком (змінюється, коли старі кроки відкидаються)
-        self._base = None
+        self._base: tuple | None = None
         self._saved_position: int | None = 0
         self._toggled = False
         self._listeners: list[Callable[[], None]] = []
@@ -90,22 +108,48 @@ class History:
         del self.steps[self.position:]
         self.steps.append(command)
         self.position += 1
-        if len(self.steps) > self.limit:
+        while len(self.steps) > self.limit:
+            self._drop_oldest()
+        # Останній крок лишається завжди, навіть якщо він сам більший за межу
+        while len(self.steps) > 1 and self.steps_memory_bytes() > self.memory_limit:
             self._drop_oldest()
         self._toggled = False
         self._notify()
 
     def _drop_oldest(self) -> None:
-        """Відкинути найстаріший крок, запам'ятавши стан після нього («база»)."""
+        """Відкинути найстаріший крок, запам'ятавши стан після нього («база»).
+
+        База — власні копії історії, тож крок застосовується до неї на місці:
+        копіюються лише шари, які крок приніс ззовні, а не всі шари документа.
+        """
         oldest = self.steps.pop(0)
-        temp = Document("", 0, 0)
-        self._put_state(temp, self._base if self._base is not None else self._snapshot)
+        if self._base is None:
+            self._base = self._copy_of(self._snapshot)
+        layers, width, height, active, selection, quick, light = self._base
+        temp = Document("", width, height)
+        temp.layers = list(layers)
+        temp.active, temp.selection, temp.quick_mask = active, selection, quick
+        temp.global_angle, temp.global_altitude = light
         oldest.do(temp)
-        self._base = (temp.layers, temp.width, temp.height, temp.active, temp.selection,
-                      temp.quick_mask, (temp.global_angle, temp.global_altitude))
+        owned = {id(layer) for layer in layers}   # layers тримає їх живими: id не повториться
+        temp_layers = [layer if id(layer) in owned else layer.copy(sparse=True)
+                       for layer in temp.layers]
+        temp_quick = temp.quick_mask
+        if temp_quick is not None and temp_quick is not quick:
+            temp_quick = temp_quick.copy()
+        self._base = (temp_layers, temp.width, temp.height, temp.active, temp.selection,
+                      temp_quick, (temp.global_angle, temp.global_altitude))
         self.position -= 1
         if self._saved_position is not None:
             self._saved_position = self._saved_position - 1 if self._saved_position > 0 else None
+
+    @staticmethod
+    def _copy_of(state) -> tuple:
+        layers, width, height, active, selection, quick = state[:6]
+        light = state[6] if len(state) > 6 else (Document("", 0, 0).global_angle,
+                                                 Document("", 0, 0).global_altitude)
+        return ([layer.copy(sparse=True) for layer in layers], width, height, active,
+                selection, quick.copy() if quick is not None else None, light)
 
     def can_undo(self) -> bool:
         return self.position > 0

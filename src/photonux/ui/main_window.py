@@ -95,6 +95,7 @@ class MainWindow(FilesMixin, QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self._busy = False   # іде робота з файлом у фоновому потоці (див. _in_background)
+        self._flat_copy: Path | None = None   # останнє збереження було копією без шарів
         self.autosaver = Autosaver(self)
         self.setObjectName("main_window")
         self.setWindowTitle("Photonux")
