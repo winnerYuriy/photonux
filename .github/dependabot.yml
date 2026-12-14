@@ -1,0 +1,15 @@
+# Dependabot щотижня пропонує PR з новими версіями закріплених залежностей
+# (requirements/*.txt разом із хешами) і дій GitHub Actions у workflows.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/requirements"
+    schedule:
+      interval: "weekly"
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

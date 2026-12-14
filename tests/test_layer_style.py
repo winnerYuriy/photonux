@@ -6,7 +6,7 @@ import pytest
 
 from photonux.core import groups as gr
 from photonux.core.compositor import composite, composite_list
-from photonux.core.document import Background, Document
+from photonux.core.document import Document
 from photonux.core.layer import Layer
 from photonux.core.layer_style import EFFECT_KEYS, LayerStyle, style_active
 from photonux.core.render import TileRenderer

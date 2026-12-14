@@ -10,7 +10,7 @@ from photonux.core.layer_commands import MergeDownCommand, SetLayerPropsCommand
 from photonux.core.layer_style import LayerStyle
 from photonux.io import pnx
 
-from test_layer_style import make_doc, rgb, square_layer, with_effect, W, H
+from test_layer_style import make_doc, rgb, square_layer, with_effect
 
 
 def styled_doc():

@@ -350,14 +350,14 @@ def curves_set_black(curves: Curves, sample, target=(0, 0, 0)) -> None:
     for i, c in enumerate(("r", "g", "b")):
         s = int(sample[i])
         curves.pencil[c] = None
-        curves.points[c] = _replace_point(curves.points[c], s, target[i], lambda px: px > s)
+        curves.points[c] = _replace_point(curves.points[c], s, target[i], lambda px, s=s: px > s)
 
 
 def curves_set_white(curves: Curves, sample, target=(255, 255, 255)) -> None:
     for i, c in enumerate(("r", "g", "b")):
         s = int(sample[i])
         curves.pencil[c] = None
-        curves.points[c] = _replace_point(curves.points[c], s, target[i], lambda px: px < s)
+        curves.points[c] = _replace_point(curves.points[c], s, target[i], lambda px, s=s: px < s)
 
 
 def curves_set_gray(curves: Curves, sample) -> None:

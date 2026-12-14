@@ -1,13 +1,11 @@
 """Пункти меню вмикаються й вимикаються за станом, як у CS5."""
 
-import numpy as np
 from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from photonux.core.availability import EditorState, action_states
-from photonux.core.selection import Selection
 
 from test_painting_ui import new_canvas
 

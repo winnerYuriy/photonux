@@ -1,7 +1,7 @@
 """Генерація космічного фону для банера Photonux (NumPy + Pillow)."""
 import sys
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 W, H = 1672, 941
 PAL = np.array([[0x5b,0x8d,0xef],[0x4f,0xc3,0xf7],[0x66,0xd9,0xa6],

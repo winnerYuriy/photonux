@@ -1,7 +1,6 @@
 """Тести шарів: шар «Фон», зведення з режимами, дії з шарами та їх скасування."""
 
 import numpy as np
-import pytest
 
 from photonux.core import layer_commands as lc
 from photonux.core.compositor import composite
