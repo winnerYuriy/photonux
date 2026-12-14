@@ -158,3 +158,18 @@ def test_redo_from_snapshot_after_steps_dropped():
     assert (doc.layers[0].pixels == expected.layers[0].pixels).all()
     h.undo()
     assert doc.size() == (3, 2) and corner(doc) == RED
+
+
+def test_global_light_survives_dropped_steps():
+    """Знахідка 6 аудиту: «база» історії пам'ятає глобальне освітлення."""
+    from photonux.core.layer_commands import NewLayerCommand
+    from photonux.core.style_commands import GlobalLightCommand
+    doc = Document.new("z", 20, 20, "white", 72)
+    history = History(doc, "Open", limit=2)
+    history.push(GlobalLightCommand(30, 10))
+    history.push(NewLayerCommand())
+    history.push(NewLayerCommand())        # найстаріший крок (світло) відкинуто
+    assert doc.global_angle == 30
+    history.jump_to(0)
+    history.jump_to(2)
+    assert (doc.global_angle, doc.global_altitude) == (30, 10)

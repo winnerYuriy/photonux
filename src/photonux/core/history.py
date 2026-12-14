@@ -58,7 +58,7 @@ class History:
 
     # --- копії стану ------------------------------------------------------
 
-    def _copy_state(self) -> tuple[list[Layer], int, int, int]:
+    def _copy_state(self) -> tuple:
         doc = self.doc
         quick = doc.quick_mask.copy() if doc.quick_mask is not None else None
         return ([layer.copy() for layer in doc.layers], doc.width, doc.height, doc.active,
@@ -103,7 +103,7 @@ class History:
         self._put_state(temp, self._base if self._base is not None else self._snapshot)
         oldest.do(temp)
         self._base = (temp.layers, temp.width, temp.height, temp.active, temp.selection,
-                      temp.quick_mask)
+                      temp.quick_mask, (temp.global_angle, temp.global_altitude))
         self.position -= 1
         if self._saved_position is not None:
             self._saved_position = self._saved_position - 1 if self._saved_position > 0 else None
