@@ -1,6 +1,5 @@
 """Тести палітри «Шари» та меню «Шар»."""
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 
 from photonux.core.blend import IMPLEMENTED
