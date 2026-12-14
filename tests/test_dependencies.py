@@ -101,3 +101,35 @@ def test_mypy_runs_in_ci_on_listed_modules():
     assert files and all((ROOT / f).is_file() for f in files)
     workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
     assert "run: mypy" in workflow
+
+
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
+def test_actions_are_pinned_by_commit(workflow):
+    """Дії GitHub закріплені за SHA коміту, а не тегом, який можна пересунути (CI-M7)."""
+    uses = re.findall(r"uses:\s*(\S+)(.*)", workflow.read_text("utf-8"))
+    assert uses
+    for action, comment in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", action), action
+        assert re.search(r"#\s*v\d+\.\d+\.\d+", comment), action
+
+
+def _jobs(text):
+    """Завдання робочого процесу: назва → текст (без PyYAML, якого немає в залежностях)."""
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"^  ([\w-]+):\n", body, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def test_release_token_can_write_only_when_publishing():
+    """Збірка (сторонній код: pip, appimagetool) працює з токеном лише для читання (CI-H2)."""
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
+    header = text.split("\njobs:\n", 1)[0]
+    assert re.search(r"^permissions:\n  contents: read$", header, flags=re.M)
+    jobs = _jobs(text)
+    writers = [name for name, job in jobs.items() if "contents: write" in job]
+    assert writers == ["publish"]
+    assert "pip " not in jobs["publish"]
+    assert [name for name, job in jobs.items() if "gh release upload" in job] == ["publish"]
