@@ -15,7 +15,8 @@ a = Analysis(
     datas=[
         (str(PKG / "resources" / "icons"), "photonux/resources/icons"),
         (str(PKG / "i18n" / "photonux_uk.qm"), "photonux/i18n"),
-        # Ліцензії стороннього коду (MIT вимагає класти їх разом із програмою)
+        # Ліцензія Photonux (GPL-3.0) і ліцензії стороннього коду (MIT вимагає класти їх разом із програмою)
+        (str(ROOT / "LICENSE"), "."),
         (str(ROOT / "THIRD_PARTY.md"), "."),
     ],
     hiddenimports=["PySide6.QtSvg"],

@@ -3,6 +3,7 @@
 <component type="desktop-application">
   <id>io.github.winneryuriy.photonux</id>
   <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Photonux</name>
   <summary>Raster image editor for photo retouching</summary>
   <summary xml:lang="uk">Растровий графічний редактор для ретуші фото</summary>

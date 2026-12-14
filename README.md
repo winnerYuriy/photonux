@@ -13,6 +13,7 @@
   <img alt="Linux · Fedora KDE" src="https://img.shields.io/badge/Linux-Fedora%20KDE-51a2da?style=flat-square">
   <img alt="Python · PySide6" src="https://img.shields.io/badge/Python%20%C2%B7%20PySide6-41cd52?style=flat-square">
   <img alt="Інтерфейс: українська" src="https://img.shields.io/badge/%D1%96%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-%D1%83%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-ffd500?style=flat-square">
+  <a href="LICENSE"><img alt="Ліцензія GPL-3.0" src="https://img.shields.io/badge/%D0%BB%D1%96%D1%86%D0%B5%D0%BD%D0%B7%D1%96%D1%8F-GPL--3.0-blue?style=flat-square"></a>
   <br>
   <a href="https://github.com/winnerYuriy/photonux/actions/workflows/tests.yml"><img alt="Тести" src="https://github.com/winnerYuriy/photonux/actions/workflows/tests.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/winnerYuriy/photonux/actions/workflows/release.yml"><img alt="Збірка випуску" src="https://github.com/winnerYuriy/photonux/actions/workflows/release.yml/badge.svg"></a>
@@ -37,7 +38,8 @@
   <a href="#встановлення">Встановлення</a> ·
   <a href="#для-розробки">Для розробки</a> ·
   <a href="#документація">Документація</a> ·
-  <a href="#подяки">Подяки</a>
+  <a href="#подяки">Подяки</a> ·
+  <a href="#ліцензія">Ліцензія</a>
 </p>
 
 <br>
@@ -264,5 +266,9 @@ GitHub → Releases → «Draft a new release» → тег з наступним
 
 - Іконки: [Tabler Icons](https://tabler.io/icons), ліцензія MIT (`src/photonux/resources/icons/TABLER-LICENSE.txt`).
 - Читання й запис PSD — бібліотека [psd-tools](https://github.com/psd-tools/psd-tools), ліцензія MIT. Формули «Яскравість/контраст» і «Відтінок/насиченість» перенесено з неї ([THIRD_PARTY.md](THIRD_PARTY.md)).
+
+## Ліцензія
+
+Photonux — вільна програма. Її можна використовувати, вивчати, змінювати й поширювати за умовами [GNU General Public License версії 3](LICENSE) або, на ваш вибір, будь-якої новішої версії. Якщо ви поширюєте змінену версію, її код теж має бути відкритим за цією ліцензією. Сторонні бібліотеки й запозичений код мають власні ліцензії, див. [THIRD_PARTY.md](THIRD_PARTY.md).
 
 <sub>Photonux — незалежний проєкт і не пов'язаний з виробниками інших графічних редакторів. «CS5» згадано лише для опису звичної розкладки.</sub>

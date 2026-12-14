@@ -19,8 +19,8 @@ Version:        %{pkg_version}
 Release:        1
 Summary:        Raster image editor for photo retouching
 Summary(uk):    Растровий графічний редактор для ретуші фото
-# Ліцензію ще не обрано (рішення відкладено)
-License:        LicenseRef-Undecided
+# Код Photonux — GPL-3.0 або новіша; вкладені бібліотеки мають власні ліцензії (THIRD_PARTY.md)
+License:        GPL-3.0-or-later
 URL:            https://github.com/winnerYuriy/photonux
 ExclusiveArch:  x86_64
 
