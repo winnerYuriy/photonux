@@ -6054,6 +6054,21 @@ Save anyway?</source>
         <source>Layers that could not be read were skipped.</source>
         <translation>Шари, які не вдалося прочитати, пропущено.</translation>
     </message>
+    <message>
+        <location filename="../io/images.py" line="31"/>
+        <source>The image has 16 bits per channel. Photonux works with 8 bits, so tones were rounded.</source>
+        <translation>Зображення має 16 біт на канал. Photonux працює з 8 бітами, тож відтінки округлено.</translation>
+    </message>
+    <message>
+        <location filename="../io/images.py" line="34"/>
+        <source>The file has several pages. Only the first page was opened.</source>
+        <translation>Файл має кілька сторінок. Відкрито лише першу.</translation>
+    </message>
+    <message>
+        <location filename="../io/images.py" line="36"/>
+        <source>The file&apos;s color profile is not applied. Colors are shown as sRGB.</source>
+        <translation>Колірний профіль файлу не застосовано. Кольори показано як sRGB.</translation>
+    </message>
 </context>
 <context>
     <name>QuickMaskDialog</name>
