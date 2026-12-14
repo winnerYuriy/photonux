@@ -1,0 +1,2 @@
+# Збірка AppImage і RPM: залежності програми з pyproject.toml і PyInstaller
+pyinstaller

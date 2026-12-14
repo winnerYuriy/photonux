@@ -1,0 +1,94 @@
+"""Закріплені версії залежностей і перевірені завантаження (аудит, знахідка 8)."""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
+from packaging.utils import canonicalize_name
+
+ROOT = Path(__file__).resolve().parents[1]
+PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+LOCKS = ["build", "dev", "lint"]
+PIN = re.compile(r"^([A-Za-z0-9_.\-]+)==([^\s;\\]+)")
+
+
+def _pins(name: str) -> dict[str, str]:
+    """Пакет → закріплена версія з requirements/<name>.txt."""
+    pins = {}
+    for line in (ROOT / "requirements" / f"{name}.txt").read_text("utf-8").splitlines():
+        match = PIN.match(line)
+        if match:
+            pins[canonicalize_name(match[1])] = match[2]
+    return pins
+
+
+@pytest.mark.parametrize("name", LOCKS)
+def test_every_pin_has_hashes(name):
+    text = (ROOT / "requirements" / f"{name}.txt").read_text("utf-8")
+    blocks = re.split(r"\n(?=[A-Za-z0-9])", text)
+    pinned = [b for b in blocks if PIN.match(b)]
+    assert pinned
+    for block in pinned:
+        assert "--hash=sha256:" in block, block.splitlines()[0]
+
+
+@pytest.mark.parametrize("name", ["build", "dev"])
+def test_locks_match_pyproject(name):
+    """Закріплені версії задовольняють обмеження з pyproject.toml (файли не розійшлися)."""
+    pins = _pins(name)
+    wanted = list(PYPROJECT["project"]["dependencies"])
+    if name == "dev":
+        wanted += PYPROJECT["project"]["optional-dependencies"]["dev"]
+    for text in wanted:
+        requirement = Requirement(text)
+        key = canonicalize_name(requirement.name)
+        assert key in pins, f"{requirement.name} немає в requirements/{name}.txt"
+        assert requirement.specifier.contains(pins[key], prereleases=True), \
+            f"{requirement.name}=={pins[key]} не відповідає {requirement.specifier}"
+
+
+def test_build_and_dev_use_same_runtime_versions():
+    build, dev = _pins("build"), _pins("dev")
+    for text in PYPROJECT["project"]["dependencies"]:
+        key = canonicalize_name(Requirement(text).name)
+        assert build[key] == dev[key], key
+
+
+def test_build_lock_has_pyinstaller():
+    assert "pyinstaller" in _pins("build")
+
+
+def test_requires_python_matches_dependencies():
+    # psd-tools 1.28 потребує Python 3.11+, тож обіцяти 3.10 не можна
+    spec = SpecifierSet(PYPROJECT["project"]["requires-python"])
+    assert not spec.contains("3.10")
+    assert spec.contains("3.11") and spec.contains("3.13")
+
+
+def test_appimagetool_is_pinned_and_checked():
+    script = (ROOT / "scripts" / "build_appimage.sh").read_text("utf-8")
+    assert "/continuous/" not in script
+    assert re.search(r"APPIMAGETOOL_SHA256=[0-9a-f]{64}", script)
+    assert "sha256sum -c" in script
+
+
+def test_bundle_installs_from_lock():
+    script = (ROOT / "scripts" / "build_bundle.sh").read_text("utf-8")
+    assert "--require-hashes -r requirements/build.txt" in script
+    assert "pip\" install -q . pyinstaller" not in script
+
+
+def test_ci_installs_from_locks_and_runs_checks():
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
+    assert "--require-hashes -r requirements/dev.txt" in workflow
+    assert "ruff check" in workflow
+    assert "pip-audit" in workflow
+
+
+def test_dependabot_watches_requirements_and_actions():
+    config = (ROOT / ".github" / "dependabot.yml").read_text("utf-8")
+    assert "package-ecosystem: \"pip\"" in config
+    assert "package-ecosystem: \"github-actions\"" in config
