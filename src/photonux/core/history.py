@@ -13,7 +13,6 @@ from typing import Callable
 
 from photonux.core.commands import Command
 from photonux.core.document import Document
-from photonux.core.layer import Layer
 
 DEFAULT_LIMIT = 20  # як у CS5 за замовчуванням
 
