@@ -26,6 +26,7 @@ import numpy as np
 from PIL import Image
 
 from photonux.core.document import Document
+from photonux.io.atomic import atomic_write
 from photonux.core.adjust_layer import Adjustment
 from photonux.core.groups import is_valid
 from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
@@ -55,8 +56,7 @@ def save(doc: Document, path: Path) -> None:
         "layers": [],
     }
     # Спершу пишемо у тимчасовий файл, щоб при збої не зіпсувати старий
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
+    with atomic_write(path) as tmp, zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
         for i, layer in enumerate(doc.layers):
             name = None
             if layer.has_pixels:
@@ -96,7 +96,6 @@ def save(doc: Document, path: Path) -> None:
         if doc.exif:
             z.writestr("exif.bin", doc.exif)
         z.writestr("document.json", json.dumps(meta, ensure_ascii=False, indent=2))
-    tmp.replace(path)
 
 
 def load(path: Path) -> Document:
