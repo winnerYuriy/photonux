@@ -61,7 +61,7 @@ class History:
     def _copy_state(self) -> tuple:
         doc = self.doc
         quick = doc.quick_mask.copy() if doc.quick_mask is not None else None
-        return ([layer.copy() for layer in doc.layers], doc.width, doc.height, doc.active,
+        return ([layer.copy(sparse=True) for layer in doc.layers], doc.width, doc.height, doc.active,
                 doc.selection, quick, (doc.global_angle, doc.global_altitude))
 
     def _restore(self, state) -> None:
@@ -73,7 +73,7 @@ class History:
         layers, w, h, active, selection, quick = state[:6]
         if len(state) > 6:
             doc.global_angle, doc.global_altitude = state[6]
-        doc.layers = [layer.copy() for layer in layers]
+        doc.layers = [layer.copy(sparse=True) for layer in layers]
         doc.quick_mask = quick.copy() if quick is not None else None
         doc.width, doc.height = w, h
         doc.active = active

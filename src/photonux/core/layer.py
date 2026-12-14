@@ -37,6 +37,31 @@ def empty_pixels(width: int, height: int) -> np.ndarray:
     return np.broadcast_to(np.zeros((1, 1, 4), np.uint8), (height, width, 4))
 
 
+def sparse_copy(pixels: np.ndarray) -> np.ndarray:
+    """Копія масиву, що займає пам'ять лише під непорожню частину.
+
+    np.zeros бере в системи нульові сторінки, які не займають пам'яті, доки
+    в них не пишуть. Тож копіюємо лише прямокутник, де є ненульові байти,
+    а решта копії так і лишається «безкоштовною». Для шару з маленьким
+    написом на великому полотні це мегабайти замість сотень.
+    """
+    if pixels.ndim != 3 or not pixels.flags.c_contiguous or pixels.dtype != np.uint8:
+        return pixels.copy()
+    height, width, channels = pixels.shape
+    if channels != 4:
+        return pixels.copy()
+    words = pixels.view(np.uint32).reshape(height, width)   # піксель — одне 32-бітне число
+    rows = np.flatnonzero(words.any(axis=1))
+    out = np.zeros(pixels.shape, pixels.dtype)   # не zeros_like: той заповнює пам'ять нулями
+    if rows.size == 0:
+        return out
+    top, bottom = rows[0], rows[-1] + 1
+    cols = np.flatnonzero(words[top:bottom].any(axis=0))
+    left, right = cols[0], cols[-1] + 1
+    out[top:bottom, left:right] = pixels[top:bottom, left:right]
+    return out
+
+
 @dataclass
 class Layer:
     """Один шар.
@@ -155,9 +180,14 @@ class Layer:
         """Шар має власні пікселі (у коригувального шару й групи їх немає)."""
         return self.adjustment is None and not self.is_group
 
-    def copy(self) -> "Layer":
+    def copy(self, sparse: bool = False) -> "Layer":
+        """Копія шару. sparse=True — пікселі займають пам'ять лише під
+        непорожню частину (для знімків «Історії», див. sparse_copy)."""
         # У коригувального шару й групи «пікселі» — порожній масив лише для читання
-        pixels = self.pixels if not self.has_pixels else self.pixels.copy()
+        if not self.has_pixels:
+            pixels = self.pixels
+        else:
+            pixels = sparse_copy(self.pixels) if sparse else self.pixels.copy()
         layer = Layer(self.name, pixels, self.visible, self.opacity,
                       self.blend_mode, self.is_background, self.lock_transparency,
                       self.lock_all)
