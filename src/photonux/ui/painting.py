@@ -207,7 +207,7 @@ class ToolController:
         heal = self.stroke_tool in ("spot_healing", "healing_brush")
         if heal:
             # Відновлення рахується після відпускання кнопки
-            from photonux.ui.main_window import busy_cursor
+            from photonux.ui.background import busy_cursor
             with busy_cursor():
                 command = stroke.finish(STEP_NAMES[self.stroke_tool])
         else:
@@ -444,7 +444,7 @@ class ToolController:
         if not self._can_paint(canvas):
             return
         doc = canvas.document
-        from photonux.ui.main_window import busy_cursor
+        from photonux.ui.background import busy_cursor
         on_mask = current_mask(doc) is not None
         target = proxy_for(doc) if on_mask else doc
         with busy_cursor():

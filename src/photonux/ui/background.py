@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from typing import TypeVar
 
 from PySide6.QtCore import QEventLoop, Qt, QTimer
@@ -69,3 +70,13 @@ def run_in_background(parent: QWidget | None, label: str, func: Callable[..., T]
             box.deleteLater()
         QApplication.restoreOverrideCursor()
     return future.result()
+
+
+@contextmanager
+def busy_cursor():
+    """Курсор «зачекайте» на час короткої операції, яку не варто виносити в потік."""
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        yield
+    finally:
+        QApplication.restoreOverrideCursor()

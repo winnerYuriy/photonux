@@ -120,7 +120,7 @@ class TransformHandler:
             return
         transformer, canvas = self.transformer, self.canvas
         self.transformer = None
-        from photonux.ui.main_window import busy_cursor
+        from photonux.ui.background import busy_cursor
         with busy_cursor():
             command = transformer.finish()
         if command is not None:

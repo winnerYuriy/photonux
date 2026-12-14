@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import (QCoreApplication, QMimeData, QSettings, QT_TRANSLATE_NOOP, Qt,
                             QTimer)
 from PySide6.QtGui import QAction, QImage, QKeySequence
-from PySide6.QtPrintSupport import QPrinter
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDockWidget, QFileDialog, QLabel, QMainWindow, QMenu, QMessageBox,
     QScrollArea, QTabBar, QTabWidget, QWidget,
@@ -35,34 +33,27 @@ from photonux.core import filters as fl
 from photonux.core.quick_mask import (CHANNEL_NAME as QUICK_MASK_CHANNEL,
                                       EnterQuickMaskCommand, ExitQuickMaskCommand)
 from photonux.core import mask as mk
-from photonux.core import print_layout as pl
 from photonux.core.mask import (current_mask, editing_mask, gray_color, gray_to_rgba,
                                 paste_into_mask, patch_for, proxy_for)
 from photonux.core import select_modify as sm
 from photonux.core.select_color import ColorRange, grow_mask
 from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
-from photonux.core.history import History
 from photonux.core.brush_presets import PresetList, parse_presets
 from photonux.core import style_commands as sc
 from photonux.core.style_library import StyleLibrary
 from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
-from photonux.io import images, open_file, pnx, psd, recovery, save_file
 
 from photonux.ui.autosave import Autosaver
-from photonux.ui.background import run_in_background
+from photonux.ui.background import busy_cursor
 from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
 from photonux.ui.color_picker import ColorPickerDialog
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
-from photonux.ui.jpeg_dialog import JpegDialog
-from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printer, render,
-                                      placement as print_placement,
-                                      settings_for as print_settings_for)
 from photonux.ui.adjustments_panel import AdjustmentsPanel
 from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.clone_source_panel import CloneSourcePanel
@@ -70,12 +61,20 @@ from photonux.ui.masks_panel import MasksPanel
 from photonux.ui.color_range_dialog import ColorRangeDialog
 from photonux.ui.quick_mask_dialog import QuickMaskDialog
 from photonux.ui.select_modify_dialog import ModifyDialog
-from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.options_bar import OptionsBar
 from photonux.ui.painting import ToolController
 from photonux.ui.styles_panel import StylesPanel
 from photonux.ui.swatches_panel import SwatchesPanel
+from photonux.ui.menus import (
+    MENUS, SHORTCUT_VARIANTS, MASK_ENABLE, MASK_DISABLE, MASK_LINK, MASK_UNLINK,
+    HIDE_EFFECTS_TEXT, SHOW_EFFECTS_TEXT, DUPLICATE_LAYER_TEXT, DUPLICATE_GROUP_TEXT,
+    DUPLICATE_LAYERS_TEXT, DELETE_LAYER_TEXT, DELETE_GROUP_TEXT, DELETE_LAYERS_TEXT,
+    CLIP_CREATE_TEXT, CLIP_RELEASE_TEXT, HIDE_LAYERS_TEXT, SHOW_LAYERS_TEXT, MERGE_DOWN_TEXT,
+    MERGE_LAYERS_TEXT, MERGE_GROUP_TEXT, MERGE_CLIPPING_TEXT, UNDO_TEXT, REDO_TEXT,
+    CANT_UNDO_TEXT, LAST_FILTER_TEXT,
+)
 from photonux.ui.toolbox import ToolboxWidget, tool_name
+from photonux.ui.window_files import FilesMixin
 
 # Інструменти, для яких цифри 1–0 задають непрозорість самого інструмента, а не шару
 PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
@@ -85,362 +84,14 @@ PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
 LAYOUT_VERSION = 6  # 2 — «Зразки», «Пензель», «Набори пензлів»; 3 — «Маски»;
 # 4 — «Джерело клонування»; 5 — «Коригування»; 6 — «Стилі»
 
-MAX_RECENT_FILES = 10
-
-# Пункти «Шар → Маска шару», що змінюють текст (як у CS5)
-MASK_ENABLE = QT_TRANSLATE_NOOP("MainWindow", "Ena&ble")
-MASK_DISABLE = QT_TRANSLATE_NOOP("MainWindow", "Disa&ble")
-MASK_LINK = QT_TRANSLATE_NOOP("MainWindow", "&Link")
-MASK_UNLINK = QT_TRANSLATE_NOOP("MainWindow", "Unlin&k")
-
-# Пункти меню «Шар», що змінюють текст за вибраним (як у CS5)
-HIDE_EFFECTS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Hide All Effects")
-SHOW_EFFECTS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Show All Effects")
-DUPLICATE_LAYER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layer")
-DUPLICATE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Group")
-DUPLICATE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Duplicate Layers")
-DELETE_LAYER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "De&lete Layer")
-DELETE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "De&lete Group")
-DELETE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "De&lete Layers")
-CLIP_CREATE_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Create &Clipping Mask")
-CLIP_RELEASE_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Release &Clipping Mask")
-HIDE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Hide Layers")
-SHOW_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Show Layers")
-MERGE_DOWN_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge Do&wn")
-MERGE_LAYERS_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge La&yers")
-MERGE_GROUP_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge Gro&up")
-MERGE_CLIPPING_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Merge Clipping Mas&k")
-
-# «Редагування → Скасувати» показує, що зробить Ctrl+Z (як у CS5)
-UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Undo %1")
-REDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Redo %1")
-CANT_UNDO_TEXT = QT_TRANSLATE_NOOP("MainWindow", "Can't &Undo")
-# Перший пункт меню «Фільтр», поки фільтрів ще не застосовували
-LAST_FILTER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Last Filter")
-
 TR = "MainWindow"
 CLIPBOARD_ORIGIN = "application/x-photonux-origin"   # звідки скопійовано (для «Вставити на місце»)
-
-# Клавіші з Shift і дужками на різних розкладках приходять по-різному
-# (Shift+] часто означає «}»), тому для них реєструємо кілька варіантів.
-SHORTCUT_VARIANTS = {
-    "Shift+Ctrl+]": ["Shift+Ctrl+]", "Ctrl+}", "Shift+Ctrl+}"],
-    "Shift+Ctrl+[": ["Shift+Ctrl+[", "Ctrl+{", "Shift+Ctrl+{"],
-}
-
-# Розширення, у які «Зберегти» пише без «Зберегти як»
-SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
-
-
-def _flattens(document: Document, path: Path) -> bool:
-    """Збереження у path зведе шари документа (PNG чи JPEG)."""
-    return Path(path).suffix.lower() in images.SAVE_EXTENSIONS and images.loses_layers(document)
-
-
-# Опис меню. Кожен пункт: (текст, гаряча клавіша, назва методу або None).
-# Пункти без методу поки неактивні — вони з'являться на наступних етапах.
-# "-" — роздільник; (назва, [пункти]) — підменю.
-
-MENUS = [
-    (QT_TRANSLATE_NOOP("MainWindow", "&File"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&New..."), "Ctrl+N", "new_document"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Open..."), "Ctrl+O", "open_document"),
-        # Підменю «Останні файли» будується окремо (див. _build_menus)
-        (QT_TRANSLATE_NOOP("MainWindow", "Open &Recent"), "recent", None),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Close"), "Ctrl+W", "close_document"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Save"), "Ctrl+S", "save_document"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Save &As..."), "Shift+Ctrl+S", "save_document_as"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Print..."), "Ctrl+P", "print_document"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Print One Cop&y"), "Alt+Shift+Ctrl+P",
-         "print_one_copy"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "E&xit"), "Ctrl+Q", "close"),
-    ]),
-    (QT_TRANSLATE_NOOP("MainWindow", "&Edit"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&Undo"), "Ctrl+Z", "toggle_undo"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Step &Forward"), "Shift+Ctrl+Z", "step_forward"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Step &Backward"), "Alt+Ctrl+Z", "step_backward"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Fade..."), "Shift+Ctrl+F", "fade"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Cu&t"), "Ctrl+X", "cut"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Copy"), "Ctrl+C", "copy"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Copy &Merged"), "Shift+Ctrl+C", "copy_merged"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Paste"), "Ctrl+V", "paste"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Paste &Special"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "Paste in &Place"), "Shift+Ctrl+V",
-             "paste_in_place"),
-        ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "Cl&ear"), "Delete", "clear_selection"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "F&ill..."), "Shift+F5", "fill_dialog"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Stroke..."), None, None),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Content-Aware &Scale"), "Alt+Shift+Ctrl+C", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Pu&ppet Warp"), None, None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", "free_transform"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Pre&ferences..."), "Ctrl+K", None),
-    ]),
-    (QT_TRANSLATE_NOOP("MainWindow", "&Image"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&Adjustments"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None,
-             "brightness_contrast"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Levels..."), "Ctrl+L", "levels"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Curves..."), "Ctrl+M", "curves"),
-            (QT_TRANSLATE_NOOP("MainWindow", "E&xposure..."), None, None),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Vibrance..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Hue/Saturation..."), "Ctrl+U", "hue_saturation"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Color B&alance..."), "Ctrl+B", None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Black && &White..."), "Alt+Shift+Ctrl+B", None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Photo Filter..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Channel &Mixer..."), None, None),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Invert"), "Ctrl+I", "invert"),
-            (QT_TRANSLATE_NOOP("MainWindow", "P&osterize..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Threshold..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Gradient Ma&p..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Selective Co&lor..."), None, None),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "Shadows/Hi&ghlights..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "HDR To&ning..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Varia&tions..."), None, None),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Desaturate"), "Shift+Ctrl+U", "desaturate"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Matc&h Color..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Replace Colo&r..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Equalize"), None, None),
-        ]),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Auto &Tone"), "Shift+Ctrl+L", "auto_tone"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Auto C&ontrast"), "Alt+Shift+Ctrl+L", "auto_contrast"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Auto Co&lor"), "Shift+Ctrl+B", "auto_color"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Image &Size..."), "Alt+Ctrl+I", "image_size"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Canvas Size..."), "Alt+Ctrl+C", "canvas_size"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Image &Rotation"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&180°"), None, "rotate_180"),
-            (QT_TRANSLATE_NOOP("MainWindow", "90° &CW"), None, "rotate_cw"),
-            (QT_TRANSLATE_NOOP("MainWindow", "90° CC&W"), None, "rotate_ccw"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "Flip Canvas &Horizontal"), None, "flip_horizontal"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Flip Canvas &Vertical"), None, "flip_vertical"),
-        ]),
-    ]),
-    (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "Ne&w"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), "Shift+Ctrl+N", "new_layer"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Layer &From Background"), None,
-             "layer_from_background"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Group..."), None, "new_group_dialog"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Group from La&yers..."), None,
-             "group_from_layers"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "Layer via &Copy"), "Ctrl+J", "layer_via_copy"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Layer via C&ut"), "Shift+Ctrl+J", "layer_via_cut"),
-        ]),
-        (DUPLICATE_LAYER_TEXT, None, "duplicate_layer"),
-        (DELETE_LAYER_TEXT, None, "delete_layer"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Layer P&roperties..."), None, "layer_properties"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Layer St&yle"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Blending Options..."), None,
-             "layer_style:blending"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Drop Shadow..."), None, "layer_style:drop_shadow"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Inner Shadow..."), None,
-             "layer_style:inner_shadow"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Outer Glow..."), None, "layer_style:outer_glow"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Inner &Glow..."), None, "layer_style:inner_glow"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Bevel and Emboss..."), None, "layer_style:bevel"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Satin..."), None, "layer_style:satin"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Color Overlay..."), None,
-             "layer_style:color_overlay"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Gradient &Overlay..."), None,
-             "layer_style:gradient_overlay"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Pattern Overlay..."), None,
-             "layer_style:pattern_overlay"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Stro&ke..."), None, "layer_style:stroke"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Copy Layer Style"), None, "copy_layer_style"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Paste Layer Style"), None, "paste_layer_style"),
-            (QT_TRANSLATE_NOOP("MainWindow", "C&lear Layer Style"), None, "clear_layer_style"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "Global &Light..."), None, "global_light"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Create &Layer"), None, "create_layers"),
-            (HIDE_EFFECTS_TEXT, None, "toggle_all_effects"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Scale &Effects..."), None, "scale_effects"),
-        ]),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "New Fi&ll Layer"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Solid Color..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Gradient..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Pattern..."), None, None),
-        ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "New &Adjustment Layer"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None,
-             "new_adjustment_layer:brightness_contrast"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Levels..."), None, "new_adjustment_layer:levels"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Curves..."), None, "new_adjustment_layer:curves"),
-            (QT_TRANSLATE_NOOP("MainWindow", "E&xposure..."), None, None),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Vibrance..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Hue/Saturation..."), None,
-             "new_adjustment_layer:hue_saturation"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Color B&alance..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Black && &White..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Photo Filter..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Channel &Mixer..."), None, None),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Invert..."), None, "new_adjustment_layer:invert"),
-            (QT_TRANSLATE_NOOP("MainWindow", "P&osterize..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Threshold..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Gradient Ma&p..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Selective Co&lor..."), None, None),
-        ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "Layer C&ontent Options..."), None,
-         "layer_content_options"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Layer &Mask"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Reveal All"), None, "mask_reveal_all"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Hide All"), None, "mask_hide_all"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Reveal &Selection"), None,
-             "mask_reveal_selection"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Hide S&election"), None, "mask_hide_selection"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "&Delete"), None, "mask_delete"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Apply"), None, "mask_apply"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "Disa&ble"), None, "mask_toggle_enabled"),
-            "-",
-            (QT_TRANSLATE_NOOP("MainWindow", "Unlin&k"), None, "mask_toggle_linked"),
-        ]),
-        (CLIP_CREATE_TEXT, "Alt+Ctrl+G", "clipping_mask"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Group Layers"), "Ctrl+G", "group_layers"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Ungroup Layers"), "Shift+Ctrl+G", "ungroup_layers"),
-        (HIDE_LAYERS_TEXT, None, "hide_layers"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Arrange"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "Bring to &Front"), "Shift+Ctrl+]", "bring_to_front"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Bring For&ward"), "Ctrl+]", "bring_forward"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Send Back&ward"), "Ctrl+[", "send_backward"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Send to &Back"), "Shift+Ctrl+[", "send_to_back"),
-        ]),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Lock All Layers in Gro&up..."), None,
-         "lock_group_layers"),
-        "-",
-        (MERGE_DOWN_TEXT, "Ctrl+E", "merge_down"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Merge &Visible"), "Shift+Ctrl+E", "merge_visible"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Flatten Image"), None, "flatten_image"),
-    ]),
-    (QT_TRANSLATE_NOOP("MainWindow", "&Select"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&All"), "Ctrl+A", "select_all"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Deselect"), "Ctrl+D", "deselect"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Reselect"), "Shift+Ctrl+D", "reselect"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Inverse"), "Shift+Ctrl+I", "select_inverse"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "All Layers"), "Alt+Ctrl+A", "select_all_layers"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Deselect Layers"), None, None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Similar Layers"), None, None),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Color Range..."), None, "color_range"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Re&fine Edge..."), "Alt+Ctrl+R", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Modif&y"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Border..."), None, "modify_selection:border"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Smooth..."), None, "modify_selection:smooth"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Expand..."), None, "modify_selection:expand"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Contract..."), None, "modify_selection:contract"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Feather..."), "Shift+F6", "modify_selection:feather"),
-        ]),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Grow"), None, "grow_selection"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Simila&r"), None, "similar_selection"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Transform Selection"), None, None),
-        "-",
-        # Клавіша Q уже працює окремо, тож у тексті лише показуємо її
-        (QT_TRANSLATE_NOOP("MainWindow", "Edit in &Quick Mask Mode\tQ"), None,
-         "quick_mask_menu"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "&Load Selection..."), None, None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Save Selection..."), None, None),
-    ]),
-    (QT_TRANSLATE_NOOP("MainWindow", "Fil&ter"), [
-        # Текст першого пункту — назва останнього фільтра (див. _update_last_filter_text)
-        (LAST_FILTER_TEXT, "Ctrl+F", "last_filter_again"),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Convert for Smart Filters"), None, None),
-        "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Filter &Gallery..."), None, None),
-        (QT_TRANSLATE_NOOP("MainWindow", "Lens Correct&ion..."), "Shift+Ctrl+R", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Liquify..."), "Shift+Ctrl+X", None),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Vanishing Point..."), "Alt+Ctrl+V", None),
-        "-",
-        # Категорії, фільтрів яких у Photonux ще немає, — сірі підменю
-        (QT_TRANSLATE_NOOP("MainWindow", "&Artistic"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Average"), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Blur"), None, "apply_filter:blur"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Blur &More"), None, "apply_filter:blur_more"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Bo&x Blur..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Gaussian Blur..."), None,
-             "apply_filter:gaussian_blur"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Lens Blur..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "M&otion Blur..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Radial Blur..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Shape Blur..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "Smar&t Blur..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "S&urface Blur..."), None, None),
-        ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "Brush &Strokes"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Distort"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Noise"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Add Noise..."), None, "apply_filter:add_noise"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Despeckle"), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "D&ust && Scratches..."), None, "apply_filter:dust_and_scratches"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Median..."), None, "apply_filter:median"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Reduce Noise..."), None, None),
-        ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Pixelate"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Render"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "S&harpen"), [
-            (QT_TRANSLATE_NOOP("MainWindow", "&Sharpen"), None, "apply_filter:sharpen"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Sharpen &Edges"), None, "apply_filter:sharpen_edges"),
-            (QT_TRANSLATE_NOOP("MainWindow", "Sharpen &More"), None, "apply_filter:sharpen_more"),
-            (QT_TRANSLATE_NOOP("MainWindow", "S&mart Sharpen..."), None, None),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Unsharp Mask..."), None, "apply_filter:unsharp_mask"),
-        ]),
-        (QT_TRANSLATE_NOOP("MainWindow", "S&ketch"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "St&ylize"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Texture"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Video"), []),
-        (QT_TRANSLATE_NOOP("MainWindow", "Ot&her"), []),
-    ]),
-    (QT_TRANSLATE_NOOP("MainWindow", "&View"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "Zoom &In"), "Ctrl+=", "zoom_in"),
-        (QT_TRANSLATE_NOOP("MainWindow", "Zoom &Out"), "Ctrl+-", "zoom_out"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Fit on Screen"), "Ctrl+0", "fit_on_screen"),
-        (QT_TRANSLATE_NOOP("MainWindow", "&Actual Pixels"), "Ctrl+1", "actual_pixels"),
-    ]),
-    # Меню «Вікно» будується окремо: у ньому перемикачі панелей
-    (QT_TRANSLATE_NOOP("MainWindow", "&Window"), None),
-    (QT_TRANSLATE_NOOP("MainWindow", "&Help"), [
-        (QT_TRANSLATE_NOOP("MainWindow", "&About Photonux..."), None, "show_about"),
-    ]),
-]
-
 
 def tr(text: str) -> str:
     return QCoreApplication.translate(TR, text)
 
 
-class MainWindow(QMainWindow):
+class MainWindow(FilesMixin, QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self._busy = False   # іде робота з файлом у фоновому потоці (див. _in_background)
@@ -853,304 +504,6 @@ class MainWindow(QMainWindow):
     def current_canvas(self) -> CanvasView | None:
         return self.tabs.currentWidget()
 
-    def _add_canvas(self, document: Document, snapshot_name: str) -> CanvasView:
-        history = History(document, snapshot_name)
-        canvas = CanvasView(document, history, self.tabs)
-        canvas.controller = self.tool_controller
-        canvas.set_tool(self.toolbox.current.id)
-        canvas.zoom_changed.connect(lambda _z, c=canvas: self._update_tab_title(c))
-        history.add_listener(lambda c=canvas: self._history_changed(c))
-        self.autosaver.watch(canvas)
-        index = self.tabs.addTab(canvas, "")
-        self.tabs.setCurrentIndex(index)
-        # Як у CS5: велике фото відкривається цілим у вікні, мале — у 100%
-        if self._too_big(document):
-            canvas.fit_on_screen()
-        else:
-            canvas.set_zoom(1.0)
-        self._update_tab_title(canvas)
-        canvas.setFocus()
-        return canvas
-
-    def _too_big(self, document: Document) -> bool:
-        view = self.tabs.size()
-        return document.width > view.width() or document.height > view.height()
-
-    def new_document(self) -> None:
-        """Файл → Новий: показати діалог і створити документ."""
-        dialog = NewDocumentDialog(self.colors.background, self._next_untitled_name(peek=True), self)
-        if dialog.exec() == QDialog.Accepted:
-            self.create_document(dialog.params())
-
-    def _next_untitled_name(self, peek: bool = False) -> str:
-        number = self._untitled_counter + 1
-        if not peek:
-            self._untitled_counter = number
-        return self.tr("Untitled-%1").replace("%1", str(number))
-
-    def create_document(self, params: NewDocumentParams) -> CanvasView:
-        default = self._next_untitled_name()
-        document = Document.new(params.name or default, params.width, params.height,
-                                params.background, params.resolution)
-        return self._add_canvas(document, self.tr("New"))
-
-    def open_document(self) -> None:
-        """Файл → Відкрити."""
-        patterns = " ".join(f"*{ext}" for ext in [pnx.EXTENSION, psd.EXTENSION,
-                                                  *images.OPEN_EXTENSIONS])
-        start_dir = QSettings().value("files/last_dir", str(Path.home()))
-        paths, _ = QFileDialog.getOpenFileNames(
-            self, self.tr("Open"), start_dir,
-            self.tr("Images (%1)").replace("%1", patterns))
-        for path in paths:
-            self.open_path(Path(path))
-
-    def open_path(self, path: Path) -> None:
-        """Відкрити файл (або перейти на вкладку, якщо він уже відкритий)."""
-        path = Path(path).resolve()
-        for i in range(self.tabs.count()):
-            canvas = self.tabs.widget(i)
-            if canvas.document.path and canvas.document.path.resolve() == path:
-                self.tabs.setCurrentIndex(i)
-                return
-        try:
-            document = self._in_background(self.tr("Opening “%1”…").replace("%1", path.name),
-                                           open_file, path)
-        except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
-            self.show_error(self.tr("Could not open “%1”:\n%2")
-                            .replace("%1", path.name).replace("%2", str(error)))
-            return
-        document.path = path
-        self._add_canvas(document, self.tr("Open"))
-        self._remember_file(path)
-        if document.import_notes:
-            self.show_import_notes(document)
-
-    def offer_recovery(self) -> None:
-        """Після збою: запропонувати відновити документи з автозбереження."""
-        orphans = recovery.find_orphans(self.autosaver.root)
-        if not orphans:
-            return
-        restore = self.ask_restore([item.name for item in orphans])
-        failed = set()
-        if restore:
-            for item in orphans:
-                try:
-                    document = self._in_background(
-                        self.tr("Opening “%1”…").replace("%1", item.name),
-                        pnx.load, item.document_path)
-                except Exception as error:
-                    failed.add(item.session_dir)   # теку лишаємо: файл можна спробувати вручну
-                    self.show_error(self.tr("Could not recover “%1”:\n%2\n\nThe file stays in %3")
-                                    .replace("%1", item.name).replace("%2", str(error))
-                                    .replace("%3", str(item.session_dir)))
-                    continue
-                document.name = item.name
-                document.path = item.original_path
-                canvas = self._add_canvas(document, self.tr("Open"))
-                canvas.history.mark_unsaved()
-        for directory in {item.session_dir for item in orphans} - failed:
-            recovery.discard(directory)
-
-    def ask_restore(self, names: list[str]) -> bool:
-        """Спитати, чи відновлювати документи після збою."""
-        lines = "\n".join("• " + name for name in names)
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Question)
-        box.setWindowTitle("Photonux")
-        box.setText(self.tr("Photonux did not close properly last time."))
-        box.setInformativeText(self.tr("Recover unsaved documents?\n\n%1").replace("%1", lines))
-        restore = box.addButton(self.tr("Recover"), QMessageBox.AcceptRole)
-        box.addButton(self.tr("Discard"), QMessageBox.DestructiveRole)
-        box.setDefaultButton(restore)
-        box.exec()
-        return box.clickedButton() is restore
-
-    def show_import_notes(self, document: Document) -> None:
-        """Після відкриття PSD: що з файлу Photonux поки не підтримує і що змінено."""
-        lines = "\n".join("• " + QApplication.translate("PsdImport", note)
-                          for note in document.import_notes)
-        QMessageBox.information(
-            self, "Photonux",
-            self.tr("Some features of “%1” are not supported yet and were changed:\n\n%2")
-            .replace("%1", document.name).replace("%2", lines))
-
-    def save_document(self) -> bool:
-        """Файл → Зберегти. Повертає False, якщо збереження скасовано."""
-        canvas = self.current_canvas()
-        if canvas is None:
-            return False
-        path = canvas.document.path
-        if path is None or path.suffix.lower() not in SAVE_EXTENSIONS:
-            return self.save_document_as()
-        if _flattens(canvas.document, path):
-            # Шари в PNG/JPEG пропадуть: спершу спитати, куди зберегти (типово .pnx)
-            return self.save_document_as()
-        return self._save(canvas, path)
-
-    def save_document_as(self, path: Path | None = None) -> bool:
-        """Файл → Зберегти як. Повертає False, якщо збереження скасовано."""
-        canvas = self.current_canvas()
-        if canvas is None:
-            return False
-        if path is None:
-            path = self._ask_save_path(canvas.document)
-            if path is None:
-                return False
-        return self._save(canvas, Path(path))
-
-    # --- друк -------------------------------------------------------------
-
-    def print_document(self) -> None:
-        """Файл → Друк… (Ctrl+P): вікно «Друк» з переглядом аркуша, як у CS5."""
-        canvas = self.current_canvas()
-        if canvas is None:
-            return
-        document = canvas.document
-        dialog = PrintDialog(document, print_settings_for(document), self)
-        if dialog.exec() != QDialog.Accepted:
-            return
-        # «Готово» і «Друк» запам'ятовують налаштування, «Скасувати» — ні
-        document.print_settings = dialog.settings
-        if dialog.action == "print":
-            self._print(document, dialog.settings)
-
-    def print_one_copy(self) -> None:
-        """Файл → Друк однієї копії (Alt+Shift+Ctrl+P): одразу, з останніми налаштуваннями."""
-        canvas = self.current_canvas()
-        if canvas is None:
-            return
-        settings = pl.PrintSettings(**vars(print_settings_for(canvas.document)))
-        settings.copies = 1
-        self._print(canvas.document, settings)
-
-    def _print(self, document: Document, settings) -> bool:
-        printer = make_printer(settings)
-        if printer.outputFormat() == QPrinter.PdfFormat:
-            path = self._ask_pdf_path(document)
-            if path is None:
-                return False
-            printer.setOutputFileName(str(path))
-        if not print_placement(printer, document, settings).fits and not clipping_warning(self):
-            return False
-        with busy_cursor():
-            ok = render(printer, document, settings)
-        if not ok:
-            self.show_error(self.tr("Could not print “%1”.").replace("%1", document.name))
-        return ok
-
-    def _ask_pdf_path(self, document: Document) -> Path | None:
-        """Куди зберегти PDF при «Друк у PDF»."""
-        start_dir = Path(QSettings().value("files/last_dir", str(Path.home())))
-        if document.path is not None:
-            start_dir = document.path.parent
-        path, _ = QFileDialog.getSaveFileName(
-            self, self.tr("Print to PDF"), str(start_dir / (Path(document.name).stem + ".pdf")),
-            self.tr("PDF (*.pdf)"))
-        if not path:
-            return None
-        path = Path(path)
-        return path if path.suffix.lower() == ".pdf" else path.with_suffix(".pdf")
-
-    def _ask_save_path(self, document: Document) -> Path | None:
-        filters = {
-            self.tr("Photonux (*.pnx)"): pnx.EXTENSION,
-            self.tr("PNG (*.png)"): ".png",
-            self.tr("PSD (*.psd)"): psd.EXTENSION,
-            self.tr("JPEG (*.jpg *.jpeg)"): ".jpg",
-        }
-        start_dir = Path(QSettings().value("files/last_dir", str(Path.home())))
-        stem = Path(document.name).stem
-        path, chosen = QFileDialog.getSaveFileName(
-            self, self.tr("Save As"), str(start_dir / (stem + pnx.EXTENSION)), ";;".join(filters))
-        if not path:
-            return None
-        path = Path(path)
-        if path.suffix.lower() not in SAVE_EXTENSIONS:
-            path = path.with_suffix(filters.get(chosen, pnx.EXTENSION))
-        return path
-
-    def _save(self, canvas: CanvasView, path: Path) -> bool:
-        document = canvas.document
-        if (document.import_notes and path.suffix.lower() == psd.EXTENSION
-                and document.path is not None and Path(path).resolve() == document.path.resolve()
-                and not self.confirm_lossy_save(document.name)):
-            return False
-        quality = images.DEFAULT_JPEG_QUALITY
-        if path.suffix.lower() in (".jpg", ".jpeg"):
-            asked = self.ask_jpeg_quality()
-            if asked is None:
-                return False
-            quality = asked
-        maximize = True
-        if path.suffix.lower() == psd.EXTENSION:
-            asked = self.ask_maximize_compatibility()
-            if asked is None:
-                return False
-            maximize = asked
-        try:
-            self._in_background(self.tr("Saving “%1”…").replace("%1", path.name),
-                                save_file, canvas.document, path, quality, maximize)
-        except Exception as error:
-            self.show_error(self.tr("Could not save “%1”:\n%2")
-                            .replace("%1", path.name).replace("%2", str(error)))
-            return False
-        self._remember_file(path)
-        if _flattens(canvas.document, path):
-            # Це лише копія без шарів: документ лишається незбереженим і зі своєю назвою,
-            # щоб при закритті Photonux спитав і шари не пропали
-            return True
-        canvas.document.path = path.resolve()
-        canvas.document.name = path.name
-        canvas.document.import_notes = []  # у збереженому файлі вже нічого не втрачено
-        canvas.history.mark_saved()
-        return True
-
-    def close_document(self) -> None:
-        if self.tabs.count():
-            self._close_tab(self.tabs.currentIndex())
-
-    def _close_tab(self, index: int) -> bool:
-        """Закрити вкладку. Повертає False, якщо користувач передумав."""
-        canvas = self.tabs.widget(index)
-        if not self._maybe_save(canvas):
-            return False
-        self.tabs.removeTab(index)
-        self.autosaver.forget(canvas)
-        canvas.deleteLater()
-        self._current_tab_changed()
-        return True
-
-    def _maybe_save(self, canvas: CanvasView) -> bool:
-        """Якщо є незбережені зміни — спитати. False означає «Скасувати»."""
-        if not canvas.history.dirty:
-            return True
-        self.tabs.setCurrentWidget(canvas)
-        answer = self.ask_save_changes(canvas.document.name)
-        if answer == "save":
-            return self.save_document()
-        return answer == "discard"
-
-    # --- питання користувачу (окремі методи, щоб їх можна було підмінити в тестах) ---
-
-    def ask_save_changes(self, name: str) -> str:
-        """Повертає "save", "discard" або "cancel"."""
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Warning)
-        box.setWindowTitle("Photonux")
-        box.setText(self.tr("Save changes to the document “%1” before closing?").replace("%1", name))
-        save = box.addButton(self.tr("Save"), QMessageBox.AcceptRole)
-        discard = box.addButton(self.tr("Don't Save"), QMessageBox.DestructiveRole)
-        box.addButton(self.tr("Cancel"), QMessageBox.RejectRole)
-        box.setDefaultButton(save)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is save:
-            return "save"
-        if clicked is discard:
-            return "discard"
-        return "cancel"
-
     def ask_color(self, color: tuple[int, int, int], title: str):
         """Діалог «Вибір кольору». None — скасовано."""
         dialog = ColorPickerDialog(color, title, self, swatches=self.swatch_list)
@@ -1168,71 +521,6 @@ class MainWindow(QMainWindow):
                                    self.tr("Color Picker (Background Color)"))
             if color is not None:
                 self.colors.set_background(color)
-
-    def ask_maximize_compatibility(self) -> bool | None:
-        """«Максимальна сумісність» для PSD; None — скасовано."""
-        from photonux.ui.psd_dialog import MaximizeCompatibilityDialog, remembered_choice
-        choice = remembered_choice()
-        if choice is not None:
-            return choice
-        dialog = MaximizeCompatibilityDialog(self)
-        return dialog.maximize.isChecked() if dialog.exec() == QDialog.Accepted else None
-
-    def confirm_lossy_save(self, name: str) -> bool:
-        """Перезапис PSD, з якого під час відкриття дещо прибрано (групи, текст…)."""
-        answer = QMessageBox.warning(
-            self, "Photonux",
-            self.tr("When “%1” was opened, some of its features were changed or removed. "
-                    "Saving over the original file will lose them for good.\n\n"
-                    "Save anyway?").replace("%1", name),
-            QMessageBox.Save | QMessageBox.Cancel, QMessageBox.Cancel)
-        return answer == QMessageBox.Save
-
-    def ask_jpeg_quality(self) -> int | None:
-        dialog = JpegDialog(self)
-        return dialog.quality() if dialog.exec() == QDialog.Accepted else None
-
-    def show_error(self, text: str) -> None:
-        QMessageBox.warning(self, "Photonux", text)
-
-    # --- останні файли ----------------------------------------------------
-
-    def recent_files(self) -> list[str]:
-        value = QSettings().value("files/recent", [])
-        if isinstance(value, str):  # один запис Qt повертає рядком
-            value = [value]
-        return list(value or [])
-
-    def _remember_file(self, path: Path) -> None:
-        path_str = str(Path(path).resolve())
-        files = [f for f in self.recent_files() if f != path_str]
-        files.insert(0, path_str)
-        settings = QSettings()
-        settings.setValue("files/recent", files[:MAX_RECENT_FILES])
-        settings.setValue("files/last_dir", str(Path(path).resolve().parent))
-
-    def _fill_recent_menu(self) -> None:
-        self.recent_menu.clear()
-        files = self.recent_files()
-        if not files:
-            self.recent_menu.addAction(self.tr("(empty)")).setEnabled(False)
-            return
-        for f in files:
-            action = self.recent_menu.addAction(Path(f).name)
-            action.setToolTip(f)
-            action.triggered.connect(lambda _=False, p=f: self.open_path(Path(p)))
-
-    # --- перетягування файлів у вікно ------------------------------------
-
-    def dragEnterEvent(self, event) -> None:  # noqa: N802
-        if event.mimeData().hasUrls():
-            event.acceptProposedAction()
-
-    def dropEvent(self, event) -> None:  # noqa: N802
-        for url in event.mimeData().urls():
-            if url.isLocalFile():
-                self.open_path(Path(url.toLocalFile()))
-        event.acceptProposedAction()
 
     # --- історія та дії ---------------------------------------------------
 
@@ -2668,14 +1956,6 @@ class MainWindow(QMainWindow):
         self.toolbox_widget.set_columns(1)
         self._default_dock_sizes()
 
-    def _in_background(self, label: str, func, *args):
-        """Довга робота з файлом у фоновому потоці; вікно тим часом не зависає."""
-        self._busy = True
-        try:
-            return run_in_background(self, label, func, *args)
-        finally:
-            self._busy = False
-
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._busy:   # файл саме пишеться — закривати не можна
             event.ignore()
@@ -2733,16 +2013,6 @@ def load_saved_presets() -> PresetList:
 
 def save_presets_setting(presets: PresetList) -> None:
     QSettings().setValue("brushes/presets", presets.to_json())
-
-
-@contextmanager
-def busy_cursor():
-    """Курсор «зачекайте» на час довгої операції (відкриття/збереження великого фото)."""
-    QApplication.setOverrideCursor(Qt.WaitCursor)
-    try:
-        yield
-    finally:
-        QApplication.restoreOverrideCursor()
 
 
 def format_zoom(value: float) -> str:

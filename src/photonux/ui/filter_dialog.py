@@ -355,7 +355,7 @@ class FilterDialog(QDialog):
         if not self.preview_check.isChecked():
             self._restore()
         elif self._applied is None or self._applied_params != params:
-            from photonux.ui.main_window import busy_cursor
+            from photonux.ui.background import busy_cursor
             with busy_cursor():
                 self._restore()
                 command = fl.filter_command(self.doc, self.key, params)
@@ -374,7 +374,7 @@ class FilterDialog(QDialog):
     def accept(self) -> None:
         self._canvas_timer.stop()
         params = self.result_params()
-        from photonux.ui.main_window import busy_cursor
+        from photonux.ui.background import busy_cursor
         with busy_cursor():
             if self._applied is not None and self._applied_params == params:
                 command = self._applied

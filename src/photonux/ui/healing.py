@@ -106,7 +106,7 @@ class HealingHandler:
         sel = doc.selection
         mask = sel.mask.astype(np.float32) / 255.0
         name = QCoreApplication.translate("Commands", hl.PATCH_NAME)
-        from photonux.ui.main_window import busy_cursor
+        from photonux.ui.background import busy_cursor
         with busy_cursor():
             command = hl.patch_command(doc, doc.active, mask, dx, dy, s.patch_mode,
                                        s.patch_transparent, name=name, origin=(sel.x, sel.y))

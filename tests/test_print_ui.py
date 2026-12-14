@@ -159,7 +159,7 @@ def test_clipping_warning_can_cancel(window, photo, tmp_path, monkeypatch):
     pdf = tmp_path / "big.pdf"
     window._ask_pdf_path = lambda document: pdf
     asked = []
-    monkeypatch.setattr("photonux.ui.main_window.clipping_warning",
+    monkeypatch.setattr("photonux.ui.window_files.clipping_warning",
                         lambda parent: asked.append(1) or False)
     window.print_one_copy()
     assert asked and not pdf.exists()
@@ -170,7 +170,7 @@ def test_print_one_copy_uses_one_copy(window, photo, tmp_path, monkeypatch):
     doc = window.current_canvas().document
     doc.print_settings = pdf_settings(copies=5)
     seen = []
-    monkeypatch.setattr("photonux.ui.main_window.render",
+    monkeypatch.setattr("photonux.ui.window_files.render",
                         lambda printer, document, settings: seen.append(
                             (printer.copyCount(), settings.copies)) or True)
     window._ask_pdf_path = lambda document: tmp_path / "x.pdf"
