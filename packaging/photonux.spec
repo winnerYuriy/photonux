@@ -8,6 +8,7 @@ PKG = ROOT / "src" / "photonux"
 
 sys.path.insert(0, str(ROOT / "packaging"))
 from host_libs import without_host_libraries  # noqa: E402
+from third_party_licenses import license_datas  # noqa: E402
 
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
@@ -18,6 +19,8 @@ a = Analysis(
         # Ліцензія Photonux (GPL-3.0) і ліцензії стороннього коду (MIT вимагає класти їх разом із програмою)
         (str(ROOT / "LICENSE"), "."),
         (str(ROOT / "THIRD_PARTY.md"), "."),
+        # Тексти ліцензій вкладених бібліотек (Qt/PySide6 — LGPL-3.0, NumPy, Pillow…) → licenses/
+        *license_datas(),
     ],
     hiddenimports=["PySide6.QtSvg"],
     # Не тягнемо те, що Photonux не використовує (менший розмір)

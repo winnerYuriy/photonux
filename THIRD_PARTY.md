@@ -1,5 +1,29 @@
 # Сторонній код у Photonux
 
+Photonux поширюється за ліцензією GPL-3.0 або новішою (файл [LICENSE](LICENSE)).
+Нижче — сторонні бібліотеки й код, які входять у програму, та їхні ліцензії.
+
+## Бібліотеки, вкладені в AppImage і RPM
+
+AppImage і RPM містять готову теку з Python і бібліотеками (див. `scripts/build_bundle.sh`).
+Повні тексти ліцензій лежать у цій теці поруч із програмою: `LICENSE`, `THIRD_PARTY.md`
+і тека `licenses/` (для RPM — `/opt/photonux/_internal/`). Їх збирає `packaging/third_party_licenses.py`.
+
+| Бібліотека | Ліцензія | Звідки текст у `licenses/` |
+|---|---|---|
+| [Qt 6](https://www.qt.io/) через [PySide6](https://doc.qt.io/qtforpython-6/) і Shiboken6 | LGPL-3.0 (на вибір також GPL-2.0 або GPL-3.0) | `packaging/licenses/LGPL-3.0.txt`, текст GPL-3.0 — у `LICENSE` |
+| [NumPy](https://numpy.org/) разом із вкладеним OpenBLAS | BSD-3-Clause та інші дозвільні (0BSD, MIT, Zlib, CC0-1.0) | з пакета numpy |
+| [Pillow](https://python-pillow.github.io/) разом із вкладеними libjpeg-turbo, libpng, libtiff, libwebp, FreeType, LittleCMS, HarfBuzz та іншими | MIT-CMU; вкладені бібліотеки — власні дозвільні ліцензії, усі в одному файлі | з пакета pillow |
+| [psd-tools](https://github.com/psd-tools/psd-tools) | MIT | з пакета psd-tools |
+| [attrs](https://www.attrs.org/) | MIT | з пакета attrs |
+| [Python](https://www.python.org/) | PSF-2.0 | зі збірки Python |
+
+**Qt і LGPL.** Photonux не змінює Qt і PySide6, а використовує їх як окремі динамічні бібліотеки
+(`.so` у теці програми). Їх можна замінити власною збіркою тієї самої версії: розпакуйте AppImage
+(`--appimage-extract`) або замініть файли в `/opt/photonux/_internal/PySide6/` після встановлення RPM.
+Вихідний код Qt і Qt for Python тієї версії, що вказана в `pyproject.toml`, доступний на
+[download.qt.io](https://download.qt.io/official_releases/) і [code.qt.io](https://code.qt.io/).
+
 ## psd-tools
 
 Формули «Яскравість/контраст» (`src/photonux/core/adjust.py`, звичайний і старий алгоритм)
