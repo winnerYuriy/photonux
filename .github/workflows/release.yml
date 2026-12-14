@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:45
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Photonux-RPM
 
@@ -133,7 +133,7 @@ jobs:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Photonux-RPM
 
