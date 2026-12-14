@@ -24,8 +24,8 @@ jobs:
       # Нові numpy потребують Python 3.12+, тож для 3.11 окремий закріплений файл
       LOCK: ${{ matrix.python-version == '3.11' && 'requirements/dev-py311.txt' || 'requirements/dev.txt' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Системні бібліотеки для Qt
@@ -42,8 +42,8 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Встановлення інструментів перевірки
