@@ -23,6 +23,17 @@ DEFAULT_JPEG_QUALITY = 10  # шкала 0–12, як у CS5
 EXIF_ORIENTATION = 0x0112
 
 
+def loses_layers(doc: Document) -> bool:
+    """Чи пропаде щось при збереженні в PNG/JPEG: шари, маски, стилі, коригування.
+
+    Ці формати зберігають лише зведену картинку.
+    """
+    if len(doc.layers) > 1:
+        return True
+    return any(layer.mask is not None or layer.style is not None
+               or layer.is_adjustment or layer.is_group for layer in doc.layers)
+
+
 def jpeg_quality_to_pillow(quality: int) -> int:
     """Перевести якість 0–12 (CS5) у шкалу Pillow 1–100 (приблизно)."""
     quality = max(0, min(12, quality))

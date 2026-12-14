@@ -120,3 +120,48 @@ def test_canvas_shows_real_pixels(window, tmp_path):
     image = canvas.viewport().grab().toImage()
     center = image.pixelColor(image.width() // 2, image.height() // 2)
     assert center.red() == 255 and center.green() == 0
+
+
+# --- Знахідка 1 аудиту: PNG/JPEG не зберігає шари ---
+
+def test_flat_export_of_layered_document_stays_dirty(window, photo, tmp_path):
+    """PNG не зберігає шари: документ лишається незбереженим і зі старою назвою."""
+    window.open_path(photo)
+    window.new_layer()
+    canvas = window.current_canvas()
+    window.save_document_as(tmp_path / "copy.png")
+    assert (tmp_path / "copy.png").exists()
+    assert canvas.history.dirty
+    assert canvas.document.path == photo.resolve()
+    assert window.tabs.tabText(0).startswith("photo.jpg @ ")
+
+
+def test_close_after_flat_export_asks(window, photo, tmp_path, monkeypatch):
+    window.open_path(photo)
+    window.new_layer()
+    window.save_document_as(tmp_path / "copy.png")
+    asked = []
+    monkeypatch.setattr(window, "ask_save_changes", lambda name: asked.append(name) or "cancel")
+    window.close_document()
+    assert asked
+    assert window.tabs.count() == 1
+
+
+def test_save_layered_flat_file_asks_where(window, photo, tmp_path, monkeypatch):
+    """Ctrl+S для JPEG із шарами відкриває «Зберегти як», а не пише JPEG мовчки."""
+    window.open_path(photo)
+    window.new_layer()
+    out = tmp_path / "work.pnx"
+    monkeypatch.setattr(window, "_ask_save_path", lambda document: out)
+    assert window.save_document()
+    assert out.exists()
+    assert not window.current_canvas().history.dirty
+
+
+def test_flat_export_of_single_layer_marks_saved(window, photo, tmp_path):
+    window.open_path(photo)
+    window.flip_horizontal()
+    window.save_document_as(tmp_path / "copy.png")
+    canvas = window.current_canvas()
+    assert not canvas.history.dirty
+    assert canvas.document.path == (tmp_path / "copy.png").resolve()
