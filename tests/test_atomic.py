@@ -3,7 +3,6 @@
 import os
 import stat
 
-import numpy as np
 import pytest
 from PIL import Image
 
