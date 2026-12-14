@@ -31,6 +31,9 @@ photonux = ["resources/icons/*.svg", "resources/icons/*.txt", "i18n/*.qm"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
+# Повільні бенчмарки (великі зображення) не йдуть у кожному прогоні: pytest -m slow
+markers = ["slow: бенчмарки й перевірки пам'яті на великих зображеннях"]
+addopts = "-m 'not slow'"
 
 [tool.ruff]
 target-version = "py311"
@@ -62,6 +65,7 @@ files = [
     "src/photonux/core/contours.py",
     "src/photonux/core/document.py",
     "src/photonux/core/fade.py",
+    "src/photonux/core/history.py",
     "src/photonux/core/i18n.py",
     "src/photonux/core/layer_style.py",
     "src/photonux/core/move.py",

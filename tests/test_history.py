@@ -229,3 +229,121 @@ def test_snapshot_restores_small_layers_exactly():
     history.jump_to(1)
     history.jump_to(0)
     assert np.array_equal(doc.layers[1].pixels, expected[1])
+
+
+# --- HIST-H3 і HIST-M2 повного аудиту: бюджет пам'яті й швидке відкидання кроків ---
+
+def _layered_doc(size=64, count=5):
+    doc = Document.new("m", size, size, Background.WHITE)
+    for i in range(count - 1):
+        doc.add_layer(f"L{i}", np.zeros((size, size, 4), np.uint8))
+    return doc
+
+
+def _filter(doc, layer, value):
+    """Як фільтр на весь шар: повні «до» і «після»."""
+    before = doc.layers[layer].pixels.copy()
+    after = np.full_like(before, value)
+    return PatchCommand("Filter", layer, 0, 0, before, after)
+
+
+def test_history_keeps_within_memory_budget():
+    """T-30: після багатьох фільтрів кроки історії не займають більше бюджету."""
+    doc = _layered_doc()
+    one = 2 * doc.layers[0].pixels.nbytes          # «до» і «після» одного фільтра
+    history = History(doc, "Open", memory_limit=5 * one)
+    for i in range(25):
+        history.push(_filter(doc, i % 5, i + 1))
+    assert history.steps_memory_bytes() <= 5 * one
+    assert len(history.steps) == 5
+    assert history.memory_limit == 5 * one
+
+
+def test_memory_budget_keeps_last_step_even_if_bigger():
+    doc = _layered_doc()
+    history = History(doc, "Open", memory_limit=10)
+    history.push(_filter(doc, 0, 7))
+    history.push(_filter(doc, 1, 8))
+    assert len(history.steps) == 1
+    history.undo()
+    assert (doc.layers[1].pixels == 0).all()
+
+
+def test_states_stay_exact_after_budget_drops_steps():
+    """Відкинуті кроки переходять у «базу»: усі рядки історії дають правильний стан."""
+    doc = _layered_doc()
+    reference = []
+    one = 2 * doc.layers[0].pixels.nbytes
+    history = History(doc, "Open", memory_limit=3 * one)
+    for i in range(10):
+        history.push(_filter(doc, i % 5, 10 * (i + 1)))
+        reference.append([layer.pixels.copy() for layer in doc.layers])
+    assert len(history.steps) == 3
+    for position in (3, 1, 2, 0, 3):
+        history.jump_to(position)
+        if position == 0:
+            assert all((layer.pixels[..., :3] == 255).all() if n == 0 else (layer.pixels == 0).all()
+                       for n, layer in enumerate(doc.layers))
+        else:
+            expected = reference[10 - 3 + position - 1]
+            assert all((a.pixels == b).all() for a, b in zip(doc.layers, expected, strict=True))
+
+
+def test_default_memory_limit_is_reasonable():
+    from photonux.core.history import default_memory_limit
+    limit = default_memory_limit()
+    assert 256 * 2**20 <= limit <= 4 * 2**30
+
+
+def test_dropping_oldest_step_copies_only_what_changes(monkeypatch):
+    """T-31: після межі кроків push не копіює всі шари документа щоразу."""
+    from photonux.core import layer as layer_module
+    doc = _layered_doc(count=5)
+    history = History(doc, "Open", limit=3, memory_limit=2**40)
+    for i in range(5):                       # межу вже перейдено, база створена
+        history.push(_filter(doc, 0, i + 1))
+    copies = []
+    original = layer_module.Layer.copy
+    monkeypatch.setattr(layer_module.Layer, "copy",
+                        lambda self, *a, **k: copies.append(self) or original(self, *a, **k))
+    for i in range(5):
+        history.push(_filter(doc, 0, 50 + i))
+    assert copies == []
+    history.jump_to(0)
+    assert (doc.layers[0].pixels[..., :3] == 255).all()
+
+
+def test_dropped_steps_do_not_share_layers_with_document():
+    """База історії тримає власні копії: зміна шару документа не зачіпає її."""
+    from photonux.core.layer_commands import NewLayerCommand
+    doc = _layered_doc(count=1)
+    history = History(doc, "Open", limit=2, memory_limit=2**40)
+    history.push(NewLayerCommand())
+    history.push(_filter(doc, 1, 9))
+    history.push(_filter(doc, 1, 77))        # NewLayer відкинуто в базу
+    history.push(_filter(doc, 0, 5))         # фільтр 9 теж у базі
+    base_layers = history._base[0]
+    assert not {id(layer) for layer in base_layers} & {id(layer) for layer in doc.layers}
+    doc.layers[1].pixels[:] = 123            # зміна документа поза історією
+    history.jump_to(0)
+    history.jump_to(1)
+    assert (doc.layers[1].pixels == 77).all()
+
+
+@pytest.mark.slow
+def test_push_after_limit_is_not_much_slower_on_4k():
+    """T-31 як бенчмарк: 4K × 5 шарів, push після межі не повільніший у 3 рази."""
+    import time
+    doc = _layered_doc(size=4096, count=5)
+    history = History(doc, "Open", memory_limit=2**40)
+
+    def timed(value):
+        command = PatchCommand("Brush", 1, 0, 0, np.zeros((64, 64, 4), np.uint8),
+                               np.full((64, 64, 4), value, np.uint8))
+        start = time.perf_counter()
+        history.push(command)
+        return time.perf_counter() - start
+
+    before = sorted(timed(i) for i in range(1, 20))[9]
+    after = sorted(timed(i) for i in range(20, 40))[10]
+    assert after <= 3 * before + 0.005
