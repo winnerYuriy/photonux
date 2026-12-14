@@ -509,6 +509,14 @@
     </message>
 </context>
 <context>
+    <name>Background</name>
+    <message>
+        <location filename="../ui/background.py" line="72"/>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+</context>
+<context>
     <name>BlendModes</name>
     <message>
         <location filename="../core/blend.py" line="20"/>
@@ -1912,13 +1920,13 @@
         <translation>Колірний діапазон</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="923"/>
+        <location filename="../ui/main_window.py" line="937"/>
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message>
         <location filename="../core/fill.py" line="168"/>
-        <location filename="../ui/main_window.py" line="951"/>
+        <location filename="../ui/main_window.py" line="965"/>
         <source>Fill</source>
         <translation>Заливка</translation>
     </message>
@@ -2691,32 +2699,32 @@ Photonux працюватиме далі, але безпечніше зараз
 <context>
     <name>FadeDialog</name>
     <message>
-        <location filename="../ui/filter_dialog.py" line="406"/>
+        <location filename="../ui/filter_dialog.py" line="415"/>
         <source>Fade</source>
         <translation>Ослабити</translation>
     </message>
     <message>
-        <location filename="../ui/filter_dialog.py" line="410"/>
+        <location filename="../ui/filter_dialog.py" line="419"/>
         <source>Opacity:</source>
         <translation>Непрозорість:</translation>
     </message>
     <message>
-        <location filename="../ui/filter_dialog.py" line="418"/>
+        <location filename="../ui/filter_dialog.py" line="427"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../ui/filter_dialog.py" line="425"/>
+        <location filename="../ui/filter_dialog.py" line="434"/>
         <source>OK</source>
         <translation>Так</translation>
     </message>
     <message>
-        <location filename="../ui/filter_dialog.py" line="428"/>
+        <location filename="../ui/filter_dialog.py" line="437"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../ui/filter_dialog.py" line="430"/>
+        <location filename="../ui/filter_dialog.py" line="439"/>
         <source>Preview</source>
         <translation>Перегляд</translation>
     </message>
@@ -5327,7 +5335,7 @@ The file stays in %3</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1314"/>
+        <location filename="../ui/main_window.py" line="1328"/>
         <location filename="../ui/window_files.py" line="359"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
@@ -5427,74 +5435,79 @@ Save anyway?</source>
         <translation>Не вдалося виконати запит: цільовий шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="900"/>
+        <location filename="../ui/main_window.py" line="842"/>
+        <source>Applying filter…</source>
+        <translation>Застосування фільтра…</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="914"/>
         <source>Select canvas extension color:</source>
         <translation>Виберіть колір розширення полотна:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1187"/>
+        <location filename="../ui/main_window.py" line="1201"/>
         <source>%1, Layer Mask</source>
         <translation>%1, Маска шару</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1310"/>
+        <location filename="../ui/main_window.py" line="1324"/>
         <source>Delete the group &quot;%1&quot; and its contents, or delete only the group?</source>
         <translation>Видалити групу «%1» разом із вмістом чи лише саму групу?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1312"/>
+        <location filename="../ui/main_window.py" line="1326"/>
         <source>Group and Contents</source>
         <translation>Групу і вміст</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1313"/>
+        <location filename="../ui/main_window.py" line="1327"/>
         <source>Group Only</source>
         <translation>Лише групу</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1444"/>
+        <location filename="../ui/main_window.py" line="1458"/>
         <source>New Group from Layers</source>
         <translation>Нова група з шарів</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1674"/>
+        <location filename="../ui/main_window.py" line="1688"/>
         <source>Styles (*.asl)</source>
         <translation>Стилі (*.asl)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1676"/>
+        <location filename="../ui/main_window.py" line="1690"/>
         <source>Save Styles</source>
         <translation>Зберегти стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1679"/>
+        <location filename="../ui/main_window.py" line="1693"/>
         <source>Load Styles</source>
         <translation>Завантажити стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1698"/>
+        <location filename="../ui/main_window.py" line="1712"/>
         <source>Could not open or save the styles file %1:
 %2</source>
         <translation>Не вдалося відкрити чи зберегти файл стилів %1:
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1878"/>
+        <location filename="../ui/main_window.py" line="1892"/>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1904"/>
+        <location filename="../ui/main_window.py" line="1918"/>
         <source>Photonux %1 — raster image editor for Linux.</source>
         <translation>Photonux %1 — растровий графічний редактор для Linux.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1905"/>
+        <location filename="../ui/main_window.py" line="1919"/>
         <source>Icons: Tabler Icons (MIT License).</source>
         <translation>Іконки: Tabler Icons (ліцензія MIT).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1908"/>
+        <location filename="../ui/main_window.py" line="1922"/>
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
