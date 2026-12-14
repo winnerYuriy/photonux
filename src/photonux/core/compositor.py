@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import os
 import weakref
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -21,6 +23,16 @@ from photonux.core.mask import effective_mask, mask_key
 from photonux.core.style_sources import Styler
 
 DEFAULT_CHUNK_ROWS = 64
+MAX_WORKERS = 16
+
+
+def default_workers() -> int:
+    """Скільки потоків брати для зведення: за кількістю ядер.
+
+    NumPy відпускає GIL на важких операціях, тож шматки справді рахуються
+    паралельно (так само, як плитки в core.render.TileRenderer).
+    """
+    return max(1, min(MAX_WORKERS, os.cpu_count() or 1))
 # Глобальне освітлення, коли документ невідомий (як у новому документі CS5)
 DEFAULT_LIGHT = (GLOBAL_ANGLE, GLOBAL_ALTITUDE)
 
@@ -98,17 +110,30 @@ def _has_sources(layers, lo, hi) -> bool:
 
 def _composite_range(layers, lo: int, hi: int, width: int, height: int, base=None,
                      chunk_rows: int = DEFAULT_CHUNK_ROWS,
-                     light=DEFAULT_LIGHT) -> np.ndarray | None:
-    """Звести шари [lo, hi) поверх base. None — немає жодного видимого шару й основи."""
+                     light=DEFAULT_LIGHT, workers: int | None = None) -> np.ndarray | None:
+    """Звести шари [lo, hi) поверх base. None — немає жодного видимого шару й основи.
+
+    Шматки по chunk_rows рядків рахуються в workers потоках (None — за кількістю ядер).
+    """
     every = slice(None)
     if not _has_sources(layers, lo, hi):
         return base
     result = np.empty((height, width, 4), np.uint8)
-    for y0 in range(0, height, chunk_rows):
+
+    def chunk(y0: int) -> None:
         y1 = min(height, y0 + chunk_rows)
         rows = slice(y0, y1)
         result[y0:y1] = blend_stack(_sources(layers, rows, every, lo, hi, light),
                                     None if base is None else base[y0:y1], (y1 - y0, width))
+
+    starts = range(0, height, chunk_rows)
+    workers = default_workers() if workers is None else workers
+    if workers <= 1 or len(starts) < 2:
+        for y0 in starts:
+            chunk(y0)
+    else:
+        with ThreadPoolExecutor(max_workers=min(workers, len(starts))) as pool:
+            list(pool.map(chunk, starts))   # list — щоб виняток із потоку дійшов сюди
     return result
 
 
@@ -134,11 +159,13 @@ def _single_plain(layers):
 
 
 def composite_list(layers, width: int, height: int,
-                   chunk_rows: int = DEFAULT_CHUNK_ROWS, light=DEFAULT_LIGHT) -> np.ndarray:
+                   chunk_rows: int = DEFAULT_CHUNK_ROWS, light=DEFAULT_LIGHT,
+                   workers: int | None = None) -> np.ndarray:
     """Звести довільний список шарів (без кешу) — для об'єднання шарів.
 
     light — глобальне освітлення документа (для ефектів шарів)."""
-    result = _composite_range(layers, 0, len(layers), width, height, None, chunk_rows, light)
+    result = _composite_range(layers, 0, len(layers), width, height, None, chunk_rows, light,
+                              workers)
     if result is None:
         return np.zeros((height, width, 4), np.uint8)
     return result
@@ -159,7 +186,8 @@ def composite_region(layers, rows: slice, cols: slice, light=DEFAULT_LIGHT) -> n
     return blend_stack(sources, None, shape)
 
 
-def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
+def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS,
+              workers: int | None = None) -> np.ndarray:
     """Зведене зображення документа (висота × ширина × 4, uint8).
 
     Результат не можна змінювати: для одного непрозорого шару це самі
@@ -185,10 +213,10 @@ def composite(doc, chunk_rows: int = DEFAULT_CHUNK_ROWS) -> np.ndarray:
             base = plain.pixels  # без копії
         else:
             base = _composite_range(layers, 0, split, doc.width, doc.height, None, chunk_rows,
-                                    light)
+                                    light, workers)
         doc._below_cache = (size, keys, base)
     result = _composite_range(layers, split, len(layers), doc.width, doc.height, base,
-                              chunk_rows, light)
+                              chunk_rows, light, workers)
     if result is None:
         return np.zeros((doc.height, doc.width, 4), np.uint8)
     return result
