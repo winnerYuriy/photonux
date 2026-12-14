@@ -87,6 +87,8 @@ def main() -> int:
 
     window = MainWindow()
     window.show()
+    if os.environ.get("PHOTONUX_SMOKE_TEST") != "1":
+        window.offer_recovery()   # якщо минулого разу програма впала — відновити документи
 
     # Відкрити файли, передані в командному рядку (наприклад, «Відкрити за допомогою…»)
     for arg in sys.argv[1:]:

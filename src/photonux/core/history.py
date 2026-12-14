@@ -186,6 +186,11 @@ class History:
         self._saved_position = self.position
         self._notify()
 
+    def mark_unsaved(self) -> None:
+        """Документ ніде не збережено в теперішньому стані (відновлений після збою)."""
+        self._saved_position = None
+        self._notify()
+
     def names(self) -> list[str]:
         """Рядки палітри «Історія» (перекладені)."""
         return [self.snapshot_name] + [

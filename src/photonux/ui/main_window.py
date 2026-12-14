@@ -49,8 +49,10 @@ from photonux.core.style_library import StyleLibrary
 from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
-from photonux.io import images, open_file, pnx, psd, save_file
+from photonux.io import images, open_file, pnx, psd, recovery, save_file
 
+from photonux.ui.autosave import Autosaver
+from photonux.ui.background import run_in_background
 from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
@@ -441,6 +443,8 @@ def tr(text: str) -> str:
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        self._busy = False   # іде робота з файлом у фоновому потоці (див. _in_background)
+        self.autosaver = Autosaver(self)
         self.setObjectName("main_window")
         self.setWindowTitle("Photonux")
         self.setWindowIcon(app_icon())
@@ -856,6 +860,7 @@ class MainWindow(QMainWindow):
         canvas.set_tool(self.toolbox.current.id)
         canvas.zoom_changed.connect(lambda _z, c=canvas: self._update_tab_title(c))
         history.add_listener(lambda c=canvas: self._history_changed(c))
+        self.autosaver.watch(canvas)
         index = self.tabs.addTab(canvas, "")
         self.tabs.setCurrentIndex(index)
         # Як у CS5: велике фото відкривається цілим у вікні, мале — у 100%
@@ -909,8 +914,8 @@ class MainWindow(QMainWindow):
                 self.tabs.setCurrentIndex(i)
                 return
         try:
-            with busy_cursor():
-                document = open_file(path)
+            document = self._in_background(self.tr("Opening “%1”…").replace("%1", path.name),
+                                           open_file, path)
         except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
             self.show_error(self.tr("Could not open “%1”:\n%2")
                             .replace("%1", path.name).replace("%2", str(error)))
@@ -920,6 +925,46 @@ class MainWindow(QMainWindow):
         self._remember_file(path)
         if document.import_notes:
             self.show_import_notes(document)
+
+    def offer_recovery(self) -> None:
+        """Після збою: запропонувати відновити документи з автозбереження."""
+        orphans = recovery.find_orphans(self.autosaver.root)
+        if not orphans:
+            return
+        restore = self.ask_restore([item.name for item in orphans])
+        failed = set()
+        if restore:
+            for item in orphans:
+                try:
+                    document = self._in_background(
+                        self.tr("Opening “%1”…").replace("%1", item.name),
+                        pnx.load, item.document_path)
+                except Exception as error:
+                    failed.add(item.session_dir)   # теку лишаємо: файл можна спробувати вручну
+                    self.show_error(self.tr("Could not recover “%1”:\n%2\n\nThe file stays in %3")
+                                    .replace("%1", item.name).replace("%2", str(error))
+                                    .replace("%3", str(item.session_dir)))
+                    continue
+                document.name = item.name
+                document.path = item.original_path
+                canvas = self._add_canvas(document, self.tr("Open"))
+                canvas.history.mark_unsaved()
+        for directory in {item.session_dir for item in orphans} - failed:
+            recovery.discard(directory)
+
+    def ask_restore(self, names: list[str]) -> bool:
+        """Спитати, чи відновлювати документи після збою."""
+        lines = "\n".join("• " + name for name in names)
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle("Photonux")
+        box.setText(self.tr("Photonux did not close properly last time."))
+        box.setInformativeText(self.tr("Recover unsaved documents?\n\n%1").replace("%1", lines))
+        restore = box.addButton(self.tr("Recover"), QMessageBox.AcceptRole)
+        box.addButton(self.tr("Discard"), QMessageBox.DestructiveRole)
+        box.setDefaultButton(restore)
+        box.exec()
+        return box.clickedButton() is restore
 
     def show_import_notes(self, document: Document) -> None:
         """Після відкриття PSD: що з файлу Photonux поки не підтримує і що змінено."""
@@ -1044,8 +1089,8 @@ class MainWindow(QMainWindow):
                 return False
             maximize = asked
         try:
-            with busy_cursor():
-                save_file(canvas.document, path, quality, maximize)
+            self._in_background(self.tr("Saving “%1”…").replace("%1", path.name),
+                                save_file, canvas.document, path, quality, maximize)
         except Exception as error:
             self.show_error(self.tr("Could not save “%1”:\n%2")
                             .replace("%1", path.name).replace("%2", str(error)))
@@ -1071,6 +1116,7 @@ class MainWindow(QMainWindow):
         if not self._maybe_save(canvas):
             return False
         self.tabs.removeTab(index)
+        self.autosaver.forget(canvas)
         canvas.deleteLater()
         self._current_tab_changed()
         return True
@@ -2622,13 +2668,25 @@ class MainWindow(QMainWindow):
         self.toolbox_widget.set_columns(1)
         self._default_dock_sizes()
 
+    def _in_background(self, label: str, func, *args):
+        """Довга робота з файлом у фоновому потоці; вікно тим часом не зависає."""
+        self._busy = True
+        try:
+            return run_in_background(self, label, func, *args)
+        finally:
+            self._busy = False
+
     def closeEvent(self, event) -> None:  # noqa: N802
+        if self._busy:   # файл саме пишеться — закривати не можна
+            event.ignore()
+            return
         # Спершу питаємо про незбережені документи; «Скасувати» зупиняє вихід
         for i in reversed(range(self.tabs.count())):
             if not self._close_tab(i):
                 event.ignore()
                 return
         self.save_layout()
+        self.autosaver.shutdown()
         super().closeEvent(event)
 
 
