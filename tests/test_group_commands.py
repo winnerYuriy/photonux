@@ -6,10 +6,9 @@ import pytest
 from photonux.core import group_commands as gc
 from photonux.core import groups as gr
 from photonux.core import layer_commands as lc
-from photonux.core.compositor import composite, composite_list
+from photonux.core.compositor import composite
 from photonux.core.document import Background, Document
 from photonux.core.history import History
-from photonux.core.layer import Layer
 
 
 def solid(w, h, rgba):

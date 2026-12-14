@@ -2,7 +2,7 @@
 # Зібрати «самодостатню» теку Photonux (Python + Qt + бібліотеки) через PyInstaller.
 # Цю теку потім пакують scripts/build_appimage.sh (AppImage) і scripts/build_rpm.sh (RPM).
 #   scripts/build_bundle.sh   → build/bundle/dist/photonux/
-# Потрібно: python3 (3.10+).
+# Потрібно: python3 (3.11+).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -13,8 +13,10 @@ VENV="$BUILD/venv"
 if [ ! -x "$VENV/bin/python" ]; then
   python3 -m venv "$VENV"
 fi
-"$VENV/bin/pip" install -q --upgrade pip
-"$VENV/bin/pip" install -q . pyinstaller
+# Лише закріплені версії з перевіркою хешів (requirements/build.txt, оновлює
+# scripts/update_requirements.sh або Dependabot), потім сам Photonux без залежностей
+"$VENV/bin/pip" install -q --require-hashes -r requirements/build.txt
+"$VENV/bin/pip" install -q --no-deps --no-build-isolation .
 
 VERSION=$("$VENV/bin/python" -c "from photonux import __version__; print(__version__)")
 echo "Збираю теку Photonux $VERSION"

@@ -90,7 +90,7 @@ def test_fill_field_one_step(window):
 
 
 def test_double_click_row_opens_style(window, monkeypatch):
-    canvas = new_doc(window)
+    new_doc(window)
     pages = []
     monkeypatch.setattr(window, "layer_style_at", lambda i, p="blending": pages.append((i, p)))
     panel = window.layers_panel

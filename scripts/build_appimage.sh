@@ -3,7 +3,7 @@
 #   scripts/build_appimage.sh            → dist/Photonux-<версія>-x86_64.AppImage
 #   scripts/build_appimage.sh --reuse    → те саме, але без повторного PyInstaller,
 #                                          якщо тека build/bundle/dist/photonux уже є
-# Потрібно: python3 (3.10+), інтернет (для завантаження appimagetool при першому запуску).
+# Потрібно: python3 (3.11+), інтернет (для завантаження appimagetool при першому запуску).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -33,10 +33,17 @@ ln -sf photonux.svg "$APPDIR/.DirIcon"
 
 # 4) appimagetool пакує AppDir в один файл (новий тип, без потреби у fuse2)
 mkdir -p "$BUILD"
-TOOL="$BUILD/appimagetool"
-if [ ! -x "$TOOL" ]; then
-  curl -fsSL -o "$TOOL" \
-    https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+#    Конкретний випуск із перевіркою контрольної суми: інакше збірка залежала б від
+#    того, що лежить у «continuous» саме сьогодні. Нова версія — змінити обидва рядки
+#    (сума — у списку файлів випуску на GitHub).
+APPIMAGETOOL_VERSION=1.9.1
+APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+TOOL="$BUILD/appimagetool-$APPIMAGETOOL_VERSION"
+if ! echo "$APPIMAGETOOL_SHA256  $TOOL" | sha256sum -c --status 2>/dev/null; then
+  curl -fsSL -o "$TOOL.part" \
+    "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-x86_64.AppImage"
+  echo "$APPIMAGETOOL_SHA256  $TOOL.part" | sha256sum -c -
+  mv "$TOOL.part" "$TOOL"
   chmod +x "$TOOL"
 fi
 mkdir -p dist

@@ -17,7 +17,7 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame,
     QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMenu, QPushButton, QRadioButton, QSlider, QSpinBox, QStackedWidget, QToolButton,
     QVBoxLayout, QWidget,
@@ -528,7 +528,6 @@ class LayerStyleDialog(QDialog):
                                                                              "pass_through")
         self._items[BLEND_PAGE].setText(self.tr("Blending Options: Custom") if custom
                                         else self.tr("Blending Options: Default"))
-        bold = self._items[BLEND_PAGE].font()
         self.list.blockSignals(False)
 
     def show_page(self, key: str) -> None:

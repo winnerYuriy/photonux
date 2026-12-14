@@ -1,6 +1,5 @@
 """Тести роботи з файлами у вікні: відкрити, зберегти, історія, незбережені зміни."""
 
-import numpy as np
 import pytest
 from PIL import Image
 from PySide6.QtCore import Qt

@@ -8,7 +8,7 @@ from photonux.core.document import Background, Document
 from photonux.core.history import History
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.jpeg_dialog import JpegDialog, quality_label
-from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
+from photonux.ui.new_dialog import NewDocumentDialog
 
 
 def test_new_dialog_defaults(qtbot):

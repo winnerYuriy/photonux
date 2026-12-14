@@ -3,7 +3,7 @@
 #   scripts/build_rpm.sh            → dist/photonux-<версія>-1.x86_64.rpm
 #   scripts/build_rpm.sh --reuse    → те саме, але без повторного PyInstaller,
 #                                     якщо тека build/bundle/dist/photonux уже є
-# Потрібно: python3 (3.10+), rpmbuild (на Fedora — пакет rpm-build), readelf (binutils).
+# Потрібно: python3 (3.11+), rpmbuild (на Fedora — пакет rpm-build), readelf (binutils).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)

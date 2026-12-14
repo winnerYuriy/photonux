@@ -40,7 +40,8 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          pip install -e ".[dev]"
+          pip install --require-hashes -r requirements/dev.txt
+          pip install --no-deps -e .
           pytest -q
 
       - name: Збірка AppImage

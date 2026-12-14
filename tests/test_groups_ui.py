@@ -1,6 +1,5 @@
 """Тести груп шарів в інтерфейсі: палітра «Шари», меню «Шар», клавіші (етап 10)."""
 
-from PySide6.QtCore import Qt
 
 from photonux.core import groups as gr
 from photonux.ui.new_dialog import NewDocumentParams

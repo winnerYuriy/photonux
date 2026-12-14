@@ -13,7 +13,7 @@ from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
 from photonux.core.commands import Command
 from photonux.core.compositor import doc_light
 from photonux.core.document import Document
-from photonux.core.effects import INNER, OVER, UNDER
+from photonux.core.effects import INNER, UNDER
 from photonux.core.layer import Layer
 from photonux.core.layer_style import LayerStyle, effect_name, style_active
 
