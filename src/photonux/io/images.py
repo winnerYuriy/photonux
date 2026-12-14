@@ -6,12 +6,14 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps
 
 from photonux.core.document import Document
+from photonux.io import limits
 from photonux.io.atomic import atomic_write
 
 # Розширення, які можна відкрити
@@ -43,7 +45,13 @@ def jpeg_quality_to_pillow(quality: int) -> int:
 
 def load(path: Path) -> Document:
     path = Path(path)
-    with Image.open(path) as img:
+    try:
+        img = Image.open(path)
+    except Image.DecompressionBombError as error:
+        raise limits.TooLargeError(f"Зображення завелике: {_size_from(error)} пікселів. "
+                                   f"Photonux відкриває до {limits.MAX_PIXELS // 10**6} Мп.") from error
+    with img:
+        limits.check_size(img.width, img.height, layers=1)
         img.load()
         dpi = img.info.get("dpi", (72, 72))[0] or 72
         # Повернути фото за EXIF-орієнтацією (фото з телефону)
@@ -53,6 +61,12 @@ def load(path: Path) -> Document:
         rgba = np.array(upright.convert("RGBA"))
     return Document.from_pixels(path.name, rgba, resolution=float(dpi), path=path,
                                 exif=exif_bytes, copy=False)
+
+
+def _size_from(error: Exception) -> str:
+    """Розмір із повідомлення Pillow «Image size (W pixels) ...»."""
+    numbers = re.findall(r"\d+", str(error))
+    return f"{int(numbers[0]):,}".replace(",", " ") if numbers else "?"
 
 
 def save(doc: Document, path: Path, jpeg_quality: int = DEFAULT_JPEG_QUALITY) -> None:

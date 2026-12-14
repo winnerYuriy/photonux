@@ -26,6 +26,7 @@ import numpy as np
 from PIL import Image
 
 from photonux.core.document import Document
+from photonux.io import limits
 from photonux.io.atomic import atomic_write
 from photonux.core.adjust_layer import Adjustment
 from photonux.core.groups import is_valid
@@ -103,14 +104,21 @@ def load(path: Path) -> Document:
     try:
         with zipfile.ZipFile(path) as z:
             meta = json.loads(z.read("document.json"))
-            if meta.get("format") != FORMAT_NAME:
+            if not isinstance(meta, dict) or meta.get("format") != FORMAT_NAME:
                 raise FormatError("Це не файл Photonux")
             version = int(meta.get("version", 0))
             if version > FORMAT_VERSION:
                 raise FormatError("Файл створено новішою версією Photonux")
-            doc = Document(path.name, int(meta["width"]), int(meta["height"]),
+            width, height = int(meta["width"]), int(meta["height"])
+            if width <= 0 or height <= 0:
+                raise FormatError(f"Файл пошкоджено: розмір {width}×{height}")
+            infos = meta["layers"]
+            if not isinstance(infos, list) or not all(isinstance(i, dict) for i in infos):
+                raise FormatError("Файл пошкоджено: неправильний список шарів")
+            limits.check_size(width, height, layers=len(infos))
+            doc = Document(path.name, width, height,
                            resolution=float(meta.get("resolution", 72)), path=path)
-            for info in meta["layers"]:
+            for info in infos:
                 adjustment = None
                 if info.get("adjustment"):   # з'явилося у версії 3
                     adjustment = Adjustment.from_dict(info["adjustment"])
@@ -119,6 +127,7 @@ def load(path: Path) -> Document:
                     pixels = empty_pixels(doc.width, doc.height)
                 else:
                     with Image.open(io.BytesIO(z.read(info["file"]))) as img:
+                        _check_shape(img, width, height, info.get("name"))
                         pixels = np.asarray(img.convert("RGBA")).copy()
                 layer = Layer(
                     name=info.get("name", ""),
@@ -146,6 +155,7 @@ def load(path: Path) -> Document:
                 mask_info = info.get("mask")  # з'явилося у версії 2
                 if mask_info:
                     with Image.open(io.BytesIO(z.read(mask_info["file"]))) as img:
+                        _check_shape(img, width, height, info.get("name"), "маска шару")
                         layer.mask = np.asarray(img.convert("L")).copy()
                     types = {"mask_enabled": bool, "mask_linked": bool, "mask_density": float,
                              "mask_feather": float, "mask_default": int}
@@ -162,6 +172,14 @@ def load(path: Path) -> Document:
             doc.clamp_active()
             if "exif.bin" in z.namelist():
                 doc.exif = z.read("exif.bin")
-    except (zipfile.BadZipFile, KeyError, ValueError) as error:
+    except (zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError,
+            Image.DecompressionBombError) as error:
         raise FormatError(f"Файл пошкоджено: {error}") from error
     return doc
+
+
+def _check_shape(img: Image.Image, width: int, height: int, name, what: str = "шар") -> None:
+    """Шар і маска мусять бути розміром із документ, інакше зведення впаде пізніше."""
+    if img.size != (width, height):
+        raise FormatError(f"Файл пошкоджено: {what} «{name}» має розмір "
+                          f"{img.width}×{img.height}, а документ {width}×{height}")
