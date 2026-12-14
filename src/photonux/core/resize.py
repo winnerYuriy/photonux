@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import numpy as np
 from PIL import Image, ImageFilter
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.crop import crop_pixels
 from photonux.core.document import Document

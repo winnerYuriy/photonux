@@ -110,7 +110,7 @@ class Autosaver(QObject):
 
     def _bad_moment(self) -> bool:
         """Зараз документ може бути «посередині» дії: мазок, попередній перегляд у діалозі."""
-        return (QApplication.mouseButtons() != Qt.NoButton
+        return (QApplication.mouseButtons() != Qt.MouseButton.NoButton
                 or QApplication.activeModalWidget() is not None)
 
     def save_now(self, wait: bool = False) -> None:

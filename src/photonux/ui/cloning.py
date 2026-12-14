@@ -13,9 +13,10 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QPointF, QRectF
+from PySide6.QtCore import QCoreApplication, QPointF, QRectF
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTransform
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.clone import SAMPLE_CURRENT, SAMPLE_CURRENT_BELOW, CloneStroke, \
     gray_image, sample_image
 from photonux.core.compositor import composite_list, doc_light
@@ -31,10 +32,10 @@ NO_HEAL_SOURCE_MESSAGE = QT_TRANSLATE_NOOP(
 CLONE_TOOLS = ("clone_stamp", "healing_brush")   # інструменти з джерелом (Alt+клік)
 
 OVERLAY_MODES = {
-    "normal": QPainter.CompositionMode_SourceOver,
-    "darken": QPainter.CompositionMode_Darken,
-    "lighten": QPainter.CompositionMode_Lighten,
-    "difference": QPainter.CompositionMode_Difference,
+    "normal": QPainter.CompositionMode.CompositionMode_SourceOver,
+    "darken": QPainter.CompositionMode.CompositionMode_Darken,
+    "lighten": QPainter.CompositionMode.CompositionMode_Lighten,
+    "difference": QPainter.CompositionMode.CompositionMode_Difference,
 }
 
 
@@ -186,7 +187,7 @@ class CloneHandler:
         if s.clone_overlay_invert:
             part = part.copy()
             part[..., :3] = 255 - part[..., :3]
-        image = QImage(part.data, x1 - x0, y1 - y0, (x1 - x0) * 4, QImage.Format_RGBA8888)
+        image = QImage(part.data, x1 - x0, y1 - y0, (x1 - x0) * 4, QImage.Format.Format_RGBA8888)
         painter.save()
         if s.clone_overlay_clipped:
             path = QPainterPath()
@@ -199,8 +200,8 @@ class CloneHandler:
         painter.setTransform(transform, True)
         painter.setOpacity(s.clone_overlay_opacity)
         painter.setCompositionMode(OVERLAY_MODES.get(s.clone_overlay_mode,
-                                                     QPainter.CompositionMode_SourceOver))
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, not src.is_identity())
+                                                     QPainter.CompositionMode.CompositionMode_SourceOver))
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, not src.is_identity())
         painter.drawImage(QRectF(x0, y0, x1 - x0, y1 - y0), image)
         painter.restore()
 

@@ -64,7 +64,7 @@ def overlay_image(mask: np.ndarray, mode: str) -> QImage | None:
         out[..., 0] = 255
         out[..., 3] = rest // 2
     out = np.ascontiguousarray(out)
-    return QImage(out.data, w, h, 4 * w, QImage.Format_RGBA8888).copy()
+    return QImage(out.data, w, h, 4 * w, QImage.Format.Format_RGBA8888).copy()
 
 
 class Thumbnail(QLabel):
@@ -73,7 +73,7 @@ class Thumbnail(QLabel):
     clicked = Signal(QPoint, object)   # точка в мініатюрі, модифікатори
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit(event.position().toPoint(), event.modifiers())
 
 
@@ -125,7 +125,7 @@ class ColorRangeDialog(QDialog):
 
         self.preview = Thumbnail(self)
         self.preview.setFixedSize(THUMB_SIZE, THUMB_SIZE)
-        self.preview.setAlignment(Qt.AlignCenter)
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.clicked.connect(self._thumb_clicked)
         self.show_selection = QRadioButton(self.tr("Selection"), self)
         self.show_image = QRadioButton(self.tr("Image"), self)
@@ -181,7 +181,7 @@ class ColorRangeDialog(QDialog):
         left.addWidget(self.localized)
         left.addLayout(fuzz_row)
         left.addLayout(range_row)
-        left.addWidget(self.preview, 0, Qt.AlignHCenter)
+        left.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
         radios = QHBoxLayout()
         radios.addWidget(self.show_selection)
         radios.addWidget(self.show_image)
@@ -211,7 +211,7 @@ class ColorRangeDialog(QDialog):
         self._refresh_thumb()
 
     def _slider(self, label: str, low: int, high: int, value: int, suffix: str):
-        slider = QSlider(Qt.Horizontal, self)
+        slider = QSlider(Qt.Orientation.Horizontal, self)
         slider.setRange(low, high)
         spin = QSpinBox(self)
         spin.setRange(low, high)
@@ -281,12 +281,12 @@ class ColorRangeDialog(QDialog):
         y = min(int(ty / self.thumb_k), h - 1)
         self.sample_at(x, y, modifiers)
 
-    def sample_at(self, x: int, y: int, modifiers=Qt.NoModifier) -> None:
+    def sample_at(self, x: int, y: int, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
         """Піпетка в точці документа: Shift — додати, Alt — відняти (як у CS5)."""
         tool = self.tool
-        if modifiers & Qt.ShiftModifier:
+        if modifiers & Qt.KeyboardModifier.ShiftModifier:
             tool = ADD
-        elif modifiers & Qt.AltModifier:
+        elif modifiers & Qt.KeyboardModifier.AltModifier:
             tool = SUBTRACT
         color = self.image[y, x]
         if tool == SAMPLE:

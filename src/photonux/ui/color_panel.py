@@ -35,7 +35,7 @@ class GradientSlider(QWidget):
         p.setPen(QColor("#111111"))
         p.drawRect(bar.adjusted(0, 0, -1, -1))
         x = bar.left() + self.value / 255 * (bar.width() - 1)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(QPen(QColor("#000000")))
         p.setBrush(QColor("#d4d4d4"))
         p.drawPolygon(QPolygonF([QPointF(x, 11), QPointF(x - 4, 17), QPointF(x + 4, 17)]))
@@ -49,7 +49,7 @@ class GradientSlider(QWidget):
         self._pick(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self._pick(event)
 
 
@@ -74,7 +74,7 @@ class SpectrumBar(QWidget):
         r, g, b = (np.clip(np.rint(c), 0, 255).astype(np.uint8)
                    for c in hsb_to_rgb((hue, sat, bri)))
         arr = np.ascontiguousarray(np.stack([r, g, b, np.full_like(r, 255)], -1))
-        return QImage(arr.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+        return QImage(arr.data, w, h, w * 4, QImage.Format.Format_RGBA8888).copy()
 
     def paintEvent(self, event) -> None:  # noqa: N802
         if self._image is None or self._image.size() != self.size():
@@ -94,7 +94,7 @@ class SpectrumBar(QWidget):
         self.picked.emit(self.color_at(pos.x(), pos.y()))
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self.mousePressEvent(event)
 
 
@@ -153,7 +153,7 @@ class ColorPanel(QWidget):
             slider.moved.connect(lambda v, i=row: self._set_channel(i, v))
             spin = QSpinBox(self)
             spin.setRange(0, 255)
-            spin.setButtonSymbols(QSpinBox.NoButtons)
+            spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
             spin.setFixedWidth(40)
             spin.setKeyboardTracking(False)
             spin.valueChanged.connect(lambda v, i=row: self._set_channel(i, v))
@@ -162,7 +162,7 @@ class ColorPanel(QWidget):
             self.sliders.append(slider)
             self.spins.append(spin)
         top = QHBoxLayout()
-        top.addWidget(self.squares, 0, Qt.AlignTop)
+        top.addWidget(self.squares, 0, Qt.AlignmentFlag.AlignTop)
         top.addLayout(grid, 1)
         self.spectrum = SpectrumBar(self)
         self.spectrum.picked.connect(self._set_color)

@@ -22,8 +22,8 @@ import weakref
 from dataclasses import dataclass, field
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.brush import BrushSettings, Stroke
 from photonux.core.compositor import _as_is, _visible, composite_list
 from photonux.core.document import Document

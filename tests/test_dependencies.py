@@ -92,3 +92,12 @@ def test_dependabot_watches_requirements_and_actions():
     config = (ROOT / ".github" / "dependabot.yml").read_text("utf-8")
     assert "package-ecosystem: \"pip\"" in config
     assert "package-ecosystem: \"github-actions\"" in config
+
+
+def test_mypy_runs_in_ci_on_listed_modules():
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    assert any(d.startswith("mypy") for d in pyproject["project"]["optional-dependencies"]["dev"])
+    files = pyproject["tool"]["mypy"]["files"]
+    assert files and all((ROOT / f).is_file() for f in files)
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
+    assert "run: mypy" in workflow

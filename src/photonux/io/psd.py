@@ -17,7 +17,6 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 from psd_tools import PSDImage
 from psd_tools.api import adjustments
 from psd_tools.api.layers import (
@@ -27,6 +26,7 @@ from psd_tools.compression import encode_rle
 from psd_tools.psd.descriptor import Bool
 from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, SectionDivider, Tag
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
 from photonux.core.document import Document
 from photonux.core.groups import (

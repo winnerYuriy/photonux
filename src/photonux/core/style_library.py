@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.layer_style import LayerStyle
 
 STYLE_NAME = QT_TRANSLATE_NOOP("Styles", "Style %1")

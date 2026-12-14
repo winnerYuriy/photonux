@@ -14,7 +14,7 @@ import math
 from typing import Callable
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QPointF, QSize, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QSlider, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.brush import MAX_SIZE, BrushSettings, Stroke, brush_tip
 from photonux.core.brush_presets import PresetList, load_presets
 from photonux.core.document import Background, Document
@@ -38,7 +39,7 @@ def _gray_image(alpha: np.ndarray) -> QImage:
     level = np.clip(np.rint(255.0 * (1.0 - alpha)), 0, 255).astype(np.uint8)
     arr = np.ascontiguousarray(np.stack([level, level, level, np.full_like(level, 255)], -1))
     h, w = level.shape
-    return QImage(arr.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+    return QImage(arr.data, w, h, w * 4, QImage.Format.Format_RGBA8888).copy()
 
 
 def tip_image(settings: BrushSettings, box: int) -> QImage:
@@ -77,7 +78,7 @@ def ask_brush_name(parent, name: str) -> str | None:
     dialog.setWindowTitle(QCoreApplication.translate("BrushPanel", "Brush Name"))
     edit = QLineEdit(name, dialog)
     edit.selectAll()
-    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dialog)
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     form = QFormLayout()
@@ -85,7 +86,7 @@ def ask_brush_name(parent, name: str) -> str | None:
     layout = QHBoxLayout(dialog)
     layout.addLayout(form)
     layout.addWidget(buttons)
-    return edit.text() if dialog.exec() == QDialog.Accepted else None
+    return edit.text() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
 
 def new_brush_name(presets: PresetList) -> str:
@@ -106,20 +107,20 @@ class SliderRow(QWidget):
                  parent=None) -> None:
         super().__init__(parent)
         self.label = QLabel(label, self)
-        self.slider = QSlider(Qt.Horizontal, self)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self)
         self.slider.setRange(minimum, maximum)
         self.spin = QSpinBox(self)
         self.spin.setRange(minimum, maximum)
         self.spin.setSuffix(suffix)
         self.spin.setKeyboardTracking(False)
-        self.spin.setButtonSymbols(QSpinBox.NoButtons)
+        self.spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.spin.setFixedWidth(60)
         self.slider.valueChanged.connect(self._from_slider)
         self.spin.valueChanged.connect(self._from_spin)
         grid = QGridLayout(self)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.addWidget(self.label, 0, 0)
-        grid.addWidget(self.spin, 0, 1, Qt.AlignRight)
+        grid.addWidget(self.spin, 0, 1, Qt.AlignmentFlag.AlignRight)
         grid.addWidget(self.slider, 1, 0, 1, 2)
 
     def set_value(self, value: int) -> None:
@@ -154,7 +155,7 @@ class AngleRoundnessWidget(QWidget):
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = QPointF(32, 32)
         p.setPen(QPen(QColor("#d4d4d4"), 1))
         p.drawEllipse(c, 28, 28)
@@ -169,7 +170,7 @@ class AngleRoundnessWidget(QWidget):
         self._pick(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self._pick(event)
 
     def _pick(self, event) -> None:
@@ -246,13 +247,13 @@ class BrushPanel(QWidget):
         self._page_index: dict[str, int] = {}
         for key, name, flag, works in SECTIONS:
             item = QListWidgetItem(QCoreApplication.translate("BrushPanel", name))
-            item.setData(Qt.UserRole, key)
-            flags = Qt.ItemIsSelectable | Qt.ItemIsEnabled
+            item.setData(Qt.ItemDataRole.UserRole, key)
+            flags = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
             if flag is not None or not works:
-                flags |= Qt.ItemIsUserCheckable
-                item.setCheckState(Qt.Unchecked)
+                flags |= Qt.ItemFlag.ItemIsUserCheckable
+                item.setCheckState(Qt.CheckState.Unchecked)
             if not works:
-                flags &= ~Qt.ItemIsEnabled
+                flags &= ~Qt.ItemFlag.ItemIsEnabled
                 item.setToolTip(self.tr("Not available yet: needs patterns and sampled "
                                         "brushes."))
             item.setFlags(flags)
@@ -272,7 +273,7 @@ class BrushPanel(QWidget):
         self.preview = QLabel(self)
         self.preview.setFixedHeight(56)
         self.preview.setMinimumWidth(200)
-        self.preview.setAlignment(Qt.AlignCenter)
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.new_button = QToolButton(self)
         self.new_button.setIcon(icon("square_plus"))
         self.new_button.setAutoRaise(True)
@@ -287,7 +288,7 @@ class BrushPanel(QWidget):
         top.addWidget(self.pages, 1)
         bottom = QHBoxLayout()
         bottom.addWidget(self.preview, 1)
-        bottom.addWidget(self.new_button, 0, Qt.AlignBottom)
+        bottom.addWidget(self.new_button, 0, Qt.AlignmentFlag.AlignBottom)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 2, 2, 2)
         layout.addLayout(top, 1)
@@ -339,10 +340,10 @@ class BrushPanel(QWidget):
 
     def _build_tip(self, page, column) -> None:
         self.tips = QListWidget(page)
-        self.tips.setViewMode(QListView.IconMode)
+        self.tips.setViewMode(QListView.ViewMode.IconMode)
         self.tips.setIconSize(QSize(28, 28))
-        self.tips.setMovement(QListView.Static)
-        self.tips.setResizeMode(QListView.Adjust)
+        self.tips.setMovement(QListView.Movement.Static)
+        self.tips.setResizeMode(QListView.ResizeMode.Adjust)
         self.tips.setFixedHeight(84)
         self.tips.itemClicked.connect(self._tip_chosen)
         column.addWidget(self.tips)
@@ -440,13 +441,13 @@ class BrushPanel(QWidget):
     def _section_checked(self, item: QListWidgetItem) -> None:
         if self._refreshing:
             return
-        key = item.data(Qt.UserRole)
+        key = item.data(Qt.ItemDataRole.UserRole)
         flag = next((f for k, _n, f, _w in SECTIONS if k == key), None)
         if flag is not None:
-            self._edit(flag, item.checkState() == Qt.Checked)
+            self._edit(flag, item.checkState() == Qt.CheckState.Checked)
 
     def _section_chosen(self, row: int) -> None:
-        key = self.sections.item(row).data(Qt.UserRole) if row >= 0 else "tip"
+        key = self.sections.item(row).data(Qt.ItemDataRole.UserRole) if row >= 0 else "tip"
         if key in self._page_index:
             self.pages.setCurrentIndex(self._page_index[key])
 
@@ -470,7 +471,7 @@ class BrushPanel(QWidget):
 
     def show_section(self, key: str) -> None:
         for i in range(self.sections.count()):
-            if self.sections.item(i).data(Qt.UserRole) == key:
+            if self.sections.item(i).data(Qt.ItemDataRole.UserRole) == key:
                 self.sections.setCurrentRow(i)
 
     # --- показ ----------------------------------------------------------------
@@ -517,7 +518,7 @@ class BrushPanel(QWidget):
         for i, (_key, _name, flag, _works) in enumerate(SECTIONS):
             if flag is not None:
                 self.sections.item(i).setCheckState(
-                    Qt.Checked if getattr(settings, flag) else Qt.Unchecked)
+                    Qt.CheckState.Checked if getattr(settings, flag) else Qt.CheckState.Unchecked)
         self.sections.blockSignals(False)
         self._refreshing = False
         width = max(200, self.preview.width())
@@ -553,15 +554,15 @@ class BrushPresetsPanel(QWidget):
         self.menu_button = QToolButton(self)
         self.menu_button.setIcon(icon("panel_menu"))
         self.menu_button.setAutoRaise(True)
-        self.menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu_button.setMenu(self._build_menu())
         self.size_row = SliderRow(self.tr("Size:"), 1, MAX_SIZE, self.tr(" px"), self)
         self.size_row.value_changed.connect(self._size_changed)
         self.list = QListWidget(self)
-        self.list.setMovement(QListView.Static)
-        self.list.setResizeMode(QListView.Adjust)
+        self.list.setMovement(QListView.Movement.Static)
+        self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.list.itemClicked.connect(self._chosen)
-        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._context_menu)
         self.toggle_button = QToolButton(self)
         self.toggle_button.setIcon(icon("brush_panel"))
@@ -582,7 +583,7 @@ class BrushPresetsPanel(QWidget):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.addWidget(self.size_row, 1)
-        top.addWidget(self.menu_button, 0, Qt.AlignTop)
+        top.addWidget(self.menu_button, 0, Qt.AlignmentFlag.AlignTop)
         bottom = QHBoxLayout()
         bottom.setContentsMargins(0, 0, 0, 0)
         bottom.addWidget(self.toggle_button)
@@ -636,15 +637,15 @@ class BrushPresetsPanel(QWidget):
             action.setChecked(k == key)
         size, kind = PRESET_VIEWS[key]
         if kind == "icons":
-            self.list.setViewMode(QListView.IconMode)
+            self.list.setViewMode(QListView.ViewMode.IconMode)
             self.list.setIconSize(QSize(size, size))
             self.list.setGridSize(QSize(size + 12, size + 18))
         else:
-            self.list.setViewMode(QListView.ListMode)
+            self.list.setViewMode(QListView.ViewMode.ListMode)
             self.list.setGridSize(QSize())
             self.list.setIconSize(QSize(120, size) if kind == "stroke" else QSize(size, size))
-        self.list.setMovement(QListView.Static)
-        self.list.setResizeMode(QListView.Adjust)
+        self.list.setMovement(QListView.Movement.Static)
+        self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.refresh_list()
 
     def refresh_list(self) -> None:
@@ -717,10 +718,10 @@ class BrushPresetsPanel(QWidget):
             self.presets.remove(row)
 
     def _confirm(self, text: str) -> str:
-        box = QMessageBox(QMessageBox.Question, "Photonux", text, parent=self)
-        ok = box.addButton(QMessageBox.Ok)
-        append = box.addButton(self.tr("Append"), QMessageBox.AcceptRole)
-        box.addButton(QMessageBox.Cancel)
+        box = QMessageBox(QMessageBox.Icon.Question, "Photonux", text, parent=self)
+        ok = box.addButton(QMessageBox.StandardButton.Ok)
+        append = box.addButton(self.tr("Append"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
         box.exec()
         if box.clickedButton() is ok:
             return "replace"

@@ -29,8 +29,8 @@ class StylesGrid(QListWidget):
         self.library = library
         self.thumb = size
         self.with_names = False
-        self.setMovement(QListView.Static)
-        self.setResizeMode(QListView.Adjust)
+        self.setMovement(QListView.Movement.Static)
+        self.setResizeMode(QListView.ResizeMode.Adjust)
         self.itemClicked.connect(self._clicked)
         library.add_listener(self.refresh)
         self.set_list_mode(False)
@@ -38,10 +38,10 @@ class StylesGrid(QListWidget):
     def set_list_mode(self, with_names: bool) -> None:
         self.with_names = with_names
         if with_names:
-            self.setViewMode(QListView.ListMode)
+            self.setViewMode(QListView.ViewMode.ListMode)
             self.setGridSize(QSize())
         else:
-            self.setViewMode(QListView.IconMode)
+            self.setViewMode(QListView.ViewMode.IconMode)
             self.setGridSize(QSize(self.thumb + 6, self.thumb + 6))
         self.setIconSize(QSize(self.thumb, self.thumb))
         self.refresh()
@@ -52,13 +52,13 @@ class StylesGrid(QListWidget):
         for preset in self.library.styles:
             fill = (preset.blending or {}).get("fill_opacity", 1.0)
             pixmap = style_swatch(preset.style, 60, fill).scaled(
-                self.thumb, self.thumb, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                self.thumb, self.thumb, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
             item = QListWidgetItem(QIcon(pixmap), preset.name if self.with_names else "")
             item.setToolTip(preset.name)
             self.addItem(item)
 
     def _clicked(self, item: QListWidgetItem) -> None:
-        shift = bool(QApplication.keyboardModifiers() & Qt.ShiftModifier)
+        shift = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
         self.chosen.emit(self.row(item), shift)
 
 
@@ -80,12 +80,12 @@ class StylesPanel(QWidget):
         self.grid = StylesGrid(library, self)
         self.grid.setObjectName("styles_grid")
         self.grid.chosen.connect(self.apply_requested)
-        self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._context_menu)
         self.menu_button = QToolButton(self)
         self.menu_button.setObjectName("styles_menu")
-        self.menu_button.setArrowType(Qt.DownArrow)
-        self.menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.menu_button.setArrowType(Qt.ArrowType.DownArrow)
+        self.menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu_button.setMenu(self._build_menu())
         self.clear_button = self._button("no_style", self.tr("Clear Style"))
         self.clear_button.setObjectName("clear_style")

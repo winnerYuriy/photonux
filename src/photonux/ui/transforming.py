@@ -53,7 +53,7 @@ class TransformHandler:
         self.canvas = canvas
         f = np.ascontiguousarray(self.transformer.floating)
         h, w = f.shape[:2]
-        self.image = QImage(f.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+        self.image = QImage(f.data, w, h, w * 4, QImage.Format.Format_RGBA8888).copy()
         canvas.refresh()
         self.changed()
         return True
@@ -105,10 +105,10 @@ class TransformHandler:
             self.commit()
 
     def key(self, canvas, key: int) -> bool:
-        if key in (Qt.Key_Return, Qt.Key_Enter):
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.commit()
             return True
-        if key == Qt.Key_Escape:
+        if key == Qt.Key.Key_Escape:
             self.cancel()
             return True
         return False
@@ -120,7 +120,7 @@ class TransformHandler:
             return
         transformer, canvas = self.transformer, self.canvas
         self.transformer = None
-        from photonux.ui.main_window import busy_cursor
+        from photonux.ui.background import busy_cursor
         with busy_cursor():
             command = transformer.finish()
         if command is not None:
@@ -155,7 +155,7 @@ class TransformHandler:
         pen = QPen(QColor(0, 0, 0), 1)
         pen.setCosmetic(True)
         painter.setPen(pen)
-        painter.setBrush(Qt.NoBrush)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPolygon(QPolygonF([QPointF(*p) for p in corners]))
         size = HANDLE / max(canvas.transform().m11(), 1e-6)
         painter.setBrush(QColor(255, 255, 255))

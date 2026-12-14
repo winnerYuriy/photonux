@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP
+
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 # Повний список режимів у порядку CS5 (порожній ключ — роздільник у списку).
 # Назви перекладаються в контексті "BlendModes".

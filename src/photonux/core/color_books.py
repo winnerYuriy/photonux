@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 RGB = tuple[int, int, int]
 

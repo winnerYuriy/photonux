@@ -42,7 +42,7 @@ class DocumentItem(QGraphicsItem):
         super().__init__()
         self.document = document
         self.renderer = TileRenderer(document)
-        self.setFlag(QGraphicsItem.ItemUsesExtendedStyleOption)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption)
 
     def boundingRect(self) -> QRectF:  # noqa: N802
         return QRectF(0, 0, self.document.width, self.document.height)
@@ -57,13 +57,13 @@ class DocumentItem(QGraphicsItem):
         if rect.isEmpty():
             return
         # Зменшене фото — згладжуємо, збільшене — показуємо чіткі пікселі
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, zoom < 1.0)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, zoom < 1.0)
         coords = [(tx, ty)
                   for ty in range(int(rect.top() // span), int(math.ceil(rect.bottom() / span)))
                   for tx in range(int(rect.left() // span), int(math.ceil(rect.right() / span)))]
         for (tx, ty), pixels in zip(coords, self.renderer.tiles(level, coords)):
             h, w = pixels.shape[:2]
-            image = QImage(pixels.data, w, h, w * 4, QImage.Format_RGBA8888)
+            image = QImage(pixels.data, w, h, w * 4, QImage.Format.Format_RGBA8888)
             painter.drawImage(QRectF(tx * span, ty * span, w * scale, h * scale), image)
 
 
@@ -110,10 +110,10 @@ class CanvasView(QGraphicsView):
         self.refresh()
 
         self.setBackgroundBrush(QColor(theme.PASTEBOARD))
-        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.AnchorViewCenter)
-        self.setFocusPolicy(Qt.StrongFocus)
-        self.setFrameShape(QGraphicsView.NoFrame)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setFrameShape(QGraphicsView.Shape.NoFrame)
         self.centerOn(self.document_rect().center())
 
     def refresh(self) -> None:
@@ -174,10 +174,10 @@ class CanvasView(QGraphicsView):
     def set_zoom(self, value: float, anchor_on_mouse: bool = False) -> None:
         value = zoom_steps.clamp(value)
         if not anchor_on_mouse:
-            self.setTransformationAnchor(QGraphicsView.AnchorViewCenter)
+            self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         self.resetTransform()
         self.scale(value, value)
-        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.zoom = value
         self._update_drag_mode()  # курсор-коло залежить від масштабу
         self.zoom_changed.emit(value)
@@ -213,17 +213,17 @@ class CanvasView(QGraphicsView):
         return self._hand_tool or self._space_held
 
     def _update_drag_mode(self) -> None:
-        mode = QGraphicsView.ScrollHandDrag if self.hand_active() else QGraphicsView.NoDrag
+        mode = QGraphicsView.DragMode.ScrollHandDrag if self.hand_active() else QGraphicsView.DragMode.NoDrag
         self.setDragMode(mode)
         if self.hand_active():
-            cursor = Qt.OpenHandCursor
+            cursor = Qt.CursorShape.OpenHandCursor
         elif self._tool_id == "move":
-            cursor = Qt.ArrowCursor if not self._painting_tool() else Qt.SizeAllCursor
+            cursor = Qt.CursorShape.ArrowCursor if not self._painting_tool() else Qt.CursorShape.SizeAllCursor
         elif self._painting_tool():
             # Для пензля видно коло його розміру; для дрібного пензля і піпетки — хрестик
-            cursor = Qt.BlankCursor if self._brush_screen_size() >= 6 else Qt.CrossCursor
+            cursor = Qt.CursorShape.BlankCursor if self._brush_screen_size() >= 6 else Qt.CursorShape.CrossCursor
         else:
-            cursor = Qt.ArrowCursor
+            cursor = Qt.CursorShape.ArrowCursor
         self.viewport().setCursor(cursor)
         self.viewport().update()
 
@@ -270,7 +270,7 @@ class CanvasView(QGraphicsView):
             return
         white = QPen(QColor(255, 255, 255), 1)
         white.setCosmetic(True)
-        black = QPen(QColor(0, 0, 0), 1, Qt.CustomDashLine)
+        black = QPen(QColor(0, 0, 0), 1, Qt.PenStyle.CustomDashLine)
         black.setDashPattern([4, 4])
         black.setDashOffset(self._ants_offset)
         black.setCosmetic(True)
@@ -299,7 +299,7 @@ class CanvasView(QGraphicsView):
         if size is None or size * self.zoom < 6:
             return
         painter.save()
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         radius = size / 2
         for color, width in ((QColor(0, 0, 0, 160), 3.0), (QColor(255, 255, 255, 220), 1.0)):
             pen = QPen(color, width)
@@ -318,31 +318,31 @@ class CanvasView(QGraphicsView):
         self.viewport().update(area.boundingRect().adjusted(-3, -3, 3, 3))
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
-        arrow = event.key() in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down)
+        arrow = event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down)
         if (self.controller is not None and (arrow or not event.isAutoRepeat())
                 and self.controller.key(self, event.key(), event.modifiers())):
             return
-        if event.key() == Qt.Key_Space and not event.isAutoRepeat():
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space_held = True
             self._update_drag_mode()
             return
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event) -> None:  # noqa: N802
-        if event.key() == Qt.Key_Space and not event.isAutoRepeat():
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space_held = False
             self._update_drag_mode()
             return
         super().keyReleaseEvent(event)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        if self._painting_tool() and event.button() == Qt.LeftButton:
+        if self._painting_tool() and event.button() == Qt.MouseButton.LeftButton:
             pos = self._scene_pos(event)
             self._pressed = True
             self.controller.press(self, pos.x(), pos.y(), event.modifiers())
             return
-        if self._zoom_tool and not self.hand_active() and event.button() == Qt.LeftButton:
-            if event.modifiers() & Qt.AltModifier:
+        if self._zoom_tool and not self.hand_active() and event.button() == Qt.MouseButton.LeftButton:
+            if event.modifiers() & Qt.KeyboardModifier.AltModifier:
                 self.zoom_out(anchor_on_mouse=True)
             else:
                 self.zoom_in(anchor_on_mouse=True)
@@ -367,14 +367,14 @@ class CanvasView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
-        if self._painting_tool() and event.button() == Qt.LeftButton:
+        if self._painting_tool() and event.button() == Qt.MouseButton.LeftButton:
             pos = self._scene_pos(event)
             self.controller.double_click(self, pos.x(), pos.y())
             return
         super().mouseDoubleClickEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
-        if self._pressed and event.button() == Qt.LeftButton:
+        if self._pressed and event.button() == Qt.MouseButton.LeftButton:
             self._pressed = False
             pos = self._scene_pos(event)
             self.controller.release(self, pos.x(), pos.y(), event.modifiers())
@@ -388,7 +388,7 @@ class CanvasView(QGraphicsView):
 
     def wheelEvent(self, event) -> None:  # noqa: N802
         # Alt або Ctrl + коліщатко — масштаб, просто коліщатко — прокрутка
-        if event.modifiers() & (Qt.AltModifier | Qt.ControlModifier):
+        if event.modifiers() & (Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier):
             delta = event.angleDelta().y() or event.angleDelta().x()
             if delta > 0:
                 self.zoom_in(anchor_on_mouse=True)

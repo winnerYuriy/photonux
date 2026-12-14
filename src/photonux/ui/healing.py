@@ -106,7 +106,7 @@ class HealingHandler:
         sel = doc.selection
         mask = sel.mask.astype(np.float32) / 255.0
         name = QCoreApplication.translate("Commands", hl.PATCH_NAME)
-        from photonux.ui.main_window import busy_cursor
+        from photonux.ui.background import busy_cursor
         with busy_cursor():
             command = hl.patch_command(doc, doc.active, mask, dx, dy, s.patch_mode,
                                        s.patch_transparent, name=name, origin=(sel.x, sel.y))
@@ -138,7 +138,7 @@ class HealingHandler:
             return
         part[y0 - src_y:y1 - src_y, x0 - src_x:x1 - src_x] = pixels[y0:y1, x0:x1]
         part[..., 3] = (part[..., 3].astype(np.uint16) * sel.mask // 255).astype(np.uint8)
-        image = QImage(part.data, w, h, w * 4, QImage.Format_RGBA8888)
+        image = QImage(part.data, w, h, w * 4, QImage.Format.Format_RGBA8888)
         painter.drawImage(QRectF(dst_x, dst_y, w, h), image)
 
     def patch_busy(self) -> bool:

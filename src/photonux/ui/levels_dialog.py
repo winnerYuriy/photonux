@@ -42,7 +42,7 @@ class LevelsBar(QWidget):
         self.histogram: np.ndarray | None = None
         self._drag: int | None = None
         self.setMinimumWidth(256 + 2 * HANDLE)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(28 if gradient else 150)
 
     def _x(self, value: float) -> float:
@@ -67,7 +67,7 @@ class LevelsBar(QWidget):
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         h = self.height()
         bar_h = 14 if self.gradient else 12
         top = 0
@@ -233,7 +233,7 @@ class LevelsDialog(AdjustDialog):
 
     def _input_moved(self, handle: int, value: float) -> None:
         ch = self.current
-        alt = bool(QApplication.keyboardModifiers() & Qt.AltModifier)
+        alt = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier)
         if handle == 0:
             ch.in_black = int(min(round(value), ch.in_white - 2))
             self._clipping = "black" if alt else None

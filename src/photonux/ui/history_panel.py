@@ -22,8 +22,8 @@ class HistoryPanel(QListWidget):
         self.history: History | None = None
         self.itemClicked.connect(self._clicked)
         self.setMinimumSize(200, 120)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setTextElideMode(Qt.ElideRight)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
 
     def set_history(self, history: History | None) -> None:
         self.history = history

@@ -14,8 +14,9 @@ import itertools
 from dataclasses import dataclass, field
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import adjust as aj
 from photonux.core import hue_sat as hs
 from photonux.core.commands import Command

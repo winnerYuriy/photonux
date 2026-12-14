@@ -17,8 +17,8 @@ import weakref
 
 import numpy as np
 from PIL import Image, ImageFilter
-from PySide6.QtCore import QT_TRANSLATE_NOOP
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command, PatchCommand
 from photonux.core.document import Document
 from photonux.core.layer import Layer

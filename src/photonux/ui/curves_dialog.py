@@ -13,13 +13,14 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton,
     QRadioButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import adjust as aj
 from photonux.core.render import Preview
 from photonux.ui.adjust_dialog import AdjustDialog
@@ -46,7 +47,7 @@ def channel_combo(parent: QWidget, gray: bool) -> QComboBox:
         return combo
     for i, (key, name) in enumerate(CHANNEL_NAMES.items()):
         combo.addItem(QApplication.translate("Adjust", name), key)
-        combo.setItemData(i, f"Alt+{i + 2}", Qt.ToolTipRole)
+        combo.setItemData(i, f"Alt+{i + 2}", Qt.ItemDataRole.ToolTipRole)
     return combo
 
 
@@ -118,7 +119,7 @@ class CurvesDialog(AdjustDialog):
 
         # «Параметри відображення кривої»
         self.display_toggle = QToolButton(self)
-        self.display_toggle.setArrowType(Qt.RightArrow)
+        self.display_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self.display_toggle.setAutoRaise(True)
         self.display_toggle.setCheckable(True)
         self.display_toggle.toggled.connect(self._toggle_display)
@@ -242,7 +243,7 @@ class CurvesDialog(AdjustDialog):
         self.graph.move_selected(x, y)
 
     def _toggle_display(self, on: bool) -> None:
-        self.display_toggle.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
+        self.display_toggle.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
         self.display_box.setVisible(on)
         self.adjustSize()
 
@@ -341,8 +342,8 @@ class CurvesDialog(AdjustDialog):
         if self.eyedropper is not None:
             super().image_pressed(x, y, modifiers)
             return
-        if modifiers & Qt.ControlModifier:
-            if modifiers & Qt.ShiftModifier and not self.gray:
+        if modifiers & Qt.KeyboardModifier.ControlModifier:
+            if modifiers & Qt.KeyboardModifier.ShiftModifier and not self.gray:
                 # Shift+Ctrl+клік: точки на кривих кожного каналу
                 current = self.graph.channel
                 for i, ch in enumerate(("r", "g", "b")):
@@ -363,7 +364,7 @@ class CurvesDialog(AdjustDialog):
         self.graph.update()
 
     def image_moved(self, x, y, buttons, modifiers) -> None:
-        if self._drag_tone is not None and buttons & Qt.LeftButton:
+        if self._drag_tone is not None and buttons & Qt.MouseButton.LeftButton:
             tone, start_y, start_out = self._drag_tone
             # Вгору — світліше, як у CS5 (1 пікс. екрана ≈ 1 рівень)
             delta = (start_y - y) * self.canvas.zoom

@@ -34,20 +34,20 @@ def has_printers() -> bool:
 
 def make_printer(settings: pl.PrintSettings) -> QPrinter:
     """Принтер Qt з налаштувань: назва, папір, орієнтація, копії."""
-    printer = QPrinter(QPrinter.HighResolution)
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     if settings.printer == pl.PDF_PRINTER or (not settings.printer and not has_printers()):
-        printer.setOutputFormat(QPrinter.PdfFormat)
+        printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
     elif settings.printer:
         printer.setPrinterName(settings.printer)
     if settings.page_layout is not None:
         printer.setPageLayout(settings.page_layout)
-    elif printer.outputFormat() == QPrinter.PdfFormat:
+    elif printer.outputFormat() == QPrinter.OutputFormat.PdfFormat:
         # Для PDF — A4 з невеликими полями, як у звичайного принтера
-        printer.setPageLayout(QPageLayout(QPageSize(QPageSize.A4), QPageLayout.Portrait,
+        printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
                                           QMarginsF(6.35, 6.35, 6.35, 6.35),
-                                          QPageLayout.Millimeter))
-    printer.setPageOrientation(QPageLayout.Landscape if settings.landscape
-                               else QPageLayout.Portrait)
+                                          QPageLayout.Unit.Millimeter))
+    printer.setPageOrientation(QPageLayout.Orientation.Landscape if settings.landscape
+                               else QPageLayout.Orientation.Portrait)
     printer.setCopyCount(max(1, settings.copies))
     return printer
 
@@ -55,8 +55,8 @@ def make_printer(settings: pl.PrintSettings) -> QPrinter:
 def paper_geometry(printer: QPrinter) -> tuple[QRectF, QRectF]:
     """(аркуш, друкована область) у дюймах; область — відносно кута аркуша."""
     layout = printer.pageLayout()
-    full = layout.fullRect(QPageLayout.Inch)
-    paint = layout.paintRect(QPageLayout.Inch)
+    full = layout.fullRect(QPageLayout.Unit.Inch)
+    paint = layout.paintRect(QPageLayout.Unit.Inch)
     return QRectF(0, 0, full.width(), full.height()), paint
 
 
@@ -69,7 +69,7 @@ def placement(printer: QPrinter, document, settings: pl.PrintSettings) -> pl.Pla
 
 def to_qimage(rgb) -> QImage:
     h, w = rgb.shape[:2]
-    image = QImage(rgb.data, w, h, w * 3, QImage.Format_RGB888)
+    image = QImage(rgb.data, w, h, w * 3, QImage.Format.Format_RGB888)
     return image.copy()  # власна копія пікселів: масив numpy може зникнути
 
 
@@ -84,7 +84,7 @@ def render(printer: QPrinter, document, settings: pl.PrintSettings) -> bool:
     # Початок координат QPainter — кут друкованої області; одиниці — точки принтера
     dpi = printer.resolution()
     target = QRectF(place.left * dpi, place.top * dpi, place.width * dpi, place.height * dpi)
-    painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
     painter.drawImage(target, image)
     painter.end()
     return True
@@ -133,17 +133,17 @@ class PrintPreview(QWidget):
         painter.fillRect(self.rect(), QColor(80, 80, 80))
         k, o = self._scale()
         paper = QRectF(o.x(), o.y(), self.paper.width() * k, self.paper.height() * k)
-        painter.fillRect(paper, Qt.white)
+        painter.fillRect(paper, Qt.GlobalColor.white)
         if self.image is not None and self.place is not None:
             painter.save()
             painter.setClipRect(paper)
-            painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
             painter.drawImage(self.image_rect(), self.image)
             painter.restore()
         # Межа друкованої області (поля, які принтер не друкує)
         area = QRectF(o.x() + self.area.x() * k, o.y() + self.area.y() * k,
                       self.area.width() * k, self.area.height() * k)
-        painter.setPen(QPen(QColor(160, 160, 160), 1, Qt.DashLine))
+        painter.setPen(QPen(QColor(160, 160, 160), 1, Qt.PenStyle.DashLine))
         painter.drawRect(area)
         if self.bounding_box and self.place is not None:
             box = self.image_rect()
@@ -154,12 +154,12 @@ class PrintPreview(QWidget):
                        QPointF(box.center().x(), box.bottom()),
                        QPointF(box.left(), box.center().y()),
                        QPointF(box.right(), box.center().y())):
-                painter.fillRect(QRectF(pt.x() - 3, pt.y() - 3, 6, 6), Qt.white)
+                painter.fillRect(QRectF(pt.x() - 3, pt.y() - 3, 6, 6), Qt.GlobalColor.white)
                 painter.drawRect(QRectF(pt.x() - 3, pt.y() - 3, 6, 6))
         painter.end()
 
     def mousePressEvent(self, event) -> None:
-        if (event.button() == Qt.LeftButton and self.place is not None
+        if (event.button() == Qt.MouseButton.LeftButton and self.place is not None
                 and self.image_rect().contains(event.position())):
             self._drag = (event.position(), self.place.left, self.place.top)
 
@@ -374,9 +374,9 @@ class PrintDialog(QDialog):
         """«Параметри друку…»: розмір паперу, поля, орієнтація (системний діалог Qt)."""
         printer = self.printer()
         dialog = QPageSetupDialog(printer, self)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.settings.page_layout = QPageLayout(printer.pageLayout())
-            self.settings.landscape = printer.pageLayout().orientation() == QPageLayout.Landscape
+            self.settings.landscape = printer.pageLayout().orientation() == QPageLayout.Orientation.Landscape
             self.refresh()
 
     def refresh(self) -> None:
@@ -422,8 +422,8 @@ class PrintDialog(QDialog):
         if self._preview_cache is None or self._preview_cache[0] != rect:
             image = to_qimage(pl.print_pixels(self.document, rect))
             if max(image.width(), image.height()) > PREVIEW_MAX:
-                image = image.scaled(PREVIEW_MAX, PREVIEW_MAX, Qt.KeepAspectRatio,
-                                     Qt.SmoothTransformation)
+                image = image.scaled(PREVIEW_MAX, PREVIEW_MAX, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
             self._preview_cache = (rect, image)
         return self._preview_cache[1]
 
@@ -436,13 +436,13 @@ def clipping_warning(parent: QWidget) -> bool:
     """Як у CS5: зображення більше за друковану область — спитати, чи друкувати."""
     from PySide6.QtWidgets import QMessageBox
 
-    box = QMessageBox(QMessageBox.Warning, "Photonux",
+    box = QMessageBox(QMessageBox.Icon.Warning, "Photonux",
                       QApplication.translate(
                           "PrintDialog",
                           "The image is larger than the paper’s printable area; "
                           "some clipping will occur."), parent=parent)
     proceed = box.addButton(QApplication.translate("PrintDialog", "Proceed"),
-                            QMessageBox.AcceptRole)
-    box.addButton(QApplication.translate("PrintDialog", "Cancel"), QMessageBox.RejectRole)
+                            QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(QApplication.translate("PrintDialog", "Cancel"), QMessageBox.ButtonRole.RejectRole)
     box.exec()
     return box.clickedButton() is proceed

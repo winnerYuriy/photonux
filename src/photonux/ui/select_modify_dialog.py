@@ -27,7 +27,7 @@ class ModifyDialog(QDialog):
         row.addWidget(QLabel(label, self))
         row.addWidget(self.field)
         row.addWidget(QLabel(self.tr("pixels"), self))
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)

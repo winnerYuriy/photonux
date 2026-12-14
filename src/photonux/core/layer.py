@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication
+from PySide6.QtCore import QCoreApplication
+
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 # Назви шарів (контекст перекладу "Layers")
 BACKGROUND_NAME = QT_TRANSLATE_NOOP("Layers", "Background")

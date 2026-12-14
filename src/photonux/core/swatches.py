@@ -17,8 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP
-
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.color_models import hsb_to_rgb
 
 RGB = tuple[int, int, int]

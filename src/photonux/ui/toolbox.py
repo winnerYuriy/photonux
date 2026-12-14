@@ -117,10 +117,10 @@ class ToolboxWidget(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(3, 3, 3, 3)
         outer.setSpacing(6)
-        outer.addWidget(self._columns_button, 0, Qt.AlignHCenter)
+        outer.addWidget(self._columns_button, 0, Qt.AlignmentFlag.AlignHCenter)
         outer.addLayout(self._grid)
-        outer.addWidget(self.swatches, 0, Qt.AlignHCenter)
-        outer.addWidget(self.quick_mask, 0, Qt.AlignHCenter)
+        outer.addWidget(self.swatches, 0, Qt.AlignmentFlag.AlignHCenter)
+        outer.addWidget(self.quick_mask, 0, Qt.AlignmentFlag.AlignHCenter)
         outer.addStretch(1)
 
         self._relayout()
@@ -151,7 +151,7 @@ class ToolboxWidget(QWidget):
                 action.setEnabled(tool.enabled)
                 action.triggered.connect(lambda _=False, t=tool.id: self.toolbox.select(t))
             button.setMenu(menu)
-            button.setPopupMode(QToolButton.DelayedPopup)
+            button.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
         self._group.addButton(button)
         return button
 

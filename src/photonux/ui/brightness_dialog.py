@@ -25,7 +25,7 @@ class SliderField(QWidget):
         self.spin.setObjectName(name)
         self.spin.setRange(low, high)
         self.spin.setKeyboardTracking(False)
-        self.slider = QSlider(Qt.Horizontal, self)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self)
         self.slider.setRange(low, high)
         self.spin.valueChanged.connect(self._spin_changed)
         self.slider.valueChanged.connect(self._slider_changed)

@@ -10,8 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP
-
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import PatchCommand
 from photonux.core.compositor import composite_list, doc_light
 from photonux.core.document import Document

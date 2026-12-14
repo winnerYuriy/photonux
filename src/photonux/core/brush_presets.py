@@ -16,8 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QT_TRANSLATE_NOOP
-
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.brush import BrushSettings
 
 FILE_FORMAT = "photonux-brushes"
