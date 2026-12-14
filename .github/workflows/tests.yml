@@ -14,18 +14,25 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    # Кожна версія Python, яку обіцяє pyproject (requires-python >= 3.11)
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     env:
       QT_QPA_PLATFORM: offscreen
+      # Нові numpy потребують Python 3.12+, тож для 3.11 окремий закріплений файл
+      LOCK: ${{ matrix.python-version == '3.11' && 'requirements/dev-py311.txt' || 'requirements/dev.txt' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
       - name: Системні бібліотеки для Qt
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 desktop-file-utils appstream libcups2 poppler-utils
       - name: Встановлення (закріплені версії з перевіркою хешів)
         run: |
-          pip install --require-hashes -r requirements/dev.txt
+          pip install --require-hashes -r "$LOCK"
           pip install --no-deps -e .
       - name: Тести
         run: pytest -q
@@ -45,3 +52,5 @@ jobs:
         run: ruff check
       - name: Відомі вразливості в залежностях (pip-audit)
         run: pip-audit --require-hashes --disable-pip -r requirements/build.txt -r requirements/dev.txt
+      - name: Відомі вразливості для Python 3.11
+        run: pip-audit --require-hashes --disable-pip -r requirements/dev-py311.txt
