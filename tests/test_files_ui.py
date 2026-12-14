@@ -221,6 +221,8 @@ def test_close_with_save_to_layered_file_closes(window, photo, tmp_path, monkeyp
                         lambda name, file: pytest.fail("не мало питати"))
     assert window._close_tab(0)
     assert window.tabs.count() == 0
+    from photonux.io import open_file
+    assert len(open_file(tmp_path / ("out" + suffix)).layers) == 2
 
 
 def test_quit_with_save_to_flat_file_warns(window, photo, tmp_path, monkeypatch):
