@@ -129,6 +129,12 @@ SHORTCUT_VARIANTS = {
 # Розширення, у які «Зберегти» пише без «Зберегти як»
 SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
 
+
+def _flattens(document: Document, path: Path) -> bool:
+    """Збереження у path зведе шари документа (PNG чи JPEG)."""
+    return Path(path).suffix.lower() in images.SAVE_EXTENSIONS and images.loses_layers(document)
+
+
 # Опис меню. Кожен пункт: (текст, гаряча клавіша, назва методу або None).
 # Пункти без методу поки неактивні — вони з'являться на наступних етапах.
 # "-" — роздільник; (назва, [пункти]) — підменю.
@@ -932,6 +938,9 @@ class MainWindow(QMainWindow):
         path = canvas.document.path
         if path is None or path.suffix.lower() not in SAVE_EXTENSIONS:
             return self.save_document_as()
+        if _flattens(canvas.document, path):
+            # Шари в PNG/JPEG пропадуть: спершу спитати, куди зберегти (типово .pnx)
+            return self.save_document_as()
         return self._save(canvas, path)
 
     def save_document_as(self, path: Path | None = None) -> bool:
@@ -1041,11 +1050,15 @@ class MainWindow(QMainWindow):
             self.show_error(self.tr("Could not save “%1”:\n%2")
                             .replace("%1", path.name).replace("%2", str(error)))
             return False
+        self._remember_file(path)
+        if _flattens(canvas.document, path):
+            # Це лише копія без шарів: документ лишається незбереженим і зі своєю назвою,
+            # щоб при закритті Photonux спитав і шари не пропали
+            return True
         canvas.document.path = path.resolve()
         canvas.document.name = path.name
         canvas.document.import_notes = []  # у збереженому файлі вже нічого не втрачено
         canvas.history.mark_saved()
-        self._remember_file(path)
         return True
 
     def close_document(self) -> None:

@@ -1,6 +1,9 @@
 """Тести історії: скасування, повтор, ліміт, перемикач Ctrl+Z, пам'ять."""
 
+import os
+
 import numpy as np
+import pytest
 
 from photonux.core.commands import FlipCommand, PatchCommand, RotateCommand
 from photonux.core.document import Background, Document
@@ -158,3 +161,71 @@ def test_redo_from_snapshot_after_steps_dropped():
     assert (doc.layers[0].pixels == expected.layers[0].pixels).all()
     h.undo()
     assert doc.size() == (3, 2) and corner(doc) == RED
+
+
+def test_global_light_survives_dropped_steps():
+    """Знахідка 6 аудиту: «база» історії пам'ятає глобальне освітлення."""
+    from photonux.core.layer_commands import NewLayerCommand
+    from photonux.core.style_commands import GlobalLightCommand
+    doc = Document.new("z", 20, 20, "white", 72)
+    history = History(doc, "Open", limit=2)
+    history.push(GlobalLightCommand(30, 10))
+    history.push(NewLayerCommand())
+    history.push(NewLayerCommand())        # найстаріший крок (світло) відкинуто
+    assert doc.global_angle == 30
+    history.jump_to(0)
+    history.jump_to(2)
+    assert (doc.global_angle, doc.global_altitude) == (30, 10)
+
+
+# --- Знахідка 2 аудиту: економний знімок «Історії» ---
+
+def _rss() -> int:
+    with open("/proc/self/statm") as f:
+        return int(f.read().split()[1]) * 4096
+
+
+def _big_doc_with_small_layers(size=4000, count=10):
+    doc = Document.new("big", size, size, Background.TRANSPARENT)
+    for i in range(count):
+        doc.add_layer(f"L{i}", np.zeros((size, size, 4), np.uint8))
+        doc.layers[-1].pixels[100 + i:140 + i, 200:260] = (255, 0, 0, 255)
+    return doc
+
+
+def test_sparse_copy_is_exact():
+    from photonux.core.layer import sparse_copy
+    rng = np.random.default_rng(1)
+    pixels = np.zeros((50, 70, 4), np.uint8)
+    pixels[10:20, 30:45] = rng.integers(0, 255, (10, 15, 4))
+    pixels[5, 3] = (7, 8, 9, 0)          # колір під нульовою прозорістю теж зберігаємо
+    for source in (pixels, np.zeros_like(pixels), np.full_like(pixels, 9),
+                   pixels[::2, ::2]):    # і несуцільний масив
+        copy = sparse_copy(source)
+        assert copy.shape == source.shape and copy.dtype == source.dtype
+        assert np.array_equal(copy, source)
+        assert copy.flags.writeable and not np.shares_memory(copy, source)
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/self/statm"), reason="лише Linux")
+def test_snapshot_of_small_layers_takes_little_memory():
+    doc = _big_doc_with_small_layers()        # 10 шарів по 64 МБ на полотні 4000×4000
+    before = _rss()
+    history = History(doc, "Open")
+    grown = _rss() - before
+    assert grown < 64 * 2**20, f"знімок забрав {grown // 2**20} МБ"
+    assert history is not None
+
+
+def test_snapshot_restores_small_layers_exactly():
+    doc = _big_doc_with_small_layers(size=300, count=3)
+    expected = [layer.pixels.copy() for layer in doc.layers]
+    history = History(doc, "Open")
+    history.push(FlipCommand(True))
+    history.jump_to(0)
+    assert all(np.array_equal(layer.pixels, want)
+               for layer, want in zip(doc.layers, expected, strict=True))
+    doc.layers[1].pixels[0, 0] = (1, 2, 3, 4)  # шар після повернення — звичайний, його можна змінювати
+    history.jump_to(1)
+    history.jump_to(0)
+    assert np.array_equal(doc.layers[1].pixels, expected[1])

@@ -34,6 +34,8 @@ from photonux.core.groups import (
 )
 from photonux.core.layer import COLOR_KEYS, Layer, background_name, empty_pixels
 from photonux.io import psd_adjust, psd_styles
+from photonux.io import limits
+from photonux.io.atomic import atomic_write
 
 EXTENSION = ".psd"
 
@@ -95,6 +97,7 @@ def load(path: Path) -> Document:
 
     notes: list[str] = []
     width, height = psd.width, psd.height
+    limits.check_size(width, height, layers=sum(1 for _ in psd.descendants()))
     if psd.color_mode != ColorMode.RGB or psd.depth != 8:
         notes.append(NOTE_MODE)
     resources = psd.image_resources
@@ -433,6 +436,8 @@ _LAYER_STATE = 1024
 _LAYER_SELECTION = 1069
 _VERSION_INFO = 1057
 _EXIF = 1058
+# Найбільша сторона в PSD за специфікацією (більше — лише PSB)
+MAX_PSD_SIDE = 30000
 _RESOLUTION = 1005
 
 
@@ -442,10 +447,14 @@ def save(doc: Document, path: Path, maximize: bool = True) -> None:
     maximize — «Максимальна сумісність» CS5: записати справжнє злите зображення,
     щоб файл могли переглянути програми, які не розуміють шарів."""
     path = Path(path)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    if doc.width > MAX_PSD_SIDE or doc.height > MAX_PSD_SIDE:
+        raise limits.TooLargeError(
+            f"PSD зберігає до {MAX_PSD_SIDE} пікселів по кожній стороні, а документ "
+            f"{doc.width}×{doc.height}. Збережіть його у форматі Photonux (.pnx).")
     has_background = bool(doc.layers) and doc.layers[0].is_background
     channels = 3 if has_background else 4
-    with open(tmp, "wb") as fp:
+    # Спершу пишемо у тимчасовий файл, щоб при збої не зіпсувати старий
+    with atomic_write(path) as tmp, open(tmp, "wb") as fp:
         fp.write(b"8BPS" + struct.pack(">H6xHIIHH", 1, channels, doc.height, doc.width, 8,
                                        int(ColorMode.RGB)))
         fp.write(struct.pack(">I", 0))                       # дані колірного режиму
@@ -455,7 +464,6 @@ def save(doc: Document, path: Path, maximize: bool = True) -> None:
         fp.write(struct.pack(">I", len(layers) + 8) + struct.pack(">I", len(layers)) + layers)
         fp.write(struct.pack(">I", 0))                       # глобальна маска — порожня
         fp.write(_merged(doc, channels, maximize))
-    tmp.replace(path)
 
 
 def _resource(key: int, data: bytes) -> bytes:

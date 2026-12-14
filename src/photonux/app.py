@@ -43,6 +43,25 @@ def smoke_print(window, pdf: Path) -> None:
     window.print_one_copy()
 
 
+def _install_error_handler(app: QApplication, version: str) -> None:
+    """Журнал і вікно для непередбачених помилок (див. ui/crash.py)."""
+    import logging
+
+    from photonux.ui import crash
+
+    log_path = crash.default_log_path()
+    try:
+        crash.setup_logging(log_path)
+    except OSError:
+        pass   # тека даних недоступна — помилки все одно покажемо у вікні
+    logging.getLogger("photonux").info("Photonux %s запущено", version)
+
+    def show(text: str, details: str) -> None:
+        crash.make_error_box(app.activeWindow(), text, details).exec()
+
+    crash.install(show, log_path)
+
+
 def main() -> int:
     from photonux import __version__
 
@@ -64,6 +83,7 @@ def main() -> int:
     app.setWindowIcon(app_icon())
     install_translator(app)
     apply_dark_theme(app)
+    _install_error_handler(app, __version__)
 
     window = MainWindow()
     window.show()

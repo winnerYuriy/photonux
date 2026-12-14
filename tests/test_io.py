@@ -221,3 +221,12 @@ def test_pnx_broken_group_structure_refused(tmp_path):
     pnx.save(doc, path)
     with pytest.raises(pnx.FormatError):
         pnx.load(path)
+
+
+def test_loses_layers():
+    from photonux.core.document import Document
+    from photonux.io.images import loses_layers
+    doc = Document.new("a", 4, 4)
+    assert not loses_layers(doc)
+    doc.add_layer("b", np.zeros((4, 4, 4), np.uint8))
+    assert loses_layers(doc)

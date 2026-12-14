@@ -35,3 +35,16 @@ def test_smoke_test_starts_and_quits():
                          capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     assert "Photonux smoke test OK" in out.stdout
+
+
+def test_start_writes_log(tmp_path):
+    """Під час запуску ставиться обробник помилок і з'являється журнал (знахідка 3в аудиту)."""
+    import os
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "PHOTONUX_SMOKE_TEST": "1",
+           "XDG_DATA_HOME": str(tmp_path)}
+    out = subprocess.run([sys.executable, "-m", "photonux"], env=env,
+                         capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    logs = list(tmp_path.rglob("photonux.log"))
+    assert logs, "журнал не створено"
+    assert f"Photonux {__version__}" in logs[0].read_text(encoding="utf-8")

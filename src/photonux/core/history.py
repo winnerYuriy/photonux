@@ -13,7 +13,6 @@ from typing import Callable
 
 from photonux.core.commands import Command
 from photonux.core.document import Document
-from photonux.core.layer import Layer
 
 DEFAULT_LIMIT = 20  # як у CS5 за замовчуванням
 
@@ -58,10 +57,10 @@ class History:
 
     # --- копії стану ------------------------------------------------------
 
-    def _copy_state(self) -> tuple[list[Layer], int, int, int]:
+    def _copy_state(self) -> tuple:
         doc = self.doc
         quick = doc.quick_mask.copy() if doc.quick_mask is not None else None
-        return ([layer.copy() for layer in doc.layers], doc.width, doc.height, doc.active,
+        return ([layer.copy(sparse=True) for layer in doc.layers], doc.width, doc.height, doc.active,
                 doc.selection, quick, (doc.global_angle, doc.global_altitude))
 
     def _restore(self, state) -> None:
@@ -73,7 +72,7 @@ class History:
         layers, w, h, active, selection, quick = state[:6]
         if len(state) > 6:
             doc.global_angle, doc.global_altitude = state[6]
-        doc.layers = [layer.copy() for layer in layers]
+        doc.layers = [layer.copy(sparse=True) for layer in layers]
         doc.quick_mask = quick.copy() if quick is not None else None
         doc.width, doc.height = w, h
         doc.active = active
@@ -103,7 +102,7 @@ class History:
         self._put_state(temp, self._base if self._base is not None else self._snapshot)
         oldest.do(temp)
         self._base = (temp.layers, temp.width, temp.height, temp.active, temp.selection,
-                      temp.quick_mask)
+                      temp.quick_mask, (temp.global_angle, temp.global_altitude))
         self.position -= 1
         if self._saved_position is not None:
             self._saved_position = self._saved_position - 1 if self._saved_position > 0 else None
