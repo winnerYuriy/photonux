@@ -248,6 +248,7 @@ python3 -m venv .venv
 - **Тести:** `.venv/bin/pytest`
 - **Точно ті версії, що в CI і збірці:** `.venv/bin/pip install --require-hashes -r requirements/dev.txt`, потім `.venv/bin/pip install --no-deps -e .`. Версії закріплено з хешами в `requirements/*.txt`, їх щотижня оновлює Dependabot; після зміни залежностей у `pyproject.toml` запустіть `scripts/update_requirements.sh` (потрібен `pip install pip-tools`).
 - **Перевірки коду:** `ruff check` (правила — у `pyproject.toml`).
+- **Типи:** `.venv/bin/mypy` перевіряє модулі зі списку `[tool.mypy] files` у `pyproject.toml`. Решта ще має зауваження; виправивши модуль, додайте його до списку.
 - **Переклади:** після зміни текстів у коді запустіть `scripts/update_translations.sh` (потрібен активований `.venv`).
 - **Зібрати у себе:** AppImage — `scripts/build_appimage.sh`, RPM — `sudo dnf install rpm-build binutils`, потім `scripts/build_rpm.sh`. Результат — у `dist/`.
 

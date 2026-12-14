@@ -29,6 +29,8 @@ jobs:
           pip install --no-deps -e .
       - name: Тести
         run: pytest -q
+      - name: Типи (mypy, модулі зі списку в pyproject.toml)
+        run: mypy
 
   checks:
     runs-on: ubuntu-latest

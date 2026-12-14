@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-qt>=4.4"]
+dev = ["pytest>=8", "pytest-qt>=4.4", "mypy>=1.15"]
 
 [project.gui-scripts]
 photonux = "photonux.app:main"
@@ -40,3 +40,59 @@ target-version = "py311"
 select = ["E9", "F", "B"]
 # zip() без strict=: кожен виклик треба переглянути окремо, тому поки вимкнено
 ignore = ["B905"]
+
+[tool.mypy]
+# Перевіряються лише модулі без зауважень. Виправивши модуль, додайте його сюди.
+python_version = "3.11"
+ignore_missing_imports = true
+follow_imports = "silent"
+files = [
+    "src/photonux/__init__.py",
+    "src/photonux/__main__.py",
+    "src/photonux/_version.py",
+    "src/photonux/app.py",
+    "src/photonux/core/__init__.py",
+    "src/photonux/core/adjust.py",
+    "src/photonux/core/brush_presets.py",
+    "src/photonux/core/color_books.py",
+    "src/photonux/core/color_models.py",
+    "src/photonux/core/colors.py",
+    "src/photonux/core/commands.py",
+    "src/photonux/core/compositor.py",
+    "src/photonux/core/contours.py",
+    "src/photonux/core/document.py",
+    "src/photonux/core/fade.py",
+    "src/photonux/core/i18n.py",
+    "src/photonux/core/layer_style.py",
+    "src/photonux/core/move.py",
+    "src/photonux/core/paint.py",
+    "src/photonux/core/print_layout.py",
+    "src/photonux/core/retouch.py",
+    "src/photonux/core/select_modify.py",
+    "src/photonux/core/style_sources.py",
+    "src/photonux/core/tools.py",
+    "src/photonux/core/transform.py",
+    "src/photonux/core/zoom.py",
+    "src/photonux/io/__init__.py",
+    "src/photonux/io/asl.py",
+    "src/photonux/io/atomic.py",
+    "src/photonux/io/images.py",
+    "src/photonux/io/limits.py",
+    "src/photonux/io/recovery.py",
+    "src/photonux/ui/__init__.py",
+    "src/photonux/ui/brightness_dialog.py",
+    "src/photonux/ui/clone_source_panel.py",
+    "src/photonux/ui/color_panel.py",
+    "src/photonux/ui/crash.py",
+    "src/photonux/ui/curves_widget.py",
+    "src/photonux/ui/healing.py",
+    "src/photonux/ui/history_panel.py",
+    "src/photonux/ui/icons.py",
+    "src/photonux/ui/layer_properties_dialog.py",
+    "src/photonux/ui/menus.py",
+    "src/photonux/ui/quick_mask_dialog.py",
+    "src/photonux/ui/selecting.py",
+    "src/photonux/ui/styles_panel.py",
+    "src/photonux/ui/theme.py",
+    "src/photonux/ui/toolbox.py",
+]
