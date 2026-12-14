@@ -164,3 +164,75 @@ def test_flat_export_of_single_layer_marks_saved(window, photo, tmp_path):
     canvas = window.current_canvas()
     assert not canvas.history.dirty
     assert canvas.document.path == (tmp_path / "copy.png").resolve()
+
+
+# --- PNX-H1 повного аудиту: закриття зі збереженням у PNG/JPEG ---
+
+def _layered_dirty(window, photo):
+    window.open_path(photo)
+    window.new_layer()
+    return window.current_canvas()
+
+
+@pytest.mark.parametrize("suffix", [".png", ".jpg"])
+def test_close_with_save_to_flat_file_warns_before_losing_layers(
+        window, photo, tmp_path, monkeypatch, suffix):
+    """«Зберегти» при закритті у PNG/JPEG: шари не зникають мовчки, Photonux перепитує."""
+    _layered_dirty(window, photo)
+    out = tmp_path / ("out" + suffix)
+    monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
+    monkeypatch.setattr(window, "_ask_save_path", lambda document: out)
+    warned = []
+    monkeypatch.setattr(window, "ask_close_without_layers",
+                        lambda name, file: warned.append((name, file)) or "cancel")
+    assert not window._close_tab(0)
+    assert out.exists()
+    assert warned == [("photo.jpg", out.name)]
+    assert window.tabs.count() == 1
+
+
+def test_close_without_layers_can_save_again_with_layers(window, photo, tmp_path, monkeypatch):
+    canvas = _layered_dirty(window, photo)
+    paths = iter([tmp_path / "out.png", tmp_path / "work.pnx"])
+    monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
+    monkeypatch.setattr(window, "_ask_save_path", lambda document: next(paths))
+    monkeypatch.setattr(window, "ask_close_without_layers", lambda name, file: "save")
+    assert window._close_tab(0)
+    assert (tmp_path / "work.pnx").exists()
+    assert canvas.document.path == (tmp_path / "work.pnx").resolve()
+    assert window.tabs.count() == 0
+
+
+def test_close_without_layers_can_discard(window, photo, tmp_path, monkeypatch):
+    _layered_dirty(window, photo)
+    monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
+    monkeypatch.setattr(window, "_ask_save_path", lambda document: tmp_path / "out.png")
+    monkeypatch.setattr(window, "ask_close_without_layers", lambda name, file: "discard")
+    assert window._close_tab(0)
+    assert window.tabs.count() == 0
+
+
+@pytest.mark.parametrize("suffix", [".pnx", ".psd"])
+def test_close_with_save_to_layered_file_closes(window, photo, tmp_path, monkeypatch, suffix):
+    _layered_dirty(window, photo)
+    monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
+    monkeypatch.setattr(window, "_ask_save_path", lambda document: tmp_path / ("out" + suffix))
+    monkeypatch.setattr(window, "ask_close_without_layers",
+                        lambda name, file: pytest.fail("не мало питати"))
+    assert window._close_tab(0)
+    assert window.tabs.count() == 0
+
+
+def test_quit_with_save_to_flat_file_warns(window, photo, tmp_path, monkeypatch):
+    """Те саме при закритті всього вікна: «Скасувати» зупиняє вихід."""
+    _layered_dirty(window, photo)
+    monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
+    monkeypatch.setattr(window, "_ask_save_path", lambda document: tmp_path / "out.png")
+    monkeypatch.setattr(window, "ask_close_without_layers", lambda name, file: "cancel")
+    assert not window.close()
+    assert window.tabs.count() == 1
+
+
+def test_close_without_layers_question_is_translated(window):
+    from PySide6.QtCore import QCoreApplication
+    assert QCoreApplication.translate("MainWindow", "Save with Layers…") == "Зберегти з шарами…"
