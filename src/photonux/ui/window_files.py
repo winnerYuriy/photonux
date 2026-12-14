@@ -308,7 +308,8 @@ class FilesMixin:
                             .replace("%1", path.name).replace("%2", str(error)))
             return False
         self._remember_file(path)
-        if _flattens(canvas.document, path):
+        self._flat_copy = path if _flattens(canvas.document, path) else None
+        if self._flat_copy is not None:
             # Це лише копія без шарів: документ лишається незбереженим і зі своєю назвою,
             # щоб при закритті Photonux спитав і шари не пропали
             return True
@@ -339,11 +340,43 @@ class FilesMixin:
             return True
         self.tabs.setCurrentWidget(canvas)
         answer = self.ask_save_changes(canvas.document.name)
-        if answer == "save":
-            return self.save_document()
-        return answer == "discard"
+        if answer != "save":
+            return answer == "discard"
+        saved = self.save_document()
+        # PNG чи JPEG пишуть лише зведену копію: документ лишається незбереженим.
+        # Не закриваємо мовчки, а питаємо, поки шари не збережено або їх не відкинуто.
+        while saved and canvas.history.dirty and self._flat_copy is not None:
+            answer = self.ask_close_without_layers(canvas.document.name, self._flat_copy.name)
+            if answer != "save":
+                return answer == "discard"
+            saved = self.save_document_as()
+        return saved
 
     # --- питання користувачу (окремі методи, щоб їх можна було підмінити в тестах) ---
+
+    def ask_close_without_layers(self, name: str, file: str) -> str:
+        """Після збереження в PNG/JPEG при закритті. Повертає "save", "discard" або "cancel"."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Photonux")
+        box.setText(QCoreApplication.translate(
+            "MainWindow", "“%1” was saved without layers.").replace("%1", file))
+        box.setInformativeText(QCoreApplication.translate(
+            "MainWindow", "Close “%1” and lose its layers?").replace("%1", name))
+        save = box.addButton(QCoreApplication.translate("MainWindow", "Save with Layers…"),
+                             QMessageBox.ButtonRole.AcceptRole)
+        discard = box.addButton(QCoreApplication.translate("MainWindow", "Close"),
+                                QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(QCoreApplication.translate("MainWindow", "Cancel"),
+                      QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(save)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is save:
+            return "save"
+        if clicked is discard:
+            return "discard"
+        return "cancel"
 
     def ask_save_changes(self, name: str) -> str:
         """Повертає "save", "discard" або "cancel"."""

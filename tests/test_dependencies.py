@@ -11,7 +11,7 @@ from packaging.utils import canonicalize_name
 
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
-LOCKS = ["build", "dev", "lint"]
+LOCKS = ["build", "dev", "dev-py311", "lint"]
 PIN = re.compile(r"^([A-Za-z0-9_.\-]+)==([^\s;\\]+)")
 
 
@@ -35,12 +35,12 @@ def test_every_pin_has_hashes(name):
         assert "--hash=sha256:" in block, block.splitlines()[0]
 
 
-@pytest.mark.parametrize("name", ["build", "dev"])
+@pytest.mark.parametrize("name", ["build", "dev", "dev-py311"])
 def test_locks_match_pyproject(name):
     """Закріплені версії задовольняють обмеження з pyproject.toml (файли не розійшлися)."""
     pins = _pins(name)
     wanted = list(PYPROJECT["project"]["dependencies"])
-    if name == "dev":
+    if name.startswith("dev"):
         wanted += PYPROJECT["project"]["optional-dependencies"]["dev"]
     for text in wanted:
         requirement = Requirement(text)
@@ -55,6 +55,27 @@ def test_build_and_dev_use_same_runtime_versions():
     for text in PYPROJECT["project"]["dependencies"]:
         key = canonicalize_name(Requirement(text).name)
         assert build[key] == dev[key], key
+
+
+def test_py311_lock_differs_only_where_311_needs_it():
+    """Окремий файл для 3.11 лише тому, що нові numpy потребують 3.12+."""
+    dev, old = _pins("dev"), _pins("dev-py311")
+    assert dev.keys() == old.keys()
+    differ = {key for key in dev if dev[key] != old[key]}
+    assert differ <= {"numpy"}
+
+
+def test_ci_tests_every_supported_python():
+    """CI-L9: тести йдуть на кожній версії Python, яку обіцяє pyproject."""
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
+    spec = SpecifierSet(PYPROJECT["project"]["requires-python"])
+    matrix = re.search(r"python-version:\s*\[([^\]]*)\]", workflow)
+    assert matrix, "у tests.yml немає матриці python-version"
+    versions = [v.strip().strip('"') for v in matrix[1].split(",")]
+    assert versions == ["3.11", "3.12", "3.13"]
+    assert all(spec.contains(v) for v in versions)
+    assert not spec.contains("3.10")
+    assert "requirements/dev-py311.txt" in workflow
 
 
 def test_build_lock_has_pyinstaller():
@@ -83,7 +104,8 @@ def test_bundle_installs_from_lock():
 
 def test_ci_installs_from_locks_and_runs_checks():
     workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
-    assert "--require-hashes -r requirements/dev.txt" in workflow
+    assert '--require-hashes -r "$LOCK"' in workflow
+    assert "'requirements/dev.txt'" in workflow and "'requirements/dev-py311.txt'" in workflow
     assert "ruff check" in workflow
     assert "pip-audit" in workflow
 
@@ -101,3 +123,35 @@ def test_mypy_runs_in_ci_on_listed_modules():
     assert files and all((ROOT / f).is_file() for f in files)
     workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
     assert "run: mypy" in workflow
+
+
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
+def test_actions_are_pinned_by_commit(workflow):
+    """Дії GitHub закріплені за SHA коміту, а не тегом, який можна пересунути (CI-M7)."""
+    uses = re.findall(r"uses:\s*(\S+)(.*)", workflow.read_text("utf-8"))
+    assert uses
+    for action, comment in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", action), action
+        assert re.search(r"#\s*v\d+\.\d+\.\d+", comment), action
+
+
+def _jobs(text):
+    """Завдання робочого процесу: назва → текст (без PyYAML, якого немає в залежностях)."""
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"^  ([\w-]+):\n", body, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def test_release_token_can_write_only_when_publishing():
+    """Збірка (сторонній код: pip, appimagetool) працює з токеном лише для читання (CI-H2)."""
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
+    header = text.split("\njobs:\n", 1)[0]
+    assert re.search(r"^permissions:\n  contents: read$", header, flags=re.M)
+    jobs = _jobs(text)
+    writers = [name for name, job in jobs.items() if "contents: write" in job]
+    assert writers == ["publish"]
+    assert "pip " not in jobs["publish"]
+    assert [name for name, job in jobs.items() if "gh release upload" in job] == ["publish"]

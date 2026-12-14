@@ -65,6 +65,7 @@ files = [
     "src/photonux/core/contours.py",
     "src/photonux/core/document.py",
     "src/photonux/core/fade.py",
+    "src/photonux/core/history.py",
     "src/photonux/core/i18n.py",
     "src/photonux/core/layer_style.py",
     "src/photonux/core/move.py",
