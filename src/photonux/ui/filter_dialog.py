@@ -42,7 +42,7 @@ class ParamField(QWidget):
         self.spin.setRange(low, high)
         self.spin.setSingleStep(1 if decimals == 0 else 0.1)
         self.spin.setKeyboardTracking(False)
-        self.slider = QSlider(Qt.Horizontal, self)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self)
         self.slider.setRange(int(round(low * self.scale)), int(round(high * self.scale)))
         self.spin.valueChanged.connect(self._spin_changed)
         self.slider.valueChanged.connect(
@@ -79,14 +79,14 @@ class PreviewBox(QLabel):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setFixedSize(QSize(PREVIEW_SIZE + 2, PREVIEW_SIZE + 2))
-        self.setFrameShape(QLabel.Box)
-        self.setAlignment(Qt.AlignCenter)
-        self.setCursor(Qt.OpenHandCursor)
+        self.setFrameShape(QLabel.Shape.Box)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
         self._last: QPoint | None = None
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         self._last = event.position().toPoint()
-        self.setCursor(Qt.ClosedHandCursor)
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
         self.pressed_changed.emit(True)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
@@ -99,7 +99,7 @@ class PreviewBox(QLabel):
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         self._last = None
-        self.setCursor(Qt.OpenHandCursor)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.pressed_changed.emit(False)
 
 
@@ -122,7 +122,7 @@ def to_qimage(data: np.ndarray) -> QImage:
         rgb = rgb.astype(np.uint8)
     rgb = np.ascontiguousarray(rgb)
     h, w = rgb.shape[:2]
-    return QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
+    return QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
 
 
 class FilterDialog(QDialog):
@@ -160,7 +160,7 @@ class FilterDialog(QDialog):
         self.zoom_in_button.setText("+")
         self.zoom_in_button.clicked.connect(lambda: self._zoom(1))
         self.zoom_label = QLabel(self)
-        self.zoom_label.setAlignment(Qt.AlignCenter)
+        self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         zoom_row = QHBoxLayout()
         zoom_row.addWidget(self.zoom_out_button)
         zoom_row.addWidget(self.zoom_label, 1)
@@ -182,7 +182,7 @@ class FilterDialog(QDialog):
         buttons.addStretch(1)
 
         left = QVBoxLayout()
-        left.addWidget(self.preview_box, 0, Qt.AlignHCenter)
+        left.addWidget(self.preview_box, 0, Qt.AlignmentFlag.AlignHCenter)
         left.addLayout(zoom_row)
         top = QHBoxLayout()
         top.addLayout(left)
@@ -305,9 +305,9 @@ class FilterDialog(QDialog):
     def update_small_preview(self) -> None:
         pixmap = QPixmap.fromImage(to_qimage(self.preview_pixels(self._show_original)))
         if self.zoom != 1.0:
-            mode = Qt.FastTransformation if self.zoom > 1 else Qt.SmoothTransformation
+            mode = Qt.TransformationMode.FastTransformation if self.zoom > 1 else Qt.TransformationMode.SmoothTransformation
             pixmap = pixmap.scaled(int(pixmap.width() * self.zoom),
-                                   int(pixmap.height() * self.zoom), Qt.KeepAspectRatio, mode)
+                                   int(pixmap.height() * self.zoom), Qt.AspectRatioMode.KeepAspectRatio, mode)
         canvas = QPixmap(PREVIEW_SIZE, PREVIEW_SIZE)
         canvas.fill(QColor(255, 255, 255))
         painter = QPainter(canvas)

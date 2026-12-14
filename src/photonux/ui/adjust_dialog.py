@@ -43,7 +43,7 @@ PRESET_CUSTOM = "custom"
 
 def presets_dir(kind: str) -> str:
     """Тека власних наборів користувача (~/.local/share/…/presets/<kind>)."""
-    base = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
     path = os.path.join(base, "presets", kind)
     os.makedirs(path, exist_ok=True)
     return path
@@ -53,8 +53,8 @@ class CanvasPicker(QObject):
     """Поки відкрито діалог корекції: клацання по фото йдуть у діалог,
     а решта головного вікна не реагує (як модальний діалог CS5)."""
 
-    BLOCKED = {QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseButtonDblClick,
-               QEvent.MouseMove, QEvent.KeyPress, QEvent.KeyRelease, QEvent.ContextMenu}
+    BLOCKED = {QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
+               QEvent.Type.MouseMove, QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ContextMenu}
 
     def __init__(self, dialog: "AdjustDialog", block: bool = True) -> None:
         super().__init__(dialog)
@@ -70,15 +70,15 @@ class CanvasPicker(QObject):
         if not self.block and not self.dialog.wants_picks():
             return False
         canvas = self.dialog.canvas
-        if obj is canvas.viewport() and kind in (QEvent.MouseButtonPress, QEvent.MouseMove,
-                                                 QEvent.MouseButtonRelease):
+        if obj is canvas.viewport() and kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove,
+                                                 QEvent.Type.MouseButtonRelease):
             inverse, _ok = canvas.viewportTransform().inverted()
             pos = inverse.map(event.position() + QPointF(0.5, 0.5))
-            if kind == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+            if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
                 self.dialog.image_pressed(pos.x(), pos.y(), event.modifiers())
-            elif kind == QEvent.MouseMove:
+            elif kind == QEvent.Type.MouseMove:
                 self.dialog.image_moved(pos.x(), pos.y(), event.buttons(), event.modifiers())
-            elif kind == QEvent.MouseButtonRelease:
+            elif kind == QEvent.Type.MouseButtonRelease:
                 self.dialog.image_released()
             return True
         if not self.block:
@@ -87,7 +87,7 @@ class CanvasPicker(QObject):
         if window is self.dialog.window_ and window is not self.dialog:
             # Смуги прокрутки полотна лишаємо робочими
             from PySide6.QtWidgets import QScrollBar
-            if isinstance(obj, QScrollBar) and kind != QEvent.KeyPress:
+            if isinstance(obj, QScrollBar) and kind != QEvent.Type.KeyPress:
                 return False
             return True
         return False
@@ -133,7 +133,7 @@ class AutoOptionsDialog(QDialog):
                 grid.addWidget(QLabel(self.tr("Clip:"), targets), i, 2)
                 grid.addWidget(clip, i, 3)
         self._show_colors()
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -193,7 +193,7 @@ class AdjustDialog(QDialog):
         self.layer = layer
         self.layer_mode = layer is not None
         if self.layer_mode:
-            self.setWindowFlags(Qt.Widget)
+            self.setWindowFlags(Qt.WindowType.Widget)
             self.committed = settings.copy()
             self._commit_timer = QTimer(self)
             self._commit_timer.setSingleShot(True)
@@ -217,7 +217,7 @@ class AdjustDialog(QDialog):
         self.preset_menu_button = QToolButton(self)
         self.preset_menu_button.setIcon(icon("panel_menu"))
         self.preset_menu_button.setAutoRaise(True)
-        self.preset_menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.preset_menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self)
         menu.addAction(self.tr("Save Preset..."), self.save_preset)
         menu.addAction(self.tr("Load Preset..."), self.load_preset)
@@ -285,7 +285,7 @@ class AdjustDialog(QDialog):
         """Розкладка «параметри + кнопки праворуч»; у вузькій палітрі «Коригування»
         кнопки стають рядком під параметрами."""
         if self.layer_mode:
-            self.buttons.setDirection(QBoxLayout.LeftToRight)
+            self.buttons.setDirection(QBoxLayout.Direction.LeftToRight)
             return QVBoxLayout()
         return QHBoxLayout()
 
@@ -299,7 +299,7 @@ class AdjustDialog(QDialog):
     # --- події, що стосуються всього діалогу --------------------------------------
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
-        if event.type() == QEvent.MouseButtonDblClick and obj in self.eyedropper_buttons.values():
+        if event.type() == QEvent.Type.MouseButtonDblClick and obj in self.eyedropper_buttons.values():
             key = next(k for k, b in self.eyedropper_buttons.items() if b is obj)
             color = self.window_.ask_color(self.eyedropper_targets[key],
                                            self.tr("Select target color:"))
@@ -309,17 +309,17 @@ class AdjustDialog(QDialog):
         return super().eventFilter(obj, event)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
-        if event.key() == Qt.Key_Alt:
+        if event.key() == Qt.Key.Key_Alt:
             self.cancel_button.setText(self.tr("Reset"))
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event) -> None:  # noqa: N802
-        if event.key() == Qt.Key_Alt:
+        if event.key() == Qt.Key.Key_Alt:
             self.cancel_button.setText(self.tr("Cancel"))
         super().keyReleaseEvent(event)
 
     def _cancel_or_reset(self) -> None:
-        if QApplication.keyboardModifiers() & Qt.AltModifier:
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier:
             self.reset()
         else:
             self.reject()
@@ -341,7 +341,7 @@ class AdjustDialog(QDialog):
             return
         self._picker = CanvasPicker(self)
         QApplication.instance().installEventFilter(self._picker)
-        self.canvas.viewport().setCursor(QCursor(Qt.CrossCursor))
+        self.canvas.viewport().setCursor(QCursor(Qt.CursorShape.CrossCursor))
         self.finished.connect(self._cleanup)
         self.show_settings()
         self.update_preview()
@@ -538,7 +538,7 @@ class AdjustDialog(QDialog):
         dialog = AutoOptionsDialog(self.window_.auto_options,
                                    lambda c: self.window_.ask_color(c, self.tr("Select target color:")),
                                    self)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.window_.auto_options = dialog.result_options()
             self.auto()
 

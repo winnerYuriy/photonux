@@ -66,9 +66,9 @@ def thumbnail(pixels: np.ndarray, size: int = THUMB_SIZE) -> QPixmap:
     step = max(1, int(np.ceil(max(h, w) / size)))
     small = np.ascontiguousarray(pixels[::step, ::step])
     sh, sw = small.shape[:2]
-    image = QImage(small.data, sw, sh, sw * 4, QImage.Format_RGBA8888).copy()
+    image = QImage(small.data, sw, sh, sw * 4, QImage.Format.Format_RGBA8888).copy()
     result = QPixmap(size, size)
-    result.fill(Qt.transparent)
+    result.fill(Qt.GlobalColor.transparent)
     p = QPainter(result)
     x, y = (size - sw) // 2, (size - sh) // 2
     cell = 4
@@ -90,10 +90,10 @@ def adjustment_thumbnail(kind: str, size: int = THUMB_SIZE) -> QPixmap:
     dark = icon(f"adj_{kind}").pixmap(size - 8, size - 8)
     # Значки світлі (для темної теми) — на світлому тлі малюємо їх темними
     tinted = QPixmap(dark.size())
-    tinted.fill(Qt.transparent)
+    tinted.fill(Qt.GlobalColor.transparent)
     tp = QPainter(tinted)
     tp.drawPixmap(0, 0, dark)
-    tp.setCompositionMode(QPainter.CompositionMode_SourceIn)
+    tp.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
     tp.fillRect(tinted.rect(), QColor("#303030"))
     tp.end()
     if kind == "hue_saturation":
@@ -106,7 +106,7 @@ def adjustment_thumbnail(kind: str, size: int = THUMB_SIZE) -> QPixmap:
 def folder_thumbnail(size: int = THUMB_SIZE) -> QPixmap:
     """Мініатюра групи — значок папки, як у CS5."""
     result = QPixmap(size, size)
-    result.fill(Qt.transparent)
+    result.fill(Qt.GlobalColor.transparent)
     p = QPainter(result)
     p.drawPixmap(4, 4, icon("folder").pixmap(size - 8, size - 8))
     p.end()
@@ -119,9 +119,9 @@ def mask_thumbnail(mask: np.ndarray, enabled: bool = True, size: int = THUMB_SIZ
     step = max(1, int(np.ceil(max(h, w) / size)))
     small = np.ascontiguousarray(mask[::step, ::step])
     sh, sw = small.shape
-    image = QImage(small.data, sw, sh, sw, QImage.Format_Grayscale8).copy()
+    image = QImage(small.data, sw, sh, sw, QImage.Format.Format_Grayscale8).copy()
     result = QPixmap(size, size)
-    result.fill(Qt.transparent)
+    result.fill(Qt.GlobalColor.transparent)
     p = QPainter(result)
     x, y = (size - sw) // 2, (size - sh) // 2
     p.drawImage(x, y, image)
@@ -147,16 +147,16 @@ class ClickLabel(QLabel):
     handles_double_click = False  # True — подвійний клік не йде в список (не перейменовує)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit(event.modifiers())
-            if event.modifiers() & Qt.ControlModifier:
+            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
                 # Ctrl+клік — завантажити виділення, а не вибрати ще один шар
                 event.accept()
                 return
         event.ignore()
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
-        if event.button() == Qt.LeftButton and self.handles_double_click:
+        if event.button() == Qt.MouseButton.LeftButton and self.handles_double_click:
             self.double_clicked.emit()
             event.accept()  # не перейменовувати шар
             return
@@ -167,7 +167,7 @@ class ClickLabel(QLabel):
 def blank_icon() -> QIcon:
     """Порожня іконка для прихованого шару (місце «ока» лишається)."""
     pm = QPixmap(14, 14)
-    pm.fill(Qt.transparent)
+    pm.fill(Qt.GlobalColor.transparent)
     return QIcon(pm)
 
 
@@ -234,7 +234,7 @@ class LayerRow(QWidget):
         else:
             self.thumb.setPixmap(thumbnail(layer.pixels))
         self.thumb.setFixedSize(THUMB_SIZE + 4, THUMB_SIZE + 4)
-        self.thumb.setAlignment(Qt.AlignCenter)
+        self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.thumb.clicked.connect(lambda m: self.thumb_clicked.emit(self.index, m))
         self.link: QToolButton | None = None
         self.mask_thumb: ClickLabel | None = None
@@ -250,7 +250,7 @@ class LayerRow(QWidget):
             self.mask_thumb.setObjectName("mask_thumb")
             self.mask_thumb.setPixmap(mask_thumbnail(layer.mask, layer.mask_enabled))
             self.mask_thumb.setFixedSize(THUMB_SIZE + 4, THUMB_SIZE + 4)
-            self.mask_thumb.setAlignment(Qt.AlignCenter)
+            self.mask_thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.mask_thumb.setToolTip(self.tr("Layer mask thumbnail"))
             self.mask_thumb.clicked.connect(lambda m: self.mask_clicked.emit(self.index, m))
         self.set_target(layer.mask is not None and layer.edit_mask)
@@ -341,7 +341,7 @@ class LayerRow(QWidget):
 def fx_pixmap(arrow: str, visible: bool = True) -> QPixmap:
     """Значок fx із трикутником праворуч (як у рядку шару в CS5)."""
     pm = QPixmap(30, 16)
-    pm.fill(Qt.transparent)
+    pm.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pm)
     if not visible:
         painter.setOpacity(0.45)   # ефекти сховані — значок блідий
@@ -399,18 +399,18 @@ class LayerList(QListWidget):
     def setCurrentRow(self, row: int, command=None) -> None:  # noqa: N802
         """Як звичайний клік: вибрати лише цей рядок (Ctrl+клік і Shift+клік — мишею)."""
         if command is None:
-            command = QItemSelectionModel.ClearAndSelect
+            command = QItemSelectionModel.SelectionFlag.ClearAndSelect
         super().setCurrentRow(row, command)
 
     def dropEvent(self, event) -> None:  # noqa: N802
         target = self.indexAt(event.position().toPoint()).row()
         if self.dragging_effects():
             event.ignore()
-            alt = bool(event.modifiers() & Qt.AltModifier)
+            alt = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
             self.effects_dropped.emit(self.press_row, target, alt)
             return
-        where = {QAbstractItemView.AboveItem: "above", QAbstractItemView.BelowItem: "below",
-                 QAbstractItemView.OnItem: "on"}.get(self.dropIndicatorPosition(), "viewport")
+        where = {QAbstractItemView.DropIndicatorPosition.AboveItem: "above", QAbstractItemView.DropIndicatorPosition.BelowItem: "below",
+                 QAbstractItemView.DropIndicatorPosition.OnItem: "on"}.get(self.dropIndicatorPosition(), "viewport")
         if target < 0:
             where = "viewport"
         event.ignore()  # самі рядки не переставляємо: список перебудується з документа
@@ -422,7 +422,7 @@ class LayerList(QListWidget):
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         self.press_row = self.indexAt(event.position().toPoint()).row()
-        if event.button() == Qt.LeftButton and event.modifiers() & Qt.AltModifier:
+        if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.AltModifier:
             pos = event.position().toPoint()
             row = self.indexAt(pos).row()
             if row >= 0:
@@ -531,7 +531,7 @@ class LayersPanel(QWidget):
         self.opacity.setKeyboardTracking(False)
         self.opacity.setToolTip(self.tr("Set the master opacity for the layer"))
         self.opacity.valueChanged.connect(self._opacity_typed)
-        self.slider = QSlider(Qt.Horizontal, self)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self)
         self.slider.setRange(0, 100)
         self.slider.sliderPressed.connect(self._slider_pressed)
         self.slider.sliderMoved.connect(self._slider_moved)
@@ -569,9 +569,9 @@ class LayersPanel(QWidget):
         # --- список
         self.list = LayerList(self)
         self.list.setObjectName("layers_list")
-        self.list.setDragDropMode(QAbstractItemView.InternalMove)
-        self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.currentRowChanged.connect(self._row_selected)
         self.list.itemSelectionChanged.connect(self._selection_changed)
         self.list.itemDoubleClicked.connect(self._row_double_clicked)
@@ -584,7 +584,7 @@ class LayersPanel(QWidget):
         # --- кнопки внизу
         self.fx_button = self._tool_button("fx", self.tr("Add a layer style"))
         self.fx_button.setObjectName("add_style")
-        self.fx_button.setPopupMode(QToolButton.InstantPopup)
+        self.fx_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.fx_button.setMenu(self._style_menu())
         self.mask_button = self._tool_button("layer_mask", self.tr("Add layer mask"))
         self.mask_button.setObjectName("add_mask")
@@ -592,7 +592,7 @@ class LayersPanel(QWidget):
         self.adjustment_button = self._tool_button(
             "new_adjustment", self.tr("Create new fill or adjustment layer"))
         self.adjustment_button.setObjectName("new_adjustment")
-        self.adjustment_button.setPopupMode(QToolButton.InstantPopup)
+        self.adjustment_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.adjustment_button.setMenu(self._adjustment_menu())
         self.group_button = GroupButton(self)
         self.group_button.setObjectName("new_group")
@@ -743,9 +743,9 @@ class LayersPanel(QWidget):
                 base = gr.clip_base(layers, index)
                 parent = gr.parent_index(layers, index)
                 item = QListWidgetItem(self.list)
-                flags = item.flags() & ~Qt.ItemIsDropEnabled
+                flags = item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled
                 if layer.is_group:
-                    flags |= Qt.ItemIsDropEnabled    # на групу можна покласти шари
+                    flags |= Qt.ItemFlag.ItemIsDropEnabled    # на групу можна покласти шари
                 item.setFlags(flags)
                 expanded = id(layer) not in self._fx_collapsed
                 row = LayerRow(index, layer, depth=layer.depth, clipped=base is not None,
@@ -782,7 +782,7 @@ class LayersPanel(QWidget):
         for key in keys:
             visible = style.visible if key == EFFECTS_ROW else style.effects[key].enabled
             item = QListWidgetItem(self.list)
-            item.setFlags((item.flags() & ~Qt.ItemIsDropEnabled) & ~Qt.ItemIsSelectable)
+            item.setFlags((item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled) & ~Qt.ItemFlag.ItemIsSelectable)
             widget = EffectRow(index, key, visible, layer.depth)
             if key != EFFECTS_ROW and not style.visible:
                 widget.eye.setEnabled(False)   # усі ефекти сховано — «очі» сірі
@@ -873,7 +873,7 @@ class LayersPanel(QWidget):
             return
         from PySide6.QtWidgets import QApplication
 
-        alt = bool(QApplication.keyboardModifiers() & Qt.AltModifier)
+        alt = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier)
         if doc.selection is None:
             mode = mk.HIDE_ALL if alt else mk.REVEAL_ALL
         else:
@@ -898,7 +898,7 @@ class LayersPanel(QWidget):
         self.target_changed.emit()
 
     def _thumb_clicked(self, index: int, modifiers) -> None:
-        if modifiers & Qt.ControlModifier:
+        if modifiers & Qt.KeyboardModifier.ControlModifier:
             # Ctrl+клік по мініатюрі шару — виділити непрозорі пікселі
             doc = self.document
             layer = doc.layers[index]
@@ -917,9 +917,9 @@ class LayersPanel(QWidget):
     def _mask_clicked(self, index: int, modifiers) -> None:
         doc = self.document
         layer = doc.layers[index]
-        ctrl = bool(modifiers & Qt.ControlModifier)
-        shift = bool(modifiers & Qt.ShiftModifier)
-        alt = bool(modifiers & Qt.AltModifier)
+        ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
+        shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+        alt = bool(modifiers & Qt.KeyboardModifier.AltModifier)
         if ctrl:
             sel = mk.selection_from_mask(mk.effective_mask(layer) if layer.mask_enabled
                                          else layer.mask, doc.width, doc.height)
@@ -955,7 +955,7 @@ class LayersPanel(QWidget):
         group = layers[index]
         expanded = not group.expanded
         targets = [index]
-        if modifiers & Qt.AltModifier:
+        if modifiers & Qt.KeyboardModifier.AltModifier:
             targets = [i for i in gr.subtree(layers, index) if layers[i].is_group]
         for i in targets:
             layers[i].expanded = expanded
@@ -1136,7 +1136,7 @@ class LayersPanel(QWidget):
     def _group_button_clicked(self) -> None:
         from PySide6.QtWidgets import QApplication
 
-        alt = bool(QApplication.keyboardModifiers() & Qt.AltModifier)
+        alt = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier)
         self.new_group_requested.emit(alt)
 
     def _layers_dropped_on_group_button(self) -> None:

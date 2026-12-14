@@ -93,7 +93,7 @@ def _image(rgb: tuple) -> QImage:
     r, g, b = (np.clip(np.rint(c), 0, 255).astype(np.uint8) for c in rgb)
     arr = np.ascontiguousarray(np.stack([r, g, b, np.full_like(r, 255)], -1))
     h, w = arr.shape[:2]
-    return QImage(arr.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+    return QImage(arr.data, w, h, w * 4, QImage.Format.Format_RGBA8888).copy()
 
 
 def field_image(mode: str, state: ColorState, size: int = FIELD) -> QImage:
@@ -136,7 +136,7 @@ class ColorField(QWidget):
             p.drawImage(1, 1, self.image)
         p.setPen(QColor("#111111"))
         p.drawRect(0, 0, FIELD + 1, FIELD + 1)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x, y = 1 + self.marker[0] * (FIELD - 1), 1 + self.marker[1] * (FIELD - 1)
         p.setPen(QPen(QColor("#000000"), 1))
         p.drawEllipse(QPointF(x, y), 6, 6)
@@ -153,7 +153,7 @@ class ColorField(QWidget):
         self._pick(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self._pick(event)
 
 
@@ -175,9 +175,9 @@ class ColorStrip(QWidget):
         p.setPen(QColor("#111111"))
         p.drawRect(7, 0, 21, FIELD + 1)
         y = 1 + self.marker * (FIELD - 1)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setBrush(QColor("#d4d4d4"))
-        p.setPen(Qt.NoPen)
+        p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(QPolygonF([QPointF(0, y - 5), QPointF(6, y), QPointF(0, y + 5)]))
         p.drawPolygon(QPolygonF([QPointF(36, y - 5), QPointF(30, y), QPointF(36, y + 5)]))
 
@@ -188,7 +188,7 @@ class ColorStrip(QWidget):
         self._pick(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self._pick(event)
 
 
@@ -235,9 +235,9 @@ class BookStrip(QWidget):
         p.drawRect(7, 0, 21, FIELD + 1)
         if self.book is not None:
             y = 1 + (self.index + 0.5) * FIELD / len(self.book.colors)
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setBrush(QColor("#d4d4d4"))
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             p.drawPolygon(QPolygonF([QPointF(0, y - 5), QPointF(6, y), QPointF(0, y + 5)]))
             p.drawPolygon(QPolygonF([QPointF(36, y - 5), QPointF(30, y), QPointF(36, y + 5)]))
 
@@ -252,7 +252,7 @@ class BookStrip(QWidget):
         self._pick(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self._pick(event)
 
 
@@ -293,7 +293,7 @@ class ColorPickerDialog(QDialog):
             spin.setRange(lo, hi)
             spin.setSuffix(units[key])
             spin.setKeyboardTracking(False)
-            spin.setButtonSymbols(QSpinBox.NoButtons)
+            spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
             spin.setFixedWidth(52)
             spin.valueChanged.connect(lambda v, k=key: self._typed(k, v))
             grid.addWidget(radio, row, col)
@@ -305,18 +305,18 @@ class ColorPickerDialog(QDialog):
         self.hex.setFixedWidth(70)
         self.hex.setMaxLength(7)
         self.hex.editingFinished.connect(self._hex_typed)
-        grid.addWidget(QLabel("#", self), 6, 3, Qt.AlignRight)
+        grid.addWidget(QLabel("#", self), 6, 3, Qt.AlignmentFlag.AlignRight)
         grid.addWidget(self.hex, 6, 4)
 
         self.web_only = QCheckBox(self.tr("Only Web Colors"), self)
         self.web_only.toggled.connect(lambda _on: self._snap_web())
 
         # Кнопки в порядку CS5: OK, Скасувати, Додати до зразків, Бібліотеки кольорів
-        std = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)  # лише назви
-        ok_button = QPushButton(std.button(QDialogButtonBox.Ok).text(), self)
+        std = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)  # лише назви
+        ok_button = QPushButton(std.button(QDialogButtonBox.StandardButton.Ok).text(), self)
         ok_button.setDefault(True)
         ok_button.clicked.connect(self.accept)
-        cancel_button = QPushButton(std.button(QDialogButtonBox.Cancel).text(), self)
+        cancel_button = QPushButton(std.button(QDialogButtonBox.StandardButton.Cancel).text(), self)
         cancel_button.clicked.connect(self.reject)
         std.deleteLater()
         self.add_swatch_button = QPushButton(self.tr("Add To Swatches"), self)
@@ -334,15 +334,15 @@ class ColorPickerDialog(QDialog):
         ok_button.setAutoDefault(True)
 
         swatch_box = QVBoxLayout()
-        swatch_box.addWidget(QLabel(self.tr("new"), self), 0, Qt.AlignHCenter)
-        swatch_box.addWidget(self.swatches, 0, Qt.AlignHCenter)
-        swatch_box.addWidget(QLabel(self.tr("current"), self), 0, Qt.AlignHCenter)
+        swatch_box.addWidget(QLabel(self.tr("new"), self), 0, Qt.AlignmentFlag.AlignHCenter)
+        swatch_box.addWidget(self.swatches, 0, Qt.AlignmentFlag.AlignHCenter)
+        swatch_box.addWidget(QLabel(self.tr("current"), self), 0, Qt.AlignmentFlag.AlignHCenter)
         swatch_box.addStretch(1)
         right = QVBoxLayout()
         top_right = QHBoxLayout()
         top_right.addLayout(swatch_box)
         top_right.addStretch(1)
-        top_right.addWidget(buttons, 0, Qt.AlignTop)
+        top_right.addWidget(buttons, 0, Qt.AlignmentFlag.AlignTop)
         right.addLayout(top_right)
         self.grid_widget = QWidget(self)
         grid.setContentsMargins(0, 0, 0, 0)
@@ -437,7 +437,7 @@ class ColorPickerDialog(QDialog):
             self.book_list.blockSignals(True)
             self.book_list.setCurrentRow(row)
             self.book_list.blockSignals(False)
-        self.book_list.scrollToItem(self.book_list.item(row), QListWidget.PositionAtCenter)
+        self.book_list.scrollToItem(self.book_list.item(row), QListWidget.ScrollHint.PositionAtCenter)
         self.state.set_rgb(book.colors[row].rgb)
         self.refresh()
 

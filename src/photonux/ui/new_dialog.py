@@ -80,7 +80,7 @@ class NewDocumentDialog(QDialog):
         form.addRow(self.tr("Resolution:"), self.resolution)
         form.addRow(self.tr("Background Contents:"), self.background)
         form.addRow("", self.pixel_size)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)

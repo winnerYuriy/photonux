@@ -40,7 +40,7 @@ class QuickMaskDialog(QDialog):
         row.addStretch(1)
         self._show_color()
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -56,7 +56,7 @@ class QuickMaskDialog(QDialog):
         from photonux.ui.color_picker import ColorPickerDialog
 
         dialog = ColorPickerDialog(self.color, self.tr("Select quick mask color:"), self)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.color = tuple(int(v) for v in dialog.color()[:3])
             self._show_color()
 

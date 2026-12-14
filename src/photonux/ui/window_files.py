@@ -79,7 +79,7 @@ class FilesMixin:
         """Файл → Новий: показати діалог і створити документ."""
         dialog = NewDocumentDialog(self.colors.background,
                                    self._next_untitled_name(peek=True), self)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.create_document(dialog.params())
 
     def _next_untitled_name(self, peek: bool = False) -> str:
@@ -158,16 +158,16 @@ class FilesMixin:
         """Спитати, чи відновлювати документи після збою."""
         lines = "\n".join("• " + name for name in names)
         box = QMessageBox(self)
-        box.setIcon(QMessageBox.Question)
+        box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("Photonux")
         box.setText(QCoreApplication.translate("MainWindow",
                                                "Photonux did not close properly last time."))
         box.setInformativeText(QCoreApplication.translate(
             "MainWindow", "Recover unsaved documents?\n\n%1").replace("%1", lines))
         restore = box.addButton(QCoreApplication.translate("MainWindow", "Recover"),
-                                QMessageBox.AcceptRole)
+                                QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QCoreApplication.translate("MainWindow", "Discard"),
-                      QMessageBox.DestructiveRole)
+                      QMessageBox.ButtonRole.DestructiveRole)
         box.setDefaultButton(restore)
         box.exec()
         return box.clickedButton() is restore
@@ -216,7 +216,7 @@ class FilesMixin:
             return
         document = canvas.document
         dialog = PrintDialog(document, print_settings_for(document), self)
-        if dialog.exec() != QDialog.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         # «Готово» і «Друк» запам'ятовують налаштування, «Скасувати» — ні
         document.print_settings = dialog.settings
@@ -234,7 +234,7 @@ class FilesMixin:
 
     def _print(self, document: Document, settings) -> bool:
         printer = make_printer(settings)
-        if printer.outputFormat() == QPrinter.PdfFormat:
+        if printer.outputFormat() == QPrinter.OutputFormat.PdfFormat:
             path = self._ask_pdf_path(document)
             if path is None:
                 return False
@@ -348,15 +348,15 @@ class FilesMixin:
     def ask_save_changes(self, name: str) -> str:
         """Повертає "save", "discard" або "cancel"."""
         box = QMessageBox(self)
-        box.setIcon(QMessageBox.Warning)
+        box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle("Photonux")
         box.setText(QCoreApplication.translate(
             "MainWindow", "Save changes to the document “%1” before closing?").replace("%1", name))
         save = box.addButton(QCoreApplication.translate("MainWindow", "Save"),
-                             QMessageBox.AcceptRole)
+                             QMessageBox.ButtonRole.AcceptRole)
         discard = box.addButton(QCoreApplication.translate("MainWindow", "Don't Save"),
-                                QMessageBox.DestructiveRole)
-        box.addButton(QCoreApplication.translate("MainWindow", "Cancel"), QMessageBox.RejectRole)
+                                QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(QCoreApplication.translate("MainWindow", "Cancel"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(save)
         box.exec()
         clicked = box.clickedButton()
@@ -373,7 +373,7 @@ class FilesMixin:
         if choice is not None:
             return choice
         dialog = MaximizeCompatibilityDialog(self)
-        return dialog.maximize.isChecked() if dialog.exec() == QDialog.Accepted else None
+        return dialog.maximize.isChecked() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
     def confirm_lossy_save(self, name: str) -> bool:
         """Перезапис PSD, з якого під час відкриття дещо прибрано (групи, текст…)."""
@@ -384,12 +384,12 @@ class FilesMixin:
                 "When “%1” was opened, some of its features were changed or removed. "
                 "Saving over the original file will lose them for good.\n\n"
                 "Save anyway?").replace("%1", name),
-            QMessageBox.Save | QMessageBox.Cancel, QMessageBox.Cancel)
-        return answer == QMessageBox.Save
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)
+        return answer == QMessageBox.StandardButton.Save
 
     def ask_jpeg_quality(self) -> int | None:
         dialog = JpegDialog(self)
-        return dialog.quality() if dialog.exec() == QDialog.Accepted else None
+        return dialog.quality() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
     def show_error(self, text: str) -> None:
         QMessageBox.warning(self, "Photonux", text)

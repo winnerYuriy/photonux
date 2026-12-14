@@ -221,11 +221,11 @@ class AdjustmentsPanel(QWidget):
             builtin, extension, _load = PRESETS[kind]
             for i, (name, _settings) in enumerate(builtin):
                 item = QTreeWidgetItem(group, [QCoreApplication.translate("Adjust", name)])
-                item.setData(0, Qt.UserRole, (kind, f"builtin:{i}"))
+                item.setData(0, Qt.ItemDataRole.UserRole, (kind, f"builtin:{i}"))
             folder = presets_dir(kind)
             for file in sorted(f for f in os.listdir(folder) if f.endswith(extension)):
                 item = QTreeWidgetItem(group, [os.path.splitext(file)[0]])
-                item.setData(0, Qt.UserRole, (kind, f"file:{file}"))
+                item.setData(0, Qt.ItemDataRole.UserRole, (kind, f"file:{file}"))
 
     def preset_settings(self, kind: str, data: str):
         """Параметри набору зі списку (None — файл не прочитався)."""
@@ -238,7 +238,7 @@ class AdjustmentsPanel(QWidget):
             return None
 
     def _preset_clicked(self, item: QTreeWidgetItem, _column: int) -> None:
-        data = item.data(0, Qt.UserRole)
+        data = item.data(0, Qt.ItemDataRole.UserRole)
         if not data:
             item.setExpanded(not item.isExpanded())
             return
@@ -250,7 +250,7 @@ class AdjustmentsPanel(QWidget):
     def create(self, kind: str, settings=None) -> None:
         """Клік по кнопці чи набору — новий коригувальний шар (без діалогу «Новий шар»;
         з Alt — з діалогом, як у CS5)."""
-        alt = bool(QApplication.keyboardModifiers() & Qt.AltModifier)
+        alt = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier)
         self.window_.new_adjustment_layer(kind, ask=alt, settings=settings)
 
     # --- вигляд «параметри» ---------------------------------------------------
@@ -268,7 +268,7 @@ class AdjustmentsPanel(QWidget):
         header.addWidget(self.title, 1)
         self.scroll = QScrollArea(page)
         self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(header)
@@ -356,7 +356,7 @@ class AdjustmentsPanel(QWidget):
         if cls is None:
             # «Інверсія»: параметрів немає, як у CS5
             empty = QLabel(self.tr("No properties"), self)
-            empty.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+            empty.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             self.scroll.setWidget(empty)
             return
         self.dialog = cls(self.window_, self.canvas, layer.adjustment.settings.copy(),

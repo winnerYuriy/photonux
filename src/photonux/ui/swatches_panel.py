@@ -55,7 +55,7 @@ class SwatchNameDialog(QDialog):
         self.setWindowTitle(self.tr("Color Swatch Name"))
         self.edit = QLineEdit(name, self)
         self.edit.selectAll()
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form = QFormLayout()
@@ -68,7 +68,7 @@ class SwatchNameDialog(QDialog):
 def ask_swatch_name(parent, name: str) -> str | None:
     """Показати «Назва зразка кольору». None — скасовано."""
     dialog = SwatchNameDialog(name, parent)
-    return dialog.edit.text() if dialog.exec() == QDialog.Accepted else None
+    return dialog.edit.text() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
 
 def new_swatch_name(swatches: SwatchList) -> str:
@@ -85,12 +85,12 @@ class SwatchListView(QListWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setDragEnabled(True)
-        self.setDragDropMode(QListWidget.DragOnly)
-        self.setSelectionMode(QListWidget.SingleSelection)
+        self.setDragDropMode(QListWidget.DragDropMode.DragOnly)
+        self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self.setUniformItemSizes(True)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        if event.button() != Qt.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
             super().mousePressEvent(event)
             return
         item = self.itemAt(event.position().toPoint())
@@ -132,12 +132,12 @@ class SwatchesPanel(QWidget):
         self.menu_button = QToolButton(self)
         self.menu_button.setIcon(icon("panel_menu"))
         self.menu_button.setAutoRaise(True)
-        self.menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu_button.setMenu(self._build_menu())
         self.list = SwatchListView(self)
         self.list.clicked_swatch.connect(self._swatch_clicked)
         self.list.clicked_empty.connect(self.new_swatch)
-        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._context_menu)
         self.new_button = QToolButton(self)
         self.new_button.setIcon(icon("square_plus"))
@@ -209,15 +209,15 @@ class SwatchesPanel(QWidget):
         for k, action in self.view_actions.items():
             action.setChecked(k == key)
         if with_names:
-            self.list.setViewMode(QListView.ListMode)
+            self.list.setViewMode(QListView.ViewMode.ListMode)
             self.list.setGridSize(QSize())
             self.list.setSpacing(0)
         else:
-            self.list.setViewMode(QListView.IconMode)
+            self.list.setViewMode(QListView.ViewMode.IconMode)
             self.list.setGridSize(QSize(size + 2, size + 2))
             self.list.setSpacing(0)
-        self.list.setMovement(QListView.Static)
-        self.list.setResizeMode(QListView.Adjust)
+        self.list.setMovement(QListView.Movement.Static)
+        self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.list.setIconSize(QSize(size, size))
         self.refresh()
 
@@ -234,11 +234,11 @@ class SwatchesPanel(QWidget):
     # --- дії -----------------------------------------------------------------
 
     def _swatch_clicked(self, row: int, modifiers) -> None:
-        if modifiers & Qt.AltModifier:
+        if modifiers & Qt.KeyboardModifier.AltModifier:
             self.swatches.remove(row)       # Alt+клік — видалити
             return
         rgb = self.swatches[row].rgb
-        if modifiers & Qt.ControlModifier:
+        if modifiers & Qt.KeyboardModifier.ControlModifier:
             self.colors.set_background(rgb)
         else:
             self.colors.set_foreground(rgb)
@@ -261,10 +261,10 @@ class SwatchesPanel(QWidget):
 
     def _confirm(self, text: str) -> str:
         """Як у CS5: «OK» — замінити, «Додати» — додати в кінець, інакше скасувати."""
-        box = QMessageBox(QMessageBox.Question, "Photonux", text, parent=self)
-        ok = box.addButton(QMessageBox.Ok)
-        append = box.addButton(self.tr("Append"), QMessageBox.AcceptRole)
-        box.addButton(QMessageBox.Cancel)
+        box = QMessageBox(QMessageBox.Icon.Question, "Photonux", text, parent=self)
+        ok = box.addButton(QMessageBox.StandardButton.Ok)
+        append = box.addButton(self.tr("Append"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
         box.exec()
         if box.clickedButton() is ok:
             return "replace"

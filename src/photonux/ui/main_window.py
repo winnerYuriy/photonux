@@ -172,7 +172,7 @@ class MainWindow(FilesMixin, QMainWindow):
         healing.clone_source_requested.connect(lambda: self.toggle_clone_panel())
         crop.commit_requested.connect(lambda: self._crop_action(commit=True))
         crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
-        self.addToolBar(Qt.TopToolBarArea, self.options_bar)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.options_bar)
 
     def free_transform(self) -> None:
         """Редагування → Вільне трансформування (Ctrl+T)."""
@@ -200,8 +200,8 @@ class MainWindow(FilesMixin, QMainWindow):
         dock = QDockWidget(title, self)
         dock.setObjectName(object_name)
         dock.setWidget(widget)
-        dock.setFeatures(QDockWidget.DockWidgetClosable | QDockWidget.DockWidgetMovable
-                         | QDockWidget.DockWidgetFloatable)
+        dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable | QDockWidget.DockWidgetFeature.DockWidgetMovable
+                         | QDockWidget.DockWidgetFeature.DockWidgetFloatable)
         self.addDockWidget(area, dock)
         return dock
 
@@ -211,23 +211,23 @@ class MainWindow(FilesMixin, QMainWindow):
         self.toolbox_widget.quick_mask_clicked.connect(self.toggle_quick_mask)
         self.toolbox_widget.quick_mask_options.connect(self.quick_mask_options)
         self.tools_dock = self._make_dock("tools_dock", self.tr("Tools"),
-                                          self.toolbox_widget, Qt.LeftDockWidgetArea)
+                                          self.toolbox_widget, Qt.DockWidgetArea.LeftDockWidgetArea)
 
         self.color_panel = ColorPanel(self.colors)
         self.color_panel.pick_requested.connect(self.pick_color)
         self.color_dock = self._make_dock(
-            "color_dock", self.tr("Color"), self.color_panel, Qt.RightDockWidgetArea)
+            "color_dock", self.tr("Color"), self.color_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.swatch_list = load_saved_swatches()
         self.swatch_list.add_listener(lambda: save_swatches_setting(self.swatch_list))
         self.swatches_panel = SwatchesPanel(self.swatch_list, self.colors)
         self.swatches_dock = self._make_dock(
-            "swatches_dock", self.tr("Swatches"), self.swatches_panel, Qt.RightDockWidgetArea)
+            "swatches_dock", self.tr("Swatches"), self.swatches_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         # Як у CS5: «Колір» і «Зразки» — вкладки однієї групи, спереду «Колір»
         self.tabifyDockWidget(self.color_dock, self.swatches_dock)
         self.color_dock.raise_()
         self.history_panel = HistoryPanel()
         self.history_dock = self._make_dock(
-            "history_dock", self.tr("History"), self.history_panel, Qt.RightDockWidgetArea)
+            "history_dock", self.tr("History"), self.history_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         # «Пензель» (F5) і «Набори пензлів» — одна група вкладок поруч з «Історією»
         self.brush_panel = BrushPanel(self.current_brush, self.brush_presets)
         self.brush_panel.changed.connect(self._brush_changed)
@@ -235,19 +235,19 @@ class MainWindow(FilesMixin, QMainWindow):
         brush_scroll = QScrollArea()
         brush_scroll.setWidget(self.brush_panel)
         brush_scroll.setWidgetResizable(True)
-        brush_scroll.setFrameShape(QScrollArea.NoFrame)
+        brush_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self.brush_dock = self._make_dock(
-            "brush_dock", self.tr("Brush"), brush_scroll, Qt.RightDockWidgetArea)
+            "brush_dock", self.tr("Brush"), brush_scroll, Qt.DockWidgetArea.RightDockWidgetArea)
         self.brush_presets_panel = BrushPresetsPanel(self.current_brush, self.brush_presets)
         self.brush_presets_panel.changed.connect(self._brush_changed)
         self.brush_presets_dock = self._make_dock(
             "brush_presets_dock", self.tr("Brush Presets"), self.brush_presets_panel,
-            Qt.RightDockWidgetArea)
+            Qt.DockWidgetArea.RightDockWidgetArea)
         # «Джерело клонування» — вкладка тієї ж групи (як у CS5 поруч з «Пензлем»)
         self.clone_panel = CloneSourcePanel(self.tool_settings)
         self.clone_panel.changed.connect(self._update_canvas_overlay)
         self.clone_dock = self._make_dock(
-            "clone_dock", self.tr("Clone Source"), self.clone_panel, Qt.RightDockWidgetArea)
+            "clone_dock", self.tr("Clone Source"), self.clone_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tabifyDockWidget(self.history_dock, self.brush_dock)
         self.tabifyDockWidget(self.history_dock, self.brush_presets_dock)
         self.tabifyDockWidget(self.history_dock, self.clone_dock)
@@ -259,12 +259,12 @@ class MainWindow(FilesMixin, QMainWindow):
         self.masks_panel = MasksPanel()
         self.masks_panel.mask_changed.connect(self._mask_target_changed)
         self.masks_dock = self._make_dock(
-            "masks_dock", self.tr("Masks"), self.masks_panel, Qt.RightDockWidgetArea)
+            "masks_dock", self.tr("Masks"), self.masks_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         # Як у CS5: «Коригування» і «Маски» — вкладки однієї групи
         self.adjustments_panel = AdjustmentsPanel(self)
         self.adjustments_dock = self._make_dock(
             "adjustments_dock", self.tr("Adjustments"), self.adjustments_panel,
-            Qt.RightDockWidgetArea)
+            Qt.DockWidgetArea.RightDockWidgetArea)
         self.tabifyDockWidget(self.masks_dock, self.adjustments_dock)
         self.adjustments_dock.raise_()
         self.layers_panel = LayersPanel()
@@ -279,7 +279,7 @@ class MainWindow(FilesMixin, QMainWindow):
         self.layers_panel.style_requested.connect(self.layer_style_at)
         self.layers_panel.style_moved.connect(self._style_moved)
         self.layers_dock = self._make_dock(
-            "layers_dock", self.tr("Layers"), self.layers_panel, Qt.RightDockWidgetArea)
+            "layers_dock", self.tr("Layers"), self.layers_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         # «Стилі» — вкладка групи «Колір» / «Зразки», як у CS5
         self.style_library = load_saved_styles()
         self.style_library.add_listener(lambda: save_styles_setting(self.style_library))
@@ -289,7 +289,7 @@ class MainWindow(FilesMixin, QMainWindow):
         self.styles_panel.new_requested.connect(self.new_style_from_layer)
         self.styles_panel.file_requested.connect(self.styles_file)
         self.styles_dock = self._make_dock(
-            "styles_dock", self.tr("Styles"), self.styles_panel, Qt.RightDockWidgetArea)
+            "styles_dock", self.tr("Styles"), self.styles_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tabifyDockWidget(self.color_dock, self.styles_dock)
         self.color_dock.raise_()
 
@@ -507,7 +507,7 @@ class MainWindow(FilesMixin, QMainWindow):
     def ask_color(self, color: tuple[int, int, int], title: str):
         """Діалог «Вибір кольору». None — скасовано."""
         dialog = ColorPickerDialog(color, title, self, swatches=self.swatch_list)
-        return dialog.color() if dialog.exec() == QDialog.Accepted else None
+        return dialog.color() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
     def pick_color(self, foreground: bool) -> None:
         """Клік по квадрату основного (foreground) чи фонового кольору."""
@@ -649,7 +649,7 @@ class MainWindow(FilesMixin, QMainWindow):
             last = self.modify_values.get(kind, low)
             dialog = ModifyDialog(tr(title), tr(label), low, high, last,
                                   decimals=1 if kind == "feather" else 0, parent=self)
-            if dialog.exec() != QDialog.Accepted:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             value = dialog.value()
         self.modify_values[kind] = value
@@ -694,7 +694,7 @@ class MainWindow(FilesMixin, QMainWindow):
         self.tool_controller.transforming.commit()
         doc = canvas.document
         dialog = ColorRangeDialog(canvas, self.color_range_state, self)
-        if dialog.exec() != QDialog.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         with busy_cursor():
             mask = dialog.mask()
@@ -875,7 +875,7 @@ class MainWindow(FilesMixin, QMainWindow):
 
     def exec_dialog(self, dialog) -> bool:
         """Показати модальний діалог; True — «Так» (у тестах підміняється)."""
-        return dialog.exec() == QDialog.Accepted
+        return dialog.exec() == QDialog.DialogCode.Accepted
 
     def image_size(self) -> None:
         """Alt+Ctrl+I — «Розмір зображення»."""
@@ -912,7 +912,7 @@ class MainWindow(FilesMixin, QMainWindow):
             return
         controller = self.tool_controller
         if controller.selecting.busy():
-            controller.key(canvas, Qt.Key_Delete, Qt.NoModifier)  # багатокутне ласо
+            controller.key(canvas, Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier)  # багатокутне ласо
             return
         doc = canvas.document
         if not self._can_change_pixels(doc):
@@ -942,7 +942,7 @@ class MainWindow(FilesMixin, QMainWindow):
         if canvas is None:
             return
         if self.tool_controller.selecting.busy():
-            self.tool_controller.key(canvas, Qt.Key_Backspace, Qt.NoModifier)
+            self.tool_controller.key(canvas, Qt.Key.Key_Backspace, Qt.KeyboardModifier.NoModifier)
             return
         doc = canvas.document
         if not self._can_change_pixels(doc):
@@ -1031,7 +1031,7 @@ class MainWindow(FilesMixin, QMainWindow):
         """Картинка в системний буфер (щоб вставити в іншу програму) і місце, звідки вона."""
         h, w = rgba.shape[:2]
         data = np.ascontiguousarray(rgba)
-        image = QImage(data.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+        image = QImage(data.data, w, h, w * 4, QImage.Format.Format_RGBA8888).copy()
         mime = QMimeData()
         mime.setImageData(image)
         mime.setData(CLIPBOARD_ORIGIN, f"{x},{y}".encode())
@@ -1207,7 +1207,7 @@ class MainWindow(FilesMixin, QMainWindow):
     def quick_mask_options(self) -> None:
         """Подвійний клік по кнопці: «Параметри швидкої маски»."""
         dialog = QuickMaskDialog(self.tool_settings, self)
-        if dialog.exec() != QuickMaskDialog.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         dialog.apply()
         canvas = self.current_canvas()
@@ -1305,13 +1305,13 @@ class MainWindow(FilesMixin, QMainWindow):
         """Питання CS5 при видаленні групи: "all" — групу і вміст, "group" — лише
         групу, None — скасувати (у тестах підміняється)."""
         box = QMessageBox(self)
-        box.setIcon(QMessageBox.Warning)
+        box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle("Photonux")
         box.setText(self.tr('Delete the group "%1" and its contents, or delete only the '
                             'group?').replace("%1", name))
-        everything = box.addButton(self.tr("Group and Contents"), QMessageBox.AcceptRole)
-        only = box.addButton(self.tr("Group Only"), QMessageBox.AcceptRole)
-        box.addButton(self.tr("Cancel"), QMessageBox.RejectRole)
+        everything = box.addButton(self.tr("Group and Contents"), QMessageBox.ButtonRole.AcceptRole)
+        only = box.addButton(self.tr("Group Only"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(self.tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if box.clickedButton() is everything:
             return "all"
@@ -1924,7 +1924,7 @@ class MainWindow(FilesMixin, QMainWindow):
         «Історія» з пензлями поступається їм (як у CS5)."""
         self.resizeDocks([self.color_dock, self.history_dock, self.adjustments_dock,
                           self.layers_dock],
-                         [150, 110, 330, 300], Qt.Vertical)
+                         [150, 110, 330, 300], Qt.Orientation.Vertical)
         self._hide_stale_tab_bars()
 
     def _hide_stale_tab_bars(self) -> None:

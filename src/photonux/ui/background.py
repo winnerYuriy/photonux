@@ -48,7 +48,7 @@ def run_in_background(parent: QWidget | None, label: str, func: Callable[..., T]
         box = QProgressDialog(label, "", 0, 0, parent)
         box.setCancelButton(None)   # перервати запис файлу посередині не можна
         box.setWindowTitle("Photonux")
-        box.setWindowModality(Qt.ApplicationModal)
+        box.setWindowModality(Qt.WindowModality.ApplicationModal)
         box.setMinimumDuration(0)
         box.show()
         dialog.append(box)
@@ -56,7 +56,7 @@ def run_in_background(parent: QWidget | None, label: str, func: Callable[..., T]
     delay = QTimer()
     delay.setSingleShot(True)
     delay.timeout.connect(show_dialog)
-    QApplication.setOverrideCursor(Qt.WaitCursor)
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
         if not future.done():
             poll.start()

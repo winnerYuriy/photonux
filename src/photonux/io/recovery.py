@@ -33,7 +33,7 @@ LOCK_NAME = "lock"
 
 def default_root() -> Path:
     """Тека для автозбережень у даних програми (~/.local/share/Photonux/autosave)."""
-    base = QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
     return Path(base) / "autosave"
 
 

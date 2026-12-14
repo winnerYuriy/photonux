@@ -45,7 +45,7 @@ class HueRangeBar(QWidget):
         self._drag: int | None = None
         self.setMinimumWidth(240 + 2 * PAD)  # вужча — для палітри «Коригування»
         self.setFixedHeight(64)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def _x(self, hue: float) -> float:
         return PAD + (hue % 360) / 360 * (self.width() - 2 * PAD)
@@ -93,7 +93,7 @@ class HueRangeBar(QWidget):
         self._spectrum(p, bottom, self.shift)
         if self.range is not None:
             a, b, c, d = self._values()
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             band = QRectF(PAD, 24, w, 14)
             # Повна дія — темно-сіра смуга, переходи — світліші
             for x0, x1, color in ((a, b, QColor(150, 150, 150)), (b, c, QColor(90, 90, 90)),
@@ -134,7 +134,7 @@ class HueSaturationDialog(AdjustDialog):
         self.edit.setObjectName("edit_range")
         for i, name in enumerate(hs.RANGE_NAMES):
             self.edit.addItem(QApplication.translate("Adjust", name), i - 1)
-            self.edit.setItemData(i, f"Alt+{i + 2}", Qt.ToolTipRole)
+            self.edit.setItemData(i, f"Alt+{i + 2}", Qt.ItemDataRole.ToolTipRole)
             QShortcut(QKeySequence(f"Alt+{i + 2}"), self,
                       activated=lambda i=i: self._set_edit(i - 1))
         self.edit.activated.connect(lambda i: self._set_edit(self.edit.itemData(i)))
@@ -165,7 +165,7 @@ class HueSaturationDialog(AdjustDialog):
             b.setObjectName(f"pick_{key}")
             b.setIcon(icon("eyedropper"))
             b.setText({"sample": "", "add": "+", "subtract": "−"}[key])
-            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setCheckable(True)
             b.setToolTip(tip)
             b.clicked.connect(lambda on, k=key: self.set_eyedropper(k if on else None))
@@ -175,7 +175,7 @@ class HueSaturationDialog(AdjustDialog):
         self.colorize.setObjectName("colorize")
         self.colorize.toggled.connect(self._colorize_toggled)
         self.range_label = QLabel(self)
-        self.range_label.setAlignment(Qt.AlignCenter)
+        self.range_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.bar = HueRangeBar(self)
         self.bar.range_changed.connect(self._range_dragged)
 
@@ -326,9 +326,9 @@ class HueSaturationDialog(AdjustDialog):
         if self.eyedropper is None or self.edit_index == hs.MASTER:
             return
         cur = self.current
-        if self.eyedropper == "add" or modifiers & Qt.ShiftModifier:
+        if self.eyedropper == "add" or modifiers & Qt.KeyboardModifier.ShiftModifier:
             cur.range = hs.extend_range(cur.range, hue)
-        elif self.eyedropper == "subtract" or modifiers & Qt.AltModifier:
+        elif self.eyedropper == "subtract" or modifiers & Qt.KeyboardModifier.AltModifier:
             cur.range = hs.shrink_range(cur.range, hue)
         else:
             cur.range = hs.range_around(hue)
@@ -336,12 +336,12 @@ class HueSaturationDialog(AdjustDialog):
         self.settings_changed()
 
     def image_moved(self, x, y, buttons, modifiers) -> None:
-        if self._drag is None or not buttons & Qt.LeftButton:
+        if self._drag is None or not buttons & Qt.MouseButton.LeftButton:
             return
         start_x, sat, hue = self._drag
         delta = int(round((x - start_x) * self.canvas.zoom))
         cur = self.current
-        if modifiers & Qt.ControlModifier:
+        if modifiers & Qt.KeyboardModifier.ControlModifier:
             cur.hue = int(np.clip(hue + delta, -180, 180))
         else:
             cur.saturation = int(np.clip(sat + delta, -100, 100))

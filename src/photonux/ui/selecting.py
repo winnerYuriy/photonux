@@ -37,8 +37,8 @@ DRAG_THRESHOLD = 2.0  # екранні пікселі: менше — це кл�
 
 
 def op_from_modifiers(modifiers, default: str) -> str:
-    shift = bool(modifiers & Qt.ShiftModifier)
-    alt = bool(modifiers & Qt.AltModifier)
+    shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+    alt = bool(modifiers & Qt.KeyboardModifier.AltModifier)
     if shift and alt:
         return "intersect"
     if shift:
@@ -78,7 +78,7 @@ class SelectionHandler:
                 self.op = op_from_modifiers(modifiers, self.settings.selection_op)
                 self.points = [(x, y)]
             else:
-                point = snap_45(self.points[-1], (x, y)) if modifiers & Qt.ShiftModifier \
+                point = snap_45(self.points[-1], (x, y)) if modifiers & Qt.KeyboardModifier.ShiftModifier \
                     else (x, y)
                 first = self.points[0]
                 close = math.hypot(point[0] - first[0], point[1] - first[1]) * canvas.zoom < 6
@@ -91,8 +91,8 @@ class SelectionHandler:
         self.op = op_from_modifiers(modifiers, self.settings.selection_op)
         self.start = self.end = (x, y)
         self.dragged = False
-        self._held_at_start = {name for name, flag in (("shift", Qt.ShiftModifier),
-                                                       ("alt", Qt.AltModifier))
+        self._held_at_start = {name for name, flag in (("shift", Qt.KeyboardModifier.ShiftModifier),
+                                                       ("alt", Qt.KeyboardModifier.AltModifier))
                                if modifiers & flag}
         if (self.op == "new" and doc.selection is not None and tool != "lasso"
                 and doc.selection.contains(x, y)):
@@ -103,12 +103,12 @@ class SelectionHandler:
     def move(self, canvas, tool: str, x: float, y: float, modifiers, pressed: bool) -> None:
         if tool == "polygonal_lasso":
             self.hover = snap_45(self.points[-1], (x, y)) \
-                if self.points and modifiers & Qt.ShiftModifier else (x, y)
+                if self.points and modifiers & Qt.KeyboardModifier.ShiftModifier else (x, y)
             canvas.viewport().update()
             return
         if not pressed or self.start is None:
             return
-        for name, flag in (("shift", Qt.ShiftModifier), ("alt", Qt.AltModifier)):
+        for name, flag in (("shift", Qt.KeyboardModifier.ShiftModifier), ("alt", Qt.KeyboardModifier.AltModifier)):
             if not modifiers & flag:
                 self._held_at_start.discard(name)
         self.end = (x, y)
@@ -125,8 +125,8 @@ class SelectionHandler:
         canvas.viewport().update()
 
     def _flags(self, modifiers) -> tuple[bool, bool]:
-        constrain = bool(modifiers & Qt.ShiftModifier) and "shift" not in self._held_at_start
-        center = bool(modifiers & Qt.AltModifier) and "alt" not in self._held_at_start
+        constrain = bool(modifiers & Qt.KeyboardModifier.ShiftModifier) and "shift" not in self._held_at_start
+        center = bool(modifiers & Qt.KeyboardModifier.AltModifier) and "alt" not in self._held_at_start
         return constrain, center
 
     def current_rect(self, modifiers):
@@ -214,14 +214,14 @@ class SelectionHandler:
     def key(self, canvas, tool: str, key: int) -> bool:
         if tool != "polygonal_lasso" or not self.points:
             return False
-        if key in (Qt.Key_Return, Qt.Key_Enter):
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             if len(self.points) >= 3:
                 self.finish_polygon(canvas)
             else:
                 self.reset()
-        elif key == Qt.Key_Escape:
+        elif key == Qt.Key.Key_Escape:
             self.reset()
-        elif key in (Qt.Key_Backspace, Qt.Key_Delete):
+        elif key in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
             self.points.pop()
         else:
             return False
@@ -235,7 +235,7 @@ class SelectionHandler:
     # --- що малювати поверх полотна -----------------------------------------
 
     def draw_overlay(self, canvas, painter, tool: str, modifiers) -> None:
-        pen = QPen(QColor(0, 0, 0), 1, Qt.DashLine)
+        pen = QPen(QColor(0, 0, 0), 1, Qt.PenStyle.DashLine)
         pen.setCosmetic(True)
         white = QPen(QColor(255, 255, 255), 1)
         white.setCosmetic(True)

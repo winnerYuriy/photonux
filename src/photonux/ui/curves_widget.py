@@ -46,8 +46,8 @@ class CurveGraph(QWidget):
         self._drag_start = None
         self._pencil_last: tuple[int, float] | None = None
         self.setMinimumSize(256 + BAR + 12, 256 + BAR + 12)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setFocusPolicy(Qt.StrongFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
 
     # --- координати ---------------------------------------------------------------
@@ -148,10 +148,10 @@ class CurveGraph(QWidget):
     # --- миша й клавіші --------------------------------------------------------
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        if event.button() != Qt.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
             return
         pos = event.position()
-        if event.modifiers() & Qt.AltModifier and self._plot().contains(pos):
+        if event.modifiers() & Qt.KeyboardModifier.AltModifier and self._plot().contains(pos):
             self.grid10 = not self.grid10
             self.update()
             return
@@ -175,7 +175,7 @@ class CurveGraph(QWidget):
         self.update()
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if not event.buttons() & Qt.LeftButton:
+        if not event.buttons() & Qt.MouseButton.LeftButton:
             return
         x, y = self._to_value(event.position())
         if self.pencil_mode:
@@ -215,22 +215,22 @@ class CurveGraph(QWidget):
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
         key = event.key()
-        step = 10 if event.modifiers() & Qt.ShiftModifier else 1
+        step = 10 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
         point = self.selected_point()
-        if key in (Qt.Key_Delete, Qt.Key_Backspace):
+        if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.delete_selected()
-        elif point is not None and key in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down):
-            dx = {Qt.Key_Left: -step, Qt.Key_Right: step}.get(key, 0)
-            dy = {Qt.Key_Down: -step, Qt.Key_Up: step}.get(key, 0)
+        elif point is not None and key in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
+            dx = {Qt.Key.Key_Left: -step, Qt.Key.Key_Right: step}.get(key, 0)
+            dy = {Qt.Key.Key_Down: -step, Qt.Key.Key_Up: step}.get(key, 0)
             if self.pigment:
                 dx, dy = -dx, -dy
             self.move_selected(point[0] + dx, point[1] + dy)
-        elif key == Qt.Key_Tab and event.modifiers() & Qt.ControlModifier:
+        elif key == Qt.Key.Key_Tab and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             n = len(self.points)
             self.selected = 0 if self.selected is None else (self.selected + 1) % n
             self.selection_changed.emit()
             self.update()
-        elif key == Qt.Key_D and event.modifiers() & Qt.ControlModifier:
+        elif key == Qt.Key.Key_D and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.selected = None
             self.selection_changed.emit()
             self.update()
@@ -250,7 +250,7 @@ class CurveGraph(QWidget):
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = self._plot()
         p.fillRect(r, QColor(255, 255, 255) if self.palette().window().color().value() > 128
                    else QColor(30, 30, 30))
@@ -259,7 +259,7 @@ class CurveGraph(QWidget):
             counts = self.histograms[self.channel].astype(np.float64)
             peak = np.sort(counts)[-3] if counts.size > 3 else counts.max()
             if peak > 0:
-                p.setPen(Qt.NoPen)
+                p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(QColor(110, 110, 110))
                 path = QPainterPath(self._to_screen(0, 0))
                 for x in range(256):
@@ -275,7 +275,7 @@ class CurveGraph(QWidget):
             v = 255 * i / n
             p.drawLine(self._to_screen(v, 0), self._to_screen(v, 255))
             p.drawLine(self._to_screen(0, v), self._to_screen(255, v))
-        p.setBrush(Qt.NoBrush)
+        p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(r)
         if self.show_baseline:
             p.setPen(QPen(QColor(150, 150, 150), 1))
@@ -298,12 +298,12 @@ class CurveGraph(QWidget):
             for i, (x, y) in enumerate(self.points):
                 c = self._to_screen(x, y)
                 p.setPen(QPen(color, 1))
-                p.setBrush(color if i == self.selected else Qt.NoBrush)
+                p.setBrush(color if i == self.selected else Qt.BrushStyle.NoBrush)
                 p.drawRect(QRectF(c.x() - 3, c.y() - 3, 6, 6))
             point = self.selected_point()
             if self.show_intersection and point is not None and self._drag is not None:
                 c = self._to_screen(*point)
-                p.setPen(QPen(QColor(128, 128, 128), 1, Qt.DashLine))
+                p.setPen(QPen(QColor(128, 128, 128), 1, Qt.PenStyle.DashLine))
                 p.drawLine(QPointF(r.left(), c.y()), QPointF(r.right(), c.y()))
                 p.drawLine(QPointF(c.x(), r.top()), QPointF(c.x(), r.bottom()))
         # Коло — тон під курсором на зображенні
@@ -311,7 +311,7 @@ class CurveGraph(QWidget):
             values = np.clip(curve_values(self.points), 0, 255)
             c = self._to_screen(self.marker, values[self.marker])
             p.setPen(QPen(color, 1))
-            p.setBrush(Qt.NoBrush)
+            p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(c, 4, 4)
         # Смуги градієнта: під сіткою — вхід, ліворуч — вихід
         dark, light = QColor(0, 0, 0), QColor(255, 255, 255)
@@ -321,7 +321,7 @@ class CurveGraph(QWidget):
         g = QLinearGradient(bottom.topLeft(), bottom.topRight())
         g.setColorAt(0, dark)
         g.setColorAt(1, light)
-        p.setPen(Qt.NoPen)
+        p.setPen(Qt.PenStyle.NoPen)
         p.fillRect(bottom, g)
         left = QRectF(r.left() - BAR - 2, r.top(), BAR - 2, r.height())
         g = QLinearGradient(left.bottomLeft(), left.topLeft())

@@ -36,7 +36,7 @@ class MaximizeCompatibilityDialog(QDialog):
         text.setWordWrap(True)
         self.dont_ask = QCheckBox(self.tr("Don't show again"), self)
         self.dont_ask.setObjectName("dont_ask")
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)

@@ -92,13 +92,13 @@ class AngleDial(QWidget):
         self.changed.emit(self.angle)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        if event.buttons() & Qt.LeftButton:
+        if event.buttons() & Qt.MouseButton.LeftButton:
             self.set_angle(self._angle_at(event.position()))
             self.changed.emit(self.angle)
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(2, 2, self.width() - 4, self.height() - 4)
         p.setPen(QPen(QColor("#202020"), 1))
         p.setBrush(QColor("#e6e6e6"))
@@ -117,7 +117,7 @@ def contour_pixmap(points, size: int = 28) -> QPixmap:
     pm = QPixmap(size, size)
     pm.fill(QColor("#ffffff"))
     p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
     lut = ct.contour_lut(points)
     path = QPainterPath()
     for i in range(0, 256, 4):
@@ -130,7 +130,7 @@ def contour_pixmap(points, size: int = 28) -> QPixmap:
     p.setPen(QPen(QColor("#000000"), 1.2))
     p.drawPath(path)
     p.setPen(QPen(QColor("#808080"), 1))
-    p.setBrush(Qt.NoBrush)
+    p.setBrush(Qt.BrushStyle.NoBrush)
     p.drawRect(0, 0, size - 1, size - 1)
     p.end()
     return pm
@@ -153,7 +153,7 @@ class ContourEditor(QDialog):
         for key in ct.PRESET_KEYS:
             self.presets.addItem(ct.preset_name(key), key)
         self.presets.activated.connect(self._preset)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -191,8 +191,8 @@ class ContourField(QWidget):
         self.thumb.setIconSize(QSize(28, 28))
         self.thumb.clicked.connect(self._edit)
         self.arrow = QToolButton(self)
-        self.arrow.setArrowType(Qt.DownArrow)
-        self.arrow.setPopupMode(QToolButton.InstantPopup)
+        self.arrow.setArrowType(Qt.ArrowType.DownArrow)
+        self.arrow.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self)
         for key in ct.PRESET_KEYS:
             action = menu.addAction(contour_pixmap(ct.preset_points(key), 24),
@@ -225,7 +225,7 @@ class ContourField(QWidget):
 
     def _edit(self) -> None:
         editor = ContourEditor(self.points, self)
-        if editor.exec() == QDialog.Accepted:
+        if editor.exec() == QDialog.DialogCode.Accepted:
             self.set_points(editor.points(), emit=True)
 
 
@@ -239,7 +239,7 @@ class SliderField(QWidget):
         super().__init__(parent)
         self.label = QLabel(label, self)
         self.label.setMinimumWidth(LABEL_WIDTH)
-        self.slider = QSlider(Qt.Horizontal, self)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self)
         self.slider.setRange(low, min(high, 250) if unit == "px" and high > 250 else high)
         self.spin = QSpinBox(self)
         self.spin.setObjectName(name)
@@ -313,7 +313,7 @@ class BlendIfBar(QWidget):
     def mousePressEvent(self, event) -> None:  # noqa: N802
         x = event.position().x()
         nearest = min(range(4), key=lambda i: abs(self._x(self.values[i]) - x))
-        alt = bool(event.modifiers() & Qt.AltModifier)
+        alt = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
         black = nearest < 2
         pair = [0, 1] if black else [2, 3]
         split = self.values[pair[0]] != self.values[pair[1]]
@@ -349,7 +349,7 @@ class BlendIfBar(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802
         from PySide6.QtGui import QLinearGradient
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         bar = self._bar()
         g = QLinearGradient(bar.topLeft(), bar.topRight())
         end = {"gray": QColor(255, 255, 255), "red": QColor(255, 0, 0),
@@ -397,7 +397,7 @@ def style_swatch(style: LayerStyle, size: int = SWATCH, fill: float = 1.0) -> QP
     shape.style = shape.style.scaled(0.5)
     out = composite_list([base, shape], size, size)
     image = QImage(np.ascontiguousarray(out).data, size, size, size * 4,
-                   QImage.Format_RGBA8888).copy()
+                   QImage.Format.Format_RGBA8888).copy()
     return QPixmap.fromImage(image)
 
 
@@ -441,7 +441,7 @@ class LayerStyleDialog(QDialog):
         self.list = QListWidget(self)
         self.list.setObjectName("style_list")
         self.list.setFixedWidth(275)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.pages = QStackedWidget(self)
         self._page_of: dict[str, int] = {}
         self._items: dict[str, QListWidgetItem] = {}
@@ -463,12 +463,12 @@ class LayerStyleDialog(QDialog):
         self.swatch = QLabel(self)
         self.swatch.setObjectName("style_swatch")
         self.swatch.setFixedSize(SWATCH + 4, SWATCH + 4)
-        self.swatch.setFrameShape(QFrame.Box)
-        self.swatch.setAlignment(Qt.AlignCenter)
+        self.swatch.setFrameShape(QFrame.Shape.Box)
+        self.swatch.setAlignment(Qt.AlignmentFlag.AlignCenter)
         side = QVBoxLayout()
         for w in (self.ok, self.cancel, self.new_style, self.preview):
             side.addWidget(w)
-        side.addWidget(self.swatch, 0, Qt.AlignHCenter)
+        side.addWidget(self.swatch, 0, Qt.AlignmentFlag.AlignHCenter)
         side.addStretch(1)
 
         layout = QHBoxLayout(self)
@@ -499,13 +499,13 @@ class LayerStyleDialog(QDialog):
 
     def _add_item(self, key: str, text: str, checkable: bool, page: QWidget) -> None:
         item = QListWidgetItem(text, self.list)
-        item.setData(Qt.UserRole, key)
-        flags = item.flags() | Qt.ItemIsSelectable | Qt.ItemIsEnabled
+        item.setData(Qt.ItemDataRole.UserRole, key)
+        flags = item.flags() | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
         if checkable:
-            flags |= Qt.ItemIsUserCheckable
-            item.setCheckState(Qt.Unchecked)
+            flags |= Qt.ItemFlag.ItemIsUserCheckable
+            item.setCheckState(Qt.CheckState.Unchecked)
         if key in NEEDS_STAGE_12 or key == TEXTURE_PAGE:
-            flags &= ~Qt.ItemIsUserCheckable
+            flags &= ~Qt.ItemFlag.ItemIsUserCheckable
             item.setForeground(QColor("#808080"))
             item.setToolTip(self.tr("Needs gradients and patterns (coming in a later stage)"))
         item.setFlags(flags)
@@ -517,12 +517,12 @@ class LayerStyleDialog(QDialog):
         for key, item in self._items.items():
             if key in self.style.effects:
                 on = self.style.effects[key].enabled and self.style.effects[key].present
-                item.setCheckState(Qt.Checked if on else Qt.Unchecked)
+                item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
             elif key == CONTOUR_PAGE:
                 on = self.style.effects["bevel"].params.get("contour_enabled", False)
-                item.setCheckState(Qt.Checked if on else Qt.Unchecked)
+                item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
             elif key == TEXTURE_PAGE:
-                item.setCheckState(Qt.Unchecked)
+                item.setCheckState(Qt.CheckState.Unchecked)
         custom = not self.style.blending_is_default() or self.props["fill_opacity"] < 1 \
             or self.props["opacity"] < 1 or self.props["blend_mode"] not in ("normal",
                                                                              "pass_through")
@@ -538,7 +538,7 @@ class LayerStyleDialog(QDialog):
     def _row_changed(self, row: int) -> None:
         if row < 0:
             return
-        key = self.list.item(row).data(Qt.UserRole)
+        key = self.list.item(row).data(Qt.ItemDataRole.UserRole)
         self.pages.setCurrentIndex(self._page_of[key])
         if key in self.style.effects and key not in NEEDS_STAGE_12:
             effect = self.style.effects[key]
@@ -554,8 +554,8 @@ class LayerStyleDialog(QDialog):
                 self._changed()
 
     def _item_checked(self, item: QListWidgetItem) -> None:
-        key = item.data(Qt.UserRole)
-        on = item.checkState() == Qt.Checked
+        key = item.data(Qt.ItemDataRole.UserRole)
+        on = item.checkState() == Qt.CheckState.Checked
         if key in self.style.effects:
             effect = self.style.effects[key]
             effect.enabled = effect.present = on
@@ -602,7 +602,7 @@ class LayerStyleDialog(QDialog):
         if self.library is None:
             return
         dialog = NewStyleDialog(self.library.next_name(), self)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.library.add(dialog.name.text().strip() or self.library.next_name(),
                              self.style if dialog.effects.isChecked() else LayerStyle(),
                              dict(self.props) if dialog.blending.isChecked() else None)
@@ -1169,7 +1169,7 @@ class NewStyleDialog(QDialog):
         self.effects.setChecked(True)
         self.blending = QCheckBox(self.tr("Include Layer Blending Options"), self)
         self.blending.setChecked(True)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QGridLayout(self)
@@ -1188,7 +1188,7 @@ class ScaleEffectsDialog(QDialog):
         self.setWindowTitle(self.tr("Scale Layer Effects"))
         self.scale = SliderField(self.tr("Scale:"), 1, 1000, 100, "%", "scale_effects", self)
         self.scale.slider.setRange(1, 1000)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -1220,7 +1220,7 @@ class GlobalLightDialog(QDialog):
         self.angle.valueChanged.connect(self.dial.set_angle)
         self.angle.valueChanged.connect(lambda _v: self._emit())
         self.altitude.valueChanged.connect(lambda _v: self._emit())
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         grid = QGridLayout(self)

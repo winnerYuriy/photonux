@@ -32,7 +32,7 @@ _previous: tuple | None = None
 
 def default_log_path() -> Path:
     """Тека даних програми: ~/.local/share/Photonux/Photonux на Linux."""
-    base = QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
     return Path(base or Path.home() / ".photonux") / LOG_NAME
 
 
@@ -128,9 +128,9 @@ def uninstall() -> None:
 def make_error_box(parent: QWidget | None, text: str, details: str) -> QMessageBox:
     """Вікно «Помилка» з технічними подробицями під кнопкою «Показати подробиці»."""
     box = QMessageBox(parent)
-    box.setIcon(QMessageBox.Critical)
+    box.setIcon(QMessageBox.Icon.Critical)
     box.setWindowTitle("Photonux")
     box.setText(text)
     box.setDetailedText(details)
-    box.setStandardButtons(QMessageBox.Ok)
+    box.setStandardButtons(QMessageBox.StandardButton.Ok)
     return box

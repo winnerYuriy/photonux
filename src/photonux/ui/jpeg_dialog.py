@@ -36,7 +36,7 @@ class JpegDialog(QDialog):
 
         self.spin = QSpinBox(self)
         self.spin.setRange(0, 12)
-        self.slider = QSlider(Qt.Horizontal, self)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self)
         self.slider.setRange(0, 12)
         self.label = QLabel(self)
         self.slider.valueChanged.connect(self.spin.setValue)
@@ -57,7 +57,7 @@ class JpegDialog(QDialog):
         hints.addWidget(QLabel(self.tr("larger file"), self))
         layout.addWidget(self.slider)
         layout.addLayout(hints)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

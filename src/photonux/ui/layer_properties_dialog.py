@@ -12,9 +12,9 @@ from photonux.ui.new_layer_dialog import color_combo
 
 
 def _buttons(dialog: QDialog) -> QDialogButtonBox:
-    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
-    buttons.button(QDialogButtonBox.Ok).setText(QCoreApplication.translate("NewLayerDialog", "OK"))
-    buttons.button(QDialogButtonBox.Cancel).setText(
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dialog)
+    buttons.button(QDialogButtonBox.StandardButton.Ok).setText(QCoreApplication.translate("NewLayerDialog", "OK"))
+    buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(
         QCoreApplication.translate("NewLayerDialog", "Cancel"))
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)

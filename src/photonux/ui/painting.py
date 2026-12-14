@@ -51,7 +51,7 @@ TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
                    "spot_healing", "healing_brush", "patch", "red_eye",
                    "magic_wand") + rt.TOOLS
-ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
+ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
 PAINT_TOOLS = BRUSH_TOOLS + ("paint_bucket",)
@@ -104,7 +104,7 @@ class ToolController:
             self.transforming.press(canvas, x, y, modifiers)
             return
         tool = self.tool_id
-        ctrl = bool(modifiers & Qt.ControlModifier)
+        ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
         if tool == "move" or (ctrl and tool in TEMP_MOVE_TOOLS):
             # Ctrl з іншими інструментами тимчасово вмикає «Переміщення», як у CS5;
             # з самим «Переміщенням» Ctrl перемикає «Автовибір»
@@ -123,7 +123,7 @@ class ToolController:
             if self._can_heal(canvas):
                 self.healing.patch_press(canvas, x, y, modifiers)
             return
-        alt = bool(modifiers & Qt.AltModifier)
+        alt = bool(modifiers & Qt.KeyboardModifier.AltModifier)
         if tool in CLONE_TOOLS and alt:
             # Alt+клік штампом і відновлювальним пензлем — точка джерела (а не піпетка)
             self.cloning.set_source(canvas, x, y)
@@ -143,10 +143,10 @@ class ToolController:
             return
         if tool in rt.TOOLS:
             # Alt: освітлювач ↔ затемнювач, розмиття ↔ різкість, палець — «Малювання пальцем»
-            self._start_retouch(canvas, x, y, bool(modifiers & Qt.ShiftModifier), alt)
+            self._start_retouch(canvas, x, y, bool(modifiers & Qt.KeyboardModifier.ShiftModifier), alt)
             return
         if tool in BRUSH_TOOLS:
-            self._start_stroke(canvas, x, y, bool(modifiers & Qt.ShiftModifier))
+            self._start_stroke(canvas, x, y, bool(modifiers & Qt.KeyboardModifier.ShiftModifier))
 
     def move(self, canvas, x: float, y: float, modifiers, pressed: bool = True) -> None:
         if self.transforming.active():
@@ -171,13 +171,13 @@ class ToolController:
         if self.sampling:
             tool = self.tool_id
             self._sample(canvas, x, y,
-                         background=bool(modifiers & Qt.AltModifier) and tool == "eyedropper")
+                         background=bool(modifiers & Qt.KeyboardModifier.AltModifier) and tool == "eyedropper")
         elif self.stroke is not None:
             rect = self.stroke.dab_to(x, y)
             if rect is not None:
                 canvas.update_doc_rect(rect)
 
-    def release(self, canvas, x: float, y: float, modifiers=Qt.NoModifier) -> None:
+    def release(self, canvas, x: float, y: float, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
         if self.transforming.active():
             self.transforming.release(canvas, x, y, modifiers)
             return
@@ -233,8 +233,8 @@ class ToolController:
             return self.transforming.key(canvas, key)
         if key in ARROWS and self.mover is None and not self.selecting.busy():
             dx, dy = ARROWS[key]
-            step = 10 if modifiers & Qt.ShiftModifier else 1
-            if self.tool_id == "move" or (modifiers & Qt.ControlModifier
+            step = 10 if modifiers & Qt.KeyboardModifier.ShiftModifier else 1
+            if self.tool_id == "move" or (modifiers & Qt.KeyboardModifier.ControlModifier
                                           and self.tool_id in TEMP_MOVE_TOOLS):
                 self.nudge(canvas, dx * step, dy * step)
                 return True

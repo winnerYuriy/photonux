@@ -138,7 +138,7 @@ class HealingHandler:
             return
         part[y0 - src_y:y1 - src_y, x0 - src_x:x1 - src_x] = pixels[y0:y1, x0:x1]
         part[..., 3] = (part[..., 3].astype(np.uint16) * sel.mask // 255).astype(np.uint8)
-        image = QImage(part.data, w, h, w * 4, QImage.Format_RGBA8888)
+        image = QImage(part.data, w, h, w * 4, QImage.Format.Format_RGBA8888)
         painter.drawImage(QRectF(dst_x, dst_y, w, h), image)
 
     def patch_busy(self) -> bool:

@@ -132,8 +132,8 @@ class ImageSizeDialog(QDialog):
         self.constrain.toggled.connect(lambda _on: self._show())
         self.resample.toggled.connect(self._resample_toggled)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel,
-                                   Qt.Vertical, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                                   Qt.Orientation.Vertical, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         left = QVBoxLayout()
@@ -358,7 +358,7 @@ class CanvasSizeDialog(QDialog):
         grid.addWidget(self.height_unit, 1, 2)
         grid.addWidget(self.relative, 2, 1, 1, 2)
         grid.addWidget(QLabel(self.tr("Anchor:"), self), 3, 0)
-        grid.addWidget(anchor_box, 3, 1, 1, 2, Qt.AlignLeft)
+        grid.addWidget(anchor_box, 3, 1, 1, 2, Qt.AlignmentFlag.AlignLeft)
 
         self.extension = QComboBox(self)
         self.extension.setObjectName("extension")
@@ -383,8 +383,8 @@ class CanvasSizeDialog(QDialog):
         self.unit.currentIndexChanged.connect(lambda _i: self._show())
         self.relative.toggled.connect(lambda _on: self._show())
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel,
-                                   Qt.Vertical, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                                   Qt.Orientation.Vertical, self)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         left = QVBoxLayout()
