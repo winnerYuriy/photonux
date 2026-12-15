@@ -72,6 +72,11 @@ MEDIAN_SAMPLES = 7
 
 _THREADS = max(1, min(8, os.cpu_count() or 1))
 
+# Фільтр обробляє шар смугами рядків приблизно такого розміру (пікселів),
+# щоб проміжні копії у float32 не займали в рази більше пам'яті, ніж сам шар
+STRIPE_PIXELS = 2 * 1024 * 1024
+MIN_STRIPE_ROWS = 64
+
 
 # --- згортки ------------------------------------------------------------------------
 
@@ -167,6 +172,19 @@ def gaussian(a: np.ndarray, sigma: float) -> np.ndarray:
     small = gaussian(_shrink(a, f), sigma / f)
     h, w = a.shape[:2]
     return _enlarge_axis(_enlarge_axis(small, f, h, 0), f, w, 1)
+
+
+def gaussian_reach(sigma: float) -> int:
+    """На скільки пікселів сягає gaussian(sigma): далі пікселі не впливають."""
+    if sigma < 0.1:
+        return 0
+    if sigma <= 3:
+        return int(np.ceil(3 * sigma))
+    if sigma <= 30:
+        return sum((size - 1) // 2 for size in _box_sizes(sigma))
+    f = int(sigma // 10)
+    # Зменшена копія: блок f × f, розмиття на ній і лінійне збільшення назад
+    return f * (gaussian_reach(sigma / f) + 2)
 
 
 def _per_channel(a: np.ndarray, func) -> np.ndarray:
@@ -275,7 +293,8 @@ def _dust_and_scratches(a, p):
 
 
 def _add_noise(a, p):
-    rng = np.random.default_rng(int(p.get("seed", 0)))
+    # Смуги беруть шум з одного генератора по черзі — як для всього шару одразу
+    rng = p.get("_rng") or np.random.default_rng(int(p.get("seed", 0)))
     h, w, channels = a.shape
     shape = (h, w, 1) if p["monochromatic"] else (h, w, channels)
     # 100 % — шум до ±128 рівнів (наближення CS5); Гаус — дещо сильніший, як у CS5
@@ -306,6 +325,31 @@ class FilterSpec:
             return 0
         return 4
 
+    def _sigma(self, params: dict) -> float:
+        """Радіус розмиття за Гаусом, яким користується фільтр (0 — без нього)."""
+        if self.run in (_gaussian_blur, _unsharp_mask):
+            return float(params.get("radius", 0))
+        return {_sharpen: 0.5, _sharpen_more: 0.5, _sharpen_edges: 1.0}.get(self.run, 0.0)
+
+    def reach(self, params: dict) -> int:
+        """Скільки рядків над і під смугою точно впливають на її результат.
+
+        На відміну від margin (запас довкола виділення), це точна межа:
+        смуги з таким перекриттям дають те саме, що й увесь шар одразу."""
+        if self.run in (_median, _dust_and_scratches):
+            return int(params.get("radius", 0))
+        if self.run is _add_noise:
+            return 0
+        if self.run in (_blur, _blur_more):
+            return 2
+        return gaussian_reach(self._sigma(params))
+
+    def row_align(self, params: dict) -> int:
+        """Кратність початку смуги: дуже велике розмиття рахується на копії,
+        зменшеній у f разів, і блоки f × f мають збігатися з блоками шару."""
+        sigma = self._sigma(params)
+        return int(sigma // 10) if sigma > 30 else 1
+
 
 FILTERS: dict[str, FilterSpec] = {
     BLUR: FilterSpec(_blur, blur=True),
@@ -329,19 +373,46 @@ def default_params(key: str) -> dict:
 
 
 def apply_filter(key: str, data: np.ndarray, params: dict | None = None) -> np.ndarray:
-    """Пікселі після фільтра: RGBA (h × w × 4) або сірі (маска, h × w), uint8."""
+    """Пікселі після фільтра: RGBA (h × w × 4) або сірі (маска, h × w), uint8.
+
+    Шар обробляється смугами рядків з перекриттям, якого досягає фільтр
+    (PERF-M6 аудиту): результат той самий, а пам'яті потрібно в рази менше."""
     spec = FILTERS[key]
     params = {**spec.defaults, **(params or {})}
+    if spec.run is _add_noise:
+        params["_rng"] = np.random.default_rng(int(params.get("seed", 0)))
+    # Прозорість враховується, якщо вона є будь-де в шарі, — однаково для всіх смуг
+    premultiply = (data.ndim == 3 and spec.blur and not (data[..., 3] == 255).all())
+    h, w = data.shape[:2]
+    reach = spec.reach(params)
+    align = spec.row_align(params)
+    rows = max(MIN_STRIPE_ROWS, -(-STRIPE_PIXELS // max(1, w)), 2 * reach)
+    rows = -(-rows // align) * align
+    out = np.empty_like(data)
+    for y0 in range(0, h, rows):
+        y1 = min(h, y0 + rows)
+        a0 = max(0, y0 - reach)
+        a0 -= a0 % align
+        a1 = min(h, y1 + reach)
+        result = _apply(spec, data[a0:a1], params, premultiply)
+        out[y0:y1] = result[y0 - a0:y1 - a0]
+    return out
+
+
+def _apply(spec: FilterSpec, data: np.ndarray, params: dict, premultiply: bool) -> np.ndarray:
+    """Фільтр над усім масивом data одразу (uint8 → uint8)."""
     if data.ndim == 2:
         out = spec.run(data[..., None].astype(np.float32), params)[..., 0]
         return np.clip(np.rint(out), 0, 255).astype(np.uint8)
     rgb = data[..., :3].astype(np.float32)
-    alpha = data[..., 3]
-    if spec.blur and not (alpha == 255).all():
+    if premultiply:
         # Розмиття з урахуванням прозорості: колір × непрозорість, потім назад
-        a = alpha.astype(np.float32)[..., None]
-        premultiplied = np.concatenate([rgb * (a / 255), a], axis=2)
+        a = data[..., 3:].astype(np.float32)
+        rgb *= a / 255
+        premultiplied = np.concatenate([rgb, a], axis=2)
+        del rgb, a
         res = spec.run(premultiplied, params)
+        del premultiplied
         new_alpha = np.clip(res[..., 3:], 0, 255)
         rgb_out = np.where(new_alpha > 0, res[..., :3] * 255 / np.maximum(new_alpha, 1e-6), 0)
         out = np.empty(data.shape, np.uint8)
