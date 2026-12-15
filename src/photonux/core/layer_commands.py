@@ -342,7 +342,7 @@ class MergeVisibleCommand(_ReplaceAllCommand):
 
     def undo(self, doc: Document) -> None:
         super().undo(doc)
-        for layer, (depth, clipped, visible) in zip(doc.layers, self.old_structure):
+        for layer, (depth, clipped, visible) in zip(doc.layers, self.old_structure, strict=True):
             layer.depth, layer.clipped, layer.visible = depth, clipped, visible
 
 

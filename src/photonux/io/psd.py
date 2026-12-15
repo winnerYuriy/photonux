@@ -610,7 +610,7 @@ def _record(bounds, planes, mode_key: bytes, opacity: float, clipping: bool, fla
     """Один запис шару PSD і дані його каналів."""
     datas = [_channel(plane) for _, plane in planes]
     record = struct.pack(">4iH", *bounds, len(planes))
-    for (cid, _), data in zip(planes, datas):
+    for (cid, _), data in zip(planes, datas, strict=True):
         record += struct.pack(">hI", cid, len(data))
     record += b"8BIM" + mode_key + struct.pack(">BBBx", int(round(opacity * 255)),
                                                1 if clipping else 0, flags)

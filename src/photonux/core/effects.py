@@ -511,7 +511,7 @@ def _paint(render: StyleRender, shape_of, clip_of, style, light, rect) -> None:
         b1 = min(y1, band + BAND_ROWS)
         alphas = render_region(shape_of, clip_of, style, light, (x0, band, x1, b1),
                                render.width, render.height)
-        for piece, alpha in zip(render.pieces, alphas):
+        for piece, alpha in zip(render.pieces, alphas, strict=True):
             piece.alpha[band:b1, x0:x1] = np.rint(alpha * 255).astype(np.uint8)
     for piece in render.pieces:
         piece.pending.append((x0, y0, x1 - x0, y1 - y0))
