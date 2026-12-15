@@ -89,6 +89,8 @@ files = [
     "src/photonux/ui/clone_source_panel.py",
     "src/photonux/ui/color_panel.py",
     "src/photonux/ui/crash.py",
+    "src/photonux/ui/cursor_rules.py",
+    "src/photonux/ui/cursors.py",
     "src/photonux/ui/curves_widget.py",
     "src/photonux/ui/file_controller.py",
     "src/photonux/ui/healing.py",
