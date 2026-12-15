@@ -1,0 +1,39 @@
+#!/usr/bin/python3 -I
+"""Ескізи файлів .pnx для файлових менеджерів (Nautilus, Nemo, Thunar…).
+
+Файловий менеджер запускає цей скрипт за описом photonux.thumbnailer:
+    photonux-thumbnailer ФАЙЛ.pnx ЕСКІЗ.png
+Photonux кладе в .pnx готовий ескіз (Thumbnails/thumbnail.png, до 256 пікселів),
+тож скрипт лише копіює його. Потрібна тільки стандартна бібліотека Python: ескізи
+будуються в обмеженому середовищі, де самої програми з /opt може не бути.
+"""
+
+import sys
+import zipfile
+
+NAME = "Thumbnails/thumbnail.png"
+MAX_BYTES = 4 * 2**20            # ескіз 256×256 займає десятки кілобайтів
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 3:
+        print("usage: photonux-thumbnailer INPUT.pnx OUTPUT.png", file=sys.stderr)
+        return 2
+    source, target = argv[1], argv[2]
+    try:
+        with zipfile.ZipFile(source) as z:
+            if z.getinfo(NAME).file_size > MAX_BYTES:
+                return 1
+            data = z.read(NAME)
+    except (OSError, KeyError, zipfile.BadZipFile, ValueError):
+        return 1                 # старий файл без ескізу або пошкоджений
+    if not data.startswith(PNG_SIGNATURE):
+        return 1
+    with open(target, "wb") as out:
+        out.write(data)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

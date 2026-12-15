@@ -90,6 +90,10 @@ class CropHandler:
             return "inside"
         return None
 
+    def hit(self, canvas, x: float, y: float):
+        """Що під курсором (для форми курсора)."""
+        return self._hit(canvas, x, y)
+
     # --- миша ------------------------------------------------------------
 
     def press(self, canvas, x: float, y: float, modifiers) -> None:
