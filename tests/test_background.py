@@ -6,6 +6,7 @@ import time
 import pytest
 from PIL import Image
 from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QPushButton
 
 from photonux.ui import background
 from photonux.ui.new_dialog import NewDocumentParams
@@ -96,3 +97,138 @@ def test_close_is_refused_while_busy(window, monkeypatch):
         assert not window.close()
     finally:
         window._busy = False
+
+
+# --- фільтри у фоновому потоці зі скасуванням (UI-M1) -----------------------
+
+def _press_cancel_when_shown(delay=60):
+    """Натиснути «Скасувати» у вікні прогресу, щойно воно з'явиться."""
+    from PySide6.QtWidgets import QApplication, QProgressDialog
+
+    def press():
+        for widget in QApplication.topLevelWidgets():
+            if isinstance(widget, QProgressDialog) and widget.isVisible():
+                widget.findChild(QPushButton).click()
+                return
+        QTimer.singleShot(20, press)
+    QTimer.singleShot(delay, press)
+
+
+def test_cancel_stops_waiting(qtbot):
+    release = threading.Event()
+    _press_cancel_when_shown()
+    start = time.monotonic()
+    with pytest.raises(background.Cancelled):
+        background.run_in_background(None, "…", lambda: release.wait(5), delay_ms=20,
+                                     cancellable=True)
+    assert time.monotonic() - start < 2
+    release.set()
+
+
+def test_cancel_button_is_translated(qtbot, monkeypatch):
+    labels = []
+    real = background.QProgressDialog
+
+    class Recording(real):
+        def show(self):
+            button = self.findChild(QPushButton)
+            labels.append(button.text() if button else None)
+            super().show()
+    monkeypatch.setattr(background, "QProgressDialog", Recording)
+    background.run_in_background(None, "…", lambda: time.sleep(0.3), delay_ms=20,
+                                 cancellable=True)
+    assert labels == ["Скасувати"]
+
+
+def test_file_work_still_has_no_cancel(qtbot, monkeypatch):
+    """Запис файлу посередині не перериваємо."""
+    labels = []
+    real = background.QProgressDialog
+
+    class Recording(real):
+        def show(self):
+            labels.append(self.findChild(QPushButton))
+            super().show()
+    monkeypatch.setattr(background, "QProgressDialog", Recording)
+    background.run_in_background(None, "…", lambda: time.sleep(0.3), delay_ms=20)
+    assert labels == [None] or labels and not labels[0].isVisible()
+
+
+def _slow_filter(monkeypatch, seconds=0.3, release=None):
+    from photonux.core import filters as fl
+    threads = []
+    real = fl.filter_command
+
+    def slow(*args, **kwargs):
+        threads.append(threading.current_thread())
+        if release is not None:
+            release.wait(5)
+        else:
+            time.sleep(seconds)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(fl, "filter_command", slow)
+    return threads
+
+
+def test_filter_runs_in_background_and_window_stays_alive(window, monkeypatch):
+    """Ctrl+F: фільтр рахується не в потоці інтерфейсу, вікно тим часом живе."""
+    from photonux.core import filters as fl
+    window.create_document(NewDocumentParams(width=40, height=30))
+    threads = _slow_filter(monkeypatch)
+    fired = []
+    QTimer.singleShot(30, lambda: fired.append(True))
+    window.apply_filter(fl.ADD_NOISE, dialog=False)
+    assert threads and threads[0] is not threading.main_thread()
+    assert fired
+    assert len(window.current_canvas().history.steps) >= 1
+
+
+def test_cancelled_filter_changes_nothing(window, monkeypatch):
+    from photonux.core import filters as fl
+    window.create_document(NewDocumentParams(width=40, height=30))
+    canvas = window.current_canvas()
+    before = canvas.document.layers[0].pixels.copy()
+    steps = len(canvas.history.steps)
+    release = threading.Event()
+    _slow_filter(monkeypatch, release=release)
+    _press_cancel_when_shown(delay=500)
+    window.apply_filter(fl.ADD_NOISE, dialog=False)
+    release.set()
+    assert len(canvas.history.steps) == steps
+    assert (canvas.document.layers[0].pixels == before).all()
+    assert not window._busy
+
+
+def test_filter_dialog_cancelled_ok_keeps_dialog_open(window, monkeypatch):
+    """«Скасувати» під час OK: вікно фільтра лишається, документ без змін."""
+    from photonux.core import filters as fl
+    window.create_document(NewDocumentParams(width=40, height=30))
+    canvas = window.current_canvas()
+    before = canvas.document.layers[0].pixels.copy()
+    dialog = window.apply_filter(fl.GAUSSIAN_BLUR)
+    dialog.radius_field.set_value(4.0)
+
+    def cancelled(*args):
+        raise background.Cancelled
+    monkeypatch.setattr(window, "compute_filter", cancelled)
+    dialog.accept()
+    assert dialog.isVisible() and window.adjust_dialog is dialog
+    assert len(canvas.history.steps) == 0
+    assert (canvas.document.layers[0].pixels == before).all()
+    dialog.reject()
+
+
+def test_filter_dialog_cancelled_preview_turns_preview_off(window, monkeypatch):
+    from photonux.core import filters as fl
+    window.create_document(NewDocumentParams(width=40, height=30))
+    before = window.current_canvas().document.layers[0].pixels.copy()
+    dialog = window.apply_filter(fl.GAUSSIAN_BLUR)
+
+    def cancelled(*args):
+        raise background.Cancelled
+    monkeypatch.setattr(window, "compute_filter", cancelled)
+    dialog.radius_field.set_value(5.0)
+    dialog.update_canvas()
+    assert not dialog.preview_check.isChecked()
+    assert (window.current_canvas().document.layers[0].pixels == before).all()
+    dialog.reject()

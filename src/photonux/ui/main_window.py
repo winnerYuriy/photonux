@@ -47,7 +47,7 @@ from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
 
 from photonux.ui.autosave import Autosaver
-from photonux.ui.background import busy_cursor
+from photonux.ui.background import Cancelled, busy_cursor, run_in_background
 from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
@@ -824,12 +824,26 @@ class MainWindow(FilesMixin, QMainWindow):
         if key == fl.ADD_NOISE:
             # Ctrl+F з «Додати шум» дає новий шум, як у CS5
             params["seed"] = int(np.random.default_rng().integers(0, 2**31))
-        with busy_cursor():
-            command = fl.filter_command(canvas.document, key, params)
+        try:
+            command = self.compute_filter(canvas.document, key, params)
+        except Cancelled:
+            return None
         if command is not None:
             canvas.history.push(command)
         self.remember_filter(key, params)
         return None
+
+    def compute_filter(self, doc, key: str, params: dict):
+        """Порахувати фільтр у фоновому потоці (ще не виконаний крок «Історії»).
+
+        Вікно тим часом не зависає, а довгий фільтр можна скасувати:
+        тоді виняток Cancelled, і документ лишається як був."""
+        self._busy = True
+        try:
+            return run_in_background(self, self.tr("Applying filter…"), fl.filter_command,
+                                     doc, key, params, cancellable=True)
+        finally:
+            self._busy = False
 
     def _open_modal(self, dialog) -> None:
         self.adjust_dialog = dialog
