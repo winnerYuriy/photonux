@@ -173,7 +173,7 @@ class FilesMixin:
         return box.clickedButton() is restore
 
     def show_import_notes(self, document: Document) -> None:
-        """Після відкриття PSD: що з файлу Photonux поки не підтримує і що змінено."""
+        """Після відкриття: що з файлу Photonux поки не підтримує і що змінено."""
         lines = "\n".join("• " + QApplication.translate("PsdImport", note)
                           for note in document.import_notes)
         QMessageBox.information(
@@ -283,7 +283,8 @@ class FilesMixin:
 
     def _save(self, canvas: CanvasView, path: Path) -> bool:
         document = canvas.document
-        if (document.import_notes and path.suffix.lower() == psd.EXTENSION
+        # Перезапис оригіналу, з якого при відкритті щось прибрано (PSD, 16-бітний PNG…)
+        if (document.import_notes
                 and document.path is not None and Path(path).resolve() == document.path.resolve()
                 and not self.confirm_lossy_save(document.name)):
             return False
@@ -409,7 +410,7 @@ class FilesMixin:
         return dialog.maximize.isChecked() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
     def confirm_lossy_save(self, name: str) -> bool:
-        """Перезапис PSD, з якого під час відкриття дещо прибрано (групи, текст…)."""
+        """Перезапис файлу, з якого під час відкриття дещо прибрано (групи, текст, 16 біт…)."""
         answer = QMessageBox.warning(
             self, "Photonux",
             QCoreApplication.translate(

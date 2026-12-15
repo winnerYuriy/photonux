@@ -5300,56 +5300,56 @@ The file stays in %3</source>
         <translation>Зберегти як</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="303"/>
+        <location filename="../ui/window_files.py" line="304"/>
         <source>Saving “%1”…</source>
         <translation>Збереження «%1»…</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="307"/>
+        <location filename="../ui/window_files.py" line="308"/>
         <source>Could not save “%1”:
 %2</source>
         <translation>Не вдалося зберегти «%1»:
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="362"/>
+        <location filename="../ui/window_files.py" line="363"/>
         <source>“%1” was saved without layers.</source>
         <translation>«%1» збережено без шарів.</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="364"/>
+        <location filename="../ui/window_files.py" line="365"/>
         <source>Close “%1” and lose its layers?</source>
         <translation>Закрити «%1» і втратити шари?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="366"/>
+        <location filename="../ui/window_files.py" line="367"/>
         <source>Save with Layers…</source>
         <translation>Зберегти з шарами…</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="368"/>
+        <location filename="../ui/window_files.py" line="369"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="386"/>
+        <location filename="../ui/window_files.py" line="387"/>
         <source>Save changes to the document “%1” before closing?</source>
         <translation>Зберегти зміни в документі «%1» перед закриттям?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="388"/>
+        <location filename="../ui/window_files.py" line="389"/>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="390"/>
+        <location filename="../ui/window_files.py" line="391"/>
         <source>Don&apos;t Save</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
         <location filename="../ui/main_window.py" line="1315"/>
-        <location filename="../ui/window_files.py" line="370"/>
-        <location filename="../ui/window_files.py" line="392"/>
+        <location filename="../ui/window_files.py" line="371"/>
+        <location filename="../ui/window_files.py" line="393"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
@@ -5364,7 +5364,7 @@ The file stays in %3</source>
         <translation>Вибір кольору (фоновий колір)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="415"/>
+        <location filename="../ui/window_files.py" line="416"/>
         <source>When “%1” was opened, some of its features were changed or removed. Saving over the original file will lose them for good.
 
 Save anyway?</source>
@@ -5373,7 +5373,7 @@ Save anyway?</source>
 Усе одно зберегти?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="450"/>
+        <location filename="../ui/window_files.py" line="451"/>
         <source>(empty)</source>
         <translation>(порожньо)</translation>
     </message>
@@ -6080,6 +6080,21 @@ Save anyway?</source>
         <location filename="../io/psd.py" line="61"/>
         <source>Layers that could not be read were skipped.</source>
         <translation>Шари, які не вдалося прочитати, пропущено.</translation>
+    </message>
+    <message>
+        <location filename="../io/images.py" line="31"/>
+        <source>The image has 16 bits per channel. Photonux works with 8 bits, so tones were rounded.</source>
+        <translation>Зображення має 16 біт на канал. Photonux працює з 8 бітами, тож відтінки округлено.</translation>
+    </message>
+    <message>
+        <location filename="../io/images.py" line="34"/>
+        <source>The file has several pages. Only the first page was opened.</source>
+        <translation>Файл має кілька сторінок. Відкрито лише першу.</translation>
+    </message>
+    <message>
+        <location filename="../io/images.py" line="36"/>
+        <source>The file&apos;s color profile is not applied. Colors are shown as sRGB.</source>
+        <translation>Колірний профіль файлу не застосовано. Кольори показано як sRGB.</translation>
     </message>
 </context>
 <context>
