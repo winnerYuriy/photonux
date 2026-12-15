@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import os
+from typing import ClassVar
 
 import numpy as np
 from PySide6.QtCore import QEvent, QObject, QPointF, QStandardPaths, Qt, QTimer
@@ -53,8 +54,9 @@ class CanvasPicker(QObject):
     """Поки відкрито діалог корекції: клацання по фото йдуть у діалог,
     а решта головного вікна не реагує (як модальний діалог CS5)."""
 
-    BLOCKED = {QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
-               QEvent.Type.MouseMove, QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ContextMenu}
+    BLOCKED = frozenset({QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease,
+                         QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseMove,
+                         QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ContextMenu})
 
     def __init__(self, dialog: "AdjustDialog", block: bool = True) -> None:
         super().__init__(dialog)
@@ -177,7 +179,7 @@ class AdjustDialog(QDialog):
     kind = ""          # тека наборів і розширення файлу: "curves" / "levels"
     extension = ""
     name = ""          # назва кроку «Історії»
-    presets: list = []
+    presets: ClassVar[list] = []   # вбудовані набори; підкласи задають свої
 
     def __init__(self, window, canvas, settings, title: str, layer=None,
                  parent: QWidget | None = None) -> None:

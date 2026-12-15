@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 from PySide6.QtCore import QCoreApplication, QMimeData, QSettings, Qt, QTimer
@@ -621,7 +622,7 @@ class MainWindow(FilesMixin, QMainWindow):
 
     # --- «Колірний діапазон», «Модифікація», «Розширити», «Подібні відтінки» ----
 
-    MODIFY = {
+    MODIFY: ClassVar[dict] = {
         # дія: (назва вікна, підпис поля, межі, крок історії)
         "border": (QT_TRANSLATE_NOOP("MainWindow", "Border Selection"),
                    QT_TRANSLATE_NOOP("MainWindow", "Width:"), sm.BORDER_RANGE,

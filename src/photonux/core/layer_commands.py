@@ -137,8 +137,8 @@ class SetLayerPropsCommand(Command):
     PROPS = ("visible", "opacity", "blend_mode", "name", "lock_transparency", "lock_all",
              "color", "fill_opacity")
     # Що можна змінювати у фону та в шарі із замком «усе»
-    BACKGROUND_PROPS = {"visible", "name", "color"}
-    LOCKED_PROPS = {"visible", "name", "lock_all", "color"}
+    BACKGROUND_PROPS = frozenset({"visible", "name", "color"})
+    LOCKED_PROPS = frozenset({"visible", "name", "lock_all", "color"})
 
     def __init__(self, index: int, before: dict | None = None, **props) -> None:
         unknown = set(props) - set(self.PROPS)
