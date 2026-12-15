@@ -31,6 +31,7 @@ from photonux.core.compositor import composite_region
 from photonux.core.mask import current_mask
 from photonux.core.render import Preview
 from photonux.core.sample import SAMPLE_SIZES, sample_color
+from photonux.ui import app_preferences
 from photonux.ui.icons import icon
 
 # Через скільки після останньої зміни в палітрі «Коригування» записати крок «Історії»
@@ -245,7 +246,7 @@ class AdjustDialog(QDialog):
         self.options_button = QPushButton(self.tr("Options..."), self)
         self.options_button.clicked.connect(self.auto_options)
         self.preview_check = QCheckBox(self.tr("Preview"), self)
-        self.preview_check.setChecked(True)
+        self.preview_check.setChecked(app_preferences.stored().preview)
         self.preview_check.toggled.connect(lambda _on: self.update_preview())
         self.buttons = QVBoxLayout()
         for w in (self.ok_button, self.cancel_button):

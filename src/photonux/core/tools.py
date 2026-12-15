@@ -113,6 +113,9 @@ class ToolBox:
 
     groups: list[ToolGroup] = field(default_factory=_default_groups)
     _current_group: int = 0
+    # «Shift для перемикання інструментів» (Установки → Основні, як у CS5).
+    # Вимкнено — повторне натискання тієї самої клавіші перемикає інструмент у групі.
+    shift_switch: bool = True
     _listeners: list[Callable[[Tool], None]] = field(default_factory=list)
 
     @property
@@ -142,7 +145,8 @@ class ToolBox:
         """Обробити гарячу клавішу.
 
         Клавіша без Shift обирає групу (останній використаний у ній інструмент),
-        з Shift — перемикає на наступний інструмент у групі.
+        з Shift — перемикає на наступний інструмент у групі. Якщо shift_switch
+        вимкнено, наступний інструмент дає й сама клавіша, коли група вже вибрана.
         Повертає True, якщо клавіша належить якійсь групі.
         """
         key = key.upper()
@@ -152,7 +156,8 @@ class ToolBox:
             if group.key != key:
                 continue
             index = group.active
-            if shift and g == self._current_group:
+            cycle = shift or not self.shift_switch
+            if cycle and g == self._current_group:
                 # наступний доступний інструмент групи (сірі пропускаються)
                 for step in range(1, len(group.tools) + 1):
                     index = (group.active + step) % len(group.tools)

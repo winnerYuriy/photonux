@@ -17,6 +17,7 @@ from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.render import TILE, TileRenderer, level_for_zoom
 from photonux.core.selection import outline_segments
+from photonux.ui import app_preferences
 from photonux.ui import theme
 
 # Скільки «порожнього місця» навколо документа можна прокрутити (у частках розміру)
@@ -388,7 +389,10 @@ class CanvasView(QGraphicsView):
 
     def wheelEvent(self, event) -> None:  # noqa: N802
         # Alt або Ctrl + коліщатко — масштаб, просто коліщатко — прокрутка
-        if event.modifiers() & (Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier):
+        # (або теж масштаб, якщо в «Установках» увімкнено «Масштаб коліщатком миші»)
+        zoom_keys = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier
+        zoom = bool(event.modifiers() & zoom_keys)
+        if zoom or app_preferences.stored().zoom_with_wheel:
             delta = event.angleDelta().y() or event.angleDelta().x()
             if delta > 0:
                 self.zoom_in(anchor_on_mouse=True)

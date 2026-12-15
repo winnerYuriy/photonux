@@ -4187,8 +4187,28 @@ Photonux працюватиме далі, але безпечніше зараз
     </message>
     <message>
         <location filename="../ui/menus.py" line="90"/>
-        <source>Pre&amp;ferences...</source>
-        <translation>&amp;Налаштування...</translation>
+        <source>Pre&amp;ferences</source>
+        <translation>&amp;Установки</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="91"/>
+        <source>&amp;General...</source>
+        <translation>&amp;Основні...</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="92"/>
+        <source>&amp;File Handling...</source>
+        <translation>&amp;Обробка файлів...</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="94"/>
+        <source>&amp;Performance...</source>
+        <translation>&amp;Продуктивність...</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="98"/>
+        <source>P&amp;rint &amp;&amp; Preview...</source>
+        <translation>&amp;Друк і перегляд...</translation>
     </message>
     <message>
         <location filename="../ui/menus.py" line="92"/>
@@ -5899,6 +5919,214 @@ Save anyway?</source>
         <location filename="../ui/tool_options.py" line="622"/>
         <source>Use Pattern</source>
         <translation>Використати візерунок</translation>
+    </message>
+</context>
+<context>
+    <name>PreferencesDialog</name>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="30"/>
+        <source>Preferences</source>
+        <translation>Установки</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="44"/>
+        <source>General</source>
+        <translation>Основні</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="44"/>
+        <source>File Handling</source>
+        <translation>Обробка файлів</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="45"/>
+        <source>Performance</source>
+        <translation>Продуктивність</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="45"/>
+        <source>Print &amp; Preview</source>
+        <translation>Друк і перегляд</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="53"/>
+        <source>OK</source>
+        <translation>Так</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="56"/>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="45"/>
+        <source>Prev</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="60"/>
+        <source>Next</source>
+        <translation>Далі</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="134"/>
+        <source>Use Shift Key for Tool Switch</source>
+        <translation>Shift для перемикання інструментів</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="136"/>
+        <source>Zoom with Scroll Wheel</source>
+        <translation>Масштаб коліщатком миші</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="141"/>
+        <source>Image Interpolation:</source>
+        <translation>Інтерполяція зображення:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="144"/>
+        <source>Options</source>
+        <translation>Параметри</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="153"/>
+        <source>Automatically Save Recovery Information Every:</source>
+        <translation>Автозбереження для відновлення кожні:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="156"/>
+        <source>1 Hour</source>
+        <translation>1 годину</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="156"/>
+        <source>%1 Minutes</source>
+        <translation>%1 хвилин</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="161"/>
+        <source>File Saving Options</source>
+        <translation>Параметри збереження файлів</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="169"/>
+        <source>Never</source>
+        <translation>Ніколи</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="169"/>
+        <source>Always</source>
+        <translation>Завжди</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="170"/>
+        <source>Ask</source>
+        <translation>Питати</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="172"/>
+        <source>File Compatibility</source>
+        <translation>Сумісність файлів</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="174"/>
+        <source>Maximize PSD File Compatibility:</source>
+        <translation>Максимальна сумісність файлів PSD:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="182"/>
+        <source>Recent File List Contains:</source>
+        <translation>Список останніх файлів містить:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="178"/>
+        <source>files</source>
+        <translation>файлів</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="191"/>
+        <source>History &amp;&amp; Cache</source>
+        <translation>Історія та кеш</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="193"/>
+        <source>History States:</source>
+        <translation>Стани історії:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="196"/>
+        <source>Older steps are dropped from the History panel when a document has more steps than this.</source>
+        <translation>Коли кроків більше, найстаріші зникають з панелі «Історія».</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="205"/>
+        <source>System Default Printer</source>
+        <translation>Типовий принтер системи</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="207"/>
+        <source>Print to PDF</source>
+        <translation>Друк у PDF</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="215"/>
+        <source>Portrait</source>
+        <translation>Книжкова</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="215"/>
+        <source>Landscape</source>
+        <translation>Альбомна</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="217"/>
+        <source>Center Image</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="219"/>
+        <source>Scale to Fit Media</source>
+        <translation>Масштабувати під розмір носія</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="221"/>
+        <source>Bounding Box</source>
+        <translation>Обмежувальна рамка</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="10"/>
+        <source>Print</source>
+        <translation>Друк</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="225"/>
+        <source>Printer:</source>
+        <translation>Принтер:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="227"/>
+        <source>Units:</source>
+        <translation>Одиниці:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="229"/>
+        <source>Layout:</source>
+        <translation>Орієнтація:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="235"/>
+        <source>These settings are used the first time a document is printed. After that the Print dialog remembers its own settings for each document.</source>
+        <translation>Ці налаштування діють, коли документ друкується вперше. Далі вікно «Друк» пам'ятає власні налаштування кожного документа.</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="45"/>
+        <source>Preview</source>
+        <translation>Перегляд</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="243"/>
+        <source>Turn on Preview when adjustment, filter and layer style dialogs open</source>
+        <translation>Вмикати «Перегляд» у вікнах корекцій, фільтрів і стилю шару</translation>
     </message>
 </context>
 <context>
