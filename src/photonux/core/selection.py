@@ -192,7 +192,7 @@ def _runs(edges: np.ndarray, horizontal: bool) -> list[tuple[int, int, int, int]
     starts = np.argwhere(change == 1)
     ends = np.argwhere(change == -1)
     result = []
-    for (line, a), (_line, b) in zip(starts, ends):
+    for (line, a), (_line, b) in zip(starts, ends, strict=True):
         if horizontal:
             result.append((int(a), int(line), int(b), int(line)))
         else:

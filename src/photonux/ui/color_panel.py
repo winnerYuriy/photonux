@@ -198,7 +198,7 @@ class ColorPanel(QWidget):
 
     def refresh(self) -> None:
         color = self.current()
-        for i, (slider, spin) in enumerate(zip(self.sliders, self.spins)):
+        for i, (slider, spin) in enumerate(zip(self.sliders, self.spins, strict=True)):
             start, end = list(color), list(color)
             start[i], end[i] = 0, 255
             slider.start, slider.end = QColor(*start), QColor(*end)

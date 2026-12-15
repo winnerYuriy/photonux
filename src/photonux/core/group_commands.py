@@ -29,8 +29,8 @@ def _snapshot(doc: Document):
 def _restore(doc: Document, snap) -> None:
     layers, props, active, picked = snap
     doc.layers = list(layers)
-    for layer, values in zip(layers, props):
-        for key, value in zip(_STRUCTURE, values):
+    for layer, values in zip(layers, props, strict=True):
+        for key, value in zip(_STRUCTURE, values, strict=True):
             setattr(layer, key, value)
     doc.active, doc.picked = active, list(picked)
 
@@ -475,7 +475,7 @@ class SetManyPropsCommand(Command):
                 setattr(doc.layers[i], key, value)
 
     def undo(self, doc: Document) -> None:
-        for i, values in zip(self.indices, self.before):
+        for i, values in zip(self.indices, self.before, strict=True):
             for key, value in values.items():
                 setattr(doc.layers[i], key, value)
 

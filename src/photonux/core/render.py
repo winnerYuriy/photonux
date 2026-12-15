@@ -156,7 +156,7 @@ def _key(layer):
 def _same(a, b) -> bool:
     if a is None or len(a) != len(b):
         return False
-    return all(x[0]() is y[0]() is not None and x[1:] == y[1:] for x, y in zip(a, b))
+    return all(x[0]() is y[0]() is not None and x[1:] == y[1:] for x, y in zip(a, b, strict=True))
 
 
 class Preview:

@@ -182,7 +182,7 @@ class CloneSourcePanel(QWidget):
         try:
             self.source_buttons[s.clone_sources.current].setChecked(True)
             for i, (button, item) in enumerate(zip(self.source_buttons,
-                                                   s.clone_sources.sources)):
+                                                   s.clone_sources.sources, strict=True)):
                 button.setToolTip(self._source_text(item, i))
             self.source_label.setText(self._source_text(src, s.clone_sources.current))
             offset = src.offset or (0.0, 0.0)

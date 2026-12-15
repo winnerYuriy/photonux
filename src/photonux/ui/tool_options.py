@@ -596,7 +596,7 @@ class PatchOptions(ToolOptions):
         self.op_buttons = {}
         ops_row = QHBoxLayout()
         ops_row.setSpacing(0)
-        for op, tip in zip(self.OPS, tips):
+        for op, tip in zip(self.OPS, tips, strict=True):
             button = QToolButton(self)
             button.setIcon(icon("sel_" + op))
             button.setCheckable(True)
@@ -746,7 +746,7 @@ class EyedropperOptions(ToolOptions):
         names = [self.tr("Point Sample"), self.tr("3 by 3 Average"), self.tr("5 by 5 Average"),
                  self.tr("11 by 11 Average"), self.tr("31 by 31 Average"),
                  self.tr("51 by 51 Average"), self.tr("101 by 101 Average")]
-        for key, name in zip(SAMPLE_SIZES, names):
+        for key, name in zip(SAMPLE_SIZES, names, strict=True):
             self.size.addItem(name, key)
         self.size.activated.connect(
             lambda i: setattr(self.settings, "sample_size", self.size.itemData(i)))
@@ -818,7 +818,7 @@ class SelectionOptions(ToolOptions):
         self.op_buttons = {}
         ops_row = QHBoxLayout()
         ops_row.setSpacing(0)
-        for op, tip in zip(self.OPS, tips):
+        for op, tip in zip(self.OPS, tips, strict=True):
             button = QToolButton(self)
             button.setIcon(icon("sel_" + op))
             button.setCheckable(True)

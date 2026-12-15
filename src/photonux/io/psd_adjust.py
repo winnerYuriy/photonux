@@ -63,7 +63,8 @@ def _read_curves(block) -> aj.Curves:
         items = [(item.channel_id, item.points) for item in block.extra]
     elif block.version == 1:
         ids = [i for i in range(32) if block.count_map >> i & 1]
-        items = list(zip(ids, block.data))
+        # Дані з файлу: записів може бути менше чи більше, ніж бітів у мапі
+        items = list(zip(ids, block.data, strict=False))
     else:
         items = list(enumerate(block.data))
     for channel_id, points in items:
@@ -86,7 +87,8 @@ def _read_curves(block) -> aj.Curves:
 
 def _read_levels(block) -> aj.Levels:
     levels = aj.Levels()
-    for key, record in zip(_CHANNEL_KEYS, list(block)):
+    # Photoshop пише 29 записів і більше, а нам потрібні лише перші чотири
+    for key, record in zip(_CHANNEL_KEYS, list(block), strict=False):
         levels.channels[key] = aj.LevelsChannel(
             int(record.input_floor), int(record.input_ceiling), record.gamma / 100.0,
             int(record.output_floor), int(record.output_ceiling))

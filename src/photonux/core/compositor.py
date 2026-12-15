@@ -54,7 +54,7 @@ def _layer_key(layer):
 def _same(keys_a, keys_b) -> bool:
     if keys_a is None or len(keys_a) != len(keys_b):
         return False
-    for a, b in zip(keys_a, keys_b):
+    for a, b in zip(keys_a, keys_b, strict=True):
         # масиви порівнюємо як об'єкти (is), решту — за значенням
         if a[0]() is None or a[0]() is not b[0]() or a[1:] != b[1:]:
             return False
