@@ -355,10 +355,16 @@ class FilterDialog(QDialog):
         if not self.preview_check.isChecked():
             self._restore()
         elif self._applied is None or self._applied_params != params:
-            from photonux.ui.background import busy_cursor
-            with busy_cursor():
-                self._restore()
-                command = fl.filter_command(self.doc, self.key, params)
+            from photonux.ui.background import Cancelled
+            self._restore()
+            try:
+                command = self.window_.compute_filter(self.doc, self.key, params)
+            except Cancelled:
+                # Перегляд на фото надто довгий: вимкнути його, параметри лишити
+                self.preview_check.blockSignals(True)
+                self.preview_check.setChecked(False)
+                self.preview_check.blockSignals(False)
+            else:
                 if command is not None:
                     command.do(self.doc)
                 self._applied, self._applied_params = command, params
@@ -374,14 +380,17 @@ class FilterDialog(QDialog):
     def accept(self) -> None:
         self._canvas_timer.stop()
         params = self.result_params()
-        from photonux.ui.background import busy_cursor
-        with busy_cursor():
-            if self._applied is not None and self._applied_params == params:
-                command = self._applied
-                self._restore()
-            else:
-                self._restore()
-                command = fl.filter_command(self.doc, self.key, params)
+        if self._applied is not None and self._applied_params == params:
+            command = self._applied
+            self._restore()
+        else:
+            from photonux.ui.background import Cancelled
+            self._restore()
+            try:
+                command = self.window_.compute_filter(self.doc, self.key, params)
+            except Cancelled:
+                self.canvas.viewport().update()
+                return   # вікно фільтра лишається відкритим
         if command is not None:
             self.canvas.history.push(command)
         self.window_.remember_filter(self.key, params)
