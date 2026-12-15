@@ -59,6 +59,13 @@ NOTE_BLEND = QT_TRANSLATE_NOOP(
 NOTE_OUTSIDE = QT_TRANSLATE_NOOP("PsdImport", "Pixels outside the canvas were cropped.")
 NOTE_MODE = QT_TRANSLATE_NOOP("PsdImport", "The image was converted to 8-bit RGB.")
 NOTE_EMPTY = QT_TRANSLATE_NOOP("PsdImport", "Layers that could not be read were skipped.")
+NOTE_HUGE_LAYERS = QT_TRANSLATE_NOOP(
+    "PsdImport", "Layers far larger than the canvas were left empty.")
+
+# Шар PSD розпаковується цілком, а вже потім обрізається до полотна. Шар у багато
+# разів більший за полотно (12000×12000 на 100×100) забрав би гігабайти пам'яті.
+OVERSIZE_FACTOR = 16
+MIN_OVERSIZE_PIXELS = 64 * 2**20 // 4   # до 64 МБ RGBA шар відкриваємо завжди
 
 
 class PsdError(Exception):
@@ -175,7 +182,7 @@ def _convert_group(record, depth: int, width: int, height: int,
     layer.expanded = kind != SectionDivider.CLOSED_FOLDER
     locks = record.locks
     layer.lock_all = bool(locks and locks.complete)
-    _convert_mask(record, layer, width, height)
+    _convert_mask(record, layer, width, height, notes)
     layer.style = _read_style(record, notes if notes is not None else [])
     return layer
 
@@ -238,8 +245,12 @@ def _convert(record, width: int, height: int, notes: list[str],
     else:
         pixels = np.zeros((height, width, 4), np.uint8)
     left, top, right, bottom = record.bbox
-    image = _layer_image(record) if record.has_pixels() and adjustment is None else None
-    if image is None and action == "raster":
+    huge = _far_larger_than_canvas(record.bbox, width, height)
+    if huge:
+        notes.append(NOTE_HUGE_LAYERS)
+    image = (_layer_image(record) if record.has_pixels() and adjustment is None and not huge
+             else None)
+    if image is None and action == "raster" and not huge:
         image = _composite_without_effects(record)
         if image is not None:
             left, top = record.bbox[:2]
@@ -267,7 +278,7 @@ def _convert(record, width: int, height: int, notes: list[str],
         lock_transparency=bool(locks and locks.transparency),
         lock_all=bool(locks and locks.complete),
     )
-    _convert_mask(record, layer, width, height)
+    _convert_mask(record, layer, width, height, notes)
     if adjustment is not None:
         layer.adjustment = adjustment
         layer.edit_mask = layer.mask is not None
@@ -279,6 +290,18 @@ def _convert(record, width: int, height: int, notes: list[str],
     if record.has_vector_mask():
         notes.append(NOTE_VECTOR_MASKS)
     return layer
+
+
+def _far_larger_than_canvas(bbox, width: int, height: int) -> bool:
+    """Шар настільки більший за полотно, що розпаковувати його небезпечно для пам'яті."""
+    left, top, right, bottom = bbox
+    area = max(right - left, 0) * max(bottom - top, 0)
+    if area <= max(width * height, MIN_OVERSIZE_PIXELS):
+        return False
+    if area > OVERSIZE_FACTOR * width * height:
+        return True
+    limits.check_size(right - left, bottom - top, layers=1)   # чи вміститься в пам'ять
+    return False
 
 
 def _composite_without_effects(record):
@@ -317,7 +340,8 @@ def _layer_image(record) -> Image.Image | None:
     return image
 
 
-def _convert_mask(record, layer: Layer, width: int, height: int) -> None:
+def _convert_mask(record, layer: Layer, width: int, height: int,
+                  notes: list[str] | None = None) -> None:
     """Маска шару: усе полотно заповнюємо кольором тла маски, а зверху кладемо
     збережений прямокутник."""
     channels = {info.id for info in record._record.channel_info}
@@ -326,7 +350,13 @@ def _convert_mask(record, layer: Layer, width: int, height: int) -> None:
     mask = record.mask
     default = int(mask.background_color) & 255
     data = np.full((height, width), default, np.uint8)
-    image = mask.topil() if mask.width and mask.height else None
+    image = None
+    if mask.width and mask.height:
+        if _far_larger_than_canvas((mask.left, mask.top, mask.right, mask.bottom), width, height):
+            if notes is not None:
+                notes.append(NOTE_HUGE_LAYERS)
+        else:
+            image = mask.topil()
     if image is not None:  # порожній прямокутник — уся маска кольору тла
         _place(data, np.asarray(image.convert("L")), mask.left, mask.top)
     layer.mask = data
