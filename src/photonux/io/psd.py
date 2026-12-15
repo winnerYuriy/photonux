@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import gc
 import struct
 from pathlib import Path
 
@@ -96,7 +97,17 @@ def resolution_of(info) -> float:
 
 
 def load(path: Path) -> Document:
+    """Відкрити PSD як документ Photonux."""
     path = Path(path)
+    try:
+        return _load(path)
+    finally:
+        # psd-tools тримає розібраний файл у циклічних посиланнях: без прибирання
+        # він займав би пам'ять ще стільки, скільки всі шари (INFO-3 аудиту)
+        gc.collect()
+
+
+def _load(path: Path) -> Document:
     try:
         psd = PSDImage.open(path)
     except Exception as error:  # psd-tools кидає різні винятки на пошкоджених файлах
@@ -104,7 +115,9 @@ def load(path: Path) -> Document:
 
     notes: list[str] = []
     width, height = psd.width, psd.height
-    limits.check_size(width, height, layers=sum(1 for _ in psd.descendants()))
+    # Поки шари перетворюються, psd-tools тримає в пам'яті ще й дані файлу
+    limits.check_size(width, height, layers=sum(1 for _ in psd.descendants()),
+                      extra=path.stat().st_size)
     if psd.color_mode != ColorMode.RGB or psd.depth != 8:
         notes.append(NOTE_MODE)
     resources = psd.image_resources
