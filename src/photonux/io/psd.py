@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import io
 import struct
 from pathlib import Path
 
@@ -362,12 +363,23 @@ def _convert_mask(record, layer: Layer, width: int, height: int,
     layer.mask = data
     layer.mask_default = default
     layer.mask_enabled = not mask.disabled
+    layer.mask_linked = not _mask_unlinked(mask)
     params = mask.parameters
     if params is not None:
         if params.user_mask_density is not None:
             layer.mask_density = params.user_mask_density / 255
         if params.user_mask_feather is not None:
             layer.mask_feather = float(params.user_mask_feather)
+
+
+def _mask_unlinked(mask) -> bool:
+    """Чи маска відв'язана від шару (у палітрі «Шари» немає ланцюжка).
+
+    Специфікація PSD має для цього лише біт 0 прапорців маски «положення відносно
+    шару»; інших місць для зв'язку маски у форматі немає. Координати маски
+    при цьому читаємо як завжди — від кута полотна (див. _mask_block)."""
+    flags = getattr(mask, "flags", None)
+    return bool(getattr(flags, "pos_relative_to_layer", False))
 
 
 def _place(dst: np.ndarray, src: np.ndarray, left: int, top: int) -> bool:
@@ -423,33 +435,62 @@ def _mark_background(psd: PSDImage, leaves: list, doc: Document) -> None:
 def _read_selection(psd: PSDImage, doc: Document, by_id: dict[int, Layer]) -> None:
     """Вибраний шар і вибрані шари, як їх зберіг CS5.
 
-    «Layer state» (1024) — номер вибраного запису від низу (рахуються й службові
-    записи «кінець групи»), «Layer selection ID(s)» (1069) — ідентифікатори всіх
-    вибраних шарів. Шар шукаємо за ідентифікатором, тож пропущені шари не зсувають
-    номер. Нічого не знайшли — вибираємо верхній шар."""
+    «Layer selection ID(s)» (1069) — ідентифікатори всіх вибраних шарів; за ними CS5
+    сам вибирає шари під час відкриття, і пропущені шари їх не зсувають.
+    «Layer state» (1024) — номер вибраного запису від низу. Записи PSD містять і
+    службові «кінці груп», а не всі програми їх рахують, тож пробуємо обидва
+    способи лічби й беремо той шар, що є серед вибраних. Якщо вибраний один шар,
+    вирішує 1069. Нічого не знайшли — вибираємо верхній шар."""
     doc.active = len(doc.layers) - 1
     records = psd._record.layer_and_mask_information.layer_info.layer_records
     resources = psd.image_resources
-    active = None
+    picked: list[Layer] = []
     try:
-        index = int(resources.get_data(Resource.LAYER_STATE_INFO))
-        if 0 <= index < len(records):
-            active = by_id.get(int(records[index].tagged_blocks.get_data(Tag.LAYER_ID)))
-    except (TypeError, ValueError):
-        active = None
-    picked = []
-    selection = resources.get_data(Resource.LAYER_SELECTION_IDS)
-    try:
-        picked = [by_id[int(i)] for i in selection if int(i) in by_id]
+        for i in resources.get_data(Resource.LAYER_SELECTION_IDS) or []:
+            layer = by_id.get(int(i))
+            if layer is not None and layer not in picked:
+                picked.append(layer)
     except (TypeError, ValueError):
         picked = []
-    if active is None and picked:
-        active = picked[-1]
+    candidates: list[Layer] = []
+    try:
+        index = int(resources.get_data(Resource.LAYER_STATE_INFO))
+    except (TypeError, ValueError):
+        index = -1
+    if index >= 0:
+        real = [r for r in records if not _is_divider(r)]
+        for pool in (records, real):              # з «кінцями груп» і без них
+            if index < len(pool):
+                layer = by_id.get(_record_id(pool[index]))
+                if layer is not None:
+                    candidates.append(layer)
+    if picked:
+        active = next((layer for layer in candidates if layer in picked), None)
+        if active is None:
+            active = max(picked, key=doc.layers.index)   # найвищий із вибраних
+    else:
+        active = candidates[0] if candidates else None
     if active is None:
         return
     doc.active = doc.layers.index(active)
-    if len(picked) > 1 and active in picked:
-        doc.picked = picked
+    if len(picked) > 1:
+        doc.picked = sorted(picked, key=doc.layers.index)
+
+
+def _is_divider(record) -> bool:
+    """Службовий запис «кінець групи» (його немає в списку шарів psd-tools)."""
+    for tag in (Tag.SECTION_DIVIDER_SETTING, Tag.NESTED_SECTION_DIVIDER_SETTING):
+        divider = record.tagged_blocks.get_data(tag)
+        if divider is not None:
+            return getattr(divider, "kind", None) == SectionDivider.BOUNDING_SECTION_DIVIDER
+    return False
+
+
+def _record_id(record) -> int | None:
+    try:
+        return int(record.tagged_blocks.get_data(Tag.LAYER_ID))
+    except (TypeError, ValueError):
+        return None
 
 
 def _unique(notes: list[str]) -> list[str]:
@@ -465,6 +506,8 @@ def _unique(notes: list[str]) -> list[str]:
 _LAYER_STATE = 1024
 _LAYER_SELECTION = 1069
 _VERSION_INFO = 1057
+_THUMBNAIL = 1036             # ескіз у JPEG, канали RGB (CS5 пише лише цей, не 1033)
+THUMBNAIL_SIZE = 160          # як у Photoshop: до 160 пікселів по більшій стороні
 _EXIF = 1058
 # Найбільша сторона в PSD за специфікацією (більше — лише PSB)
 MAX_PSD_SIDE = 30000
@@ -488,12 +531,13 @@ def save(doc: Document, path: Path, maximize: bool = True) -> None:
         fp.write(b"8BPS" + struct.pack(">H6xHIIHH", 1, channels, doc.height, doc.width, 8,
                                        int(ColorMode.RGB)))
         fp.write(struct.pack(">I", 0))                       # дані колірного режиму
-        resources = _resources(doc, maximize)
+        rgba = np.asarray(doc.composite())                    # для ескізу й злитого
+        resources = _resources(doc, rgba, maximize)
         fp.write(struct.pack(">I", len(resources)) + resources)
         layers = _layer_info(doc, has_background)
         fp.write(struct.pack(">I", len(layers) + 8) + struct.pack(">I", len(layers)) + layers)
         fp.write(struct.pack(">I", 0))                       # глобальна маска — порожня
-        fp.write(_merged(doc, channels, maximize))
+        fp.write(_merged(doc, channels, rgba if maximize else None))
 
 
 def _resource(key: int, data: bytes) -> bytes:
@@ -505,7 +549,7 @@ def _unicode(text: str) -> bytes:
     return struct.pack(">I", len(text)) + text.encode("utf-16-be")
 
 
-def _resources(doc: Document, maximize: bool) -> bytes:
+def _resources(doc: Document, rgba: np.ndarray, maximize: bool) -> bytes:
     res = int(round(doc.resolution * 65536))
     out = _resource(_RESOLUTION, struct.pack(">IHHIHH", res, 1, 1, res, 1, 1))
     active, picked = _selection_ids(doc)
@@ -517,9 +561,33 @@ def _resources(doc: Document, maximize: bool) -> bytes:
     for key, data in psd_styles.global_light_resources(doc.global_angle,
                                                        doc.global_altitude):
         out += _resource(key, data)
+    out += _resource(_THUMBNAIL, thumbnail_resource(rgba))
     if doc.exif:
         out += _resource(_EXIF, doc.exif)
     return out
+
+
+def thumbnail_resource(rgba: np.ndarray, size: int = THUMBNAIL_SIZE) -> bytes:
+    """Дані ресурсу ескізу (1036): заголовок із 28 байтів і JPEG.
+
+    Прозорість зводимо на білому тлі, як і злите зображення."""
+    image = Image.fromarray(np.ascontiguousarray(_on_white(rgba)), "RGB")
+    image.thumbnail((size, size), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    image.save(buf, "JPEG", quality=85)
+    jpeg = buf.getvalue()
+    w, h = image.size
+    row = (w * 24 + 31) // 32 * 4             # байтів у рядку, вирівняно до 4
+    # формат 1 (kJpegRGB), ширина, висота, байти рядка, розмір без стиснення,
+    # розмір JPEG, біт на піксель, кількість площин
+    return struct.pack(">6IHH", 1, w, h, row, row * h, len(jpeg), 24, 1) + jpeg
+
+
+def _on_white(rgba: np.ndarray) -> np.ndarray:
+    """RGBA → RGB на білому тлі (як CS5 зводить прозорі ділянки)."""
+    a = rgba[..., 3:4].astype(np.uint16)
+    return ((rgba[..., :3].astype(np.uint16) * a + 255 * (255 - a) + 127) // 255
+            ).astype(np.uint8)
 
 
 def _rle(plane: np.ndarray) -> tuple[bytes, bytes]:
@@ -587,7 +655,8 @@ def _mask_block(layer: Layer) -> tuple[bytes, np.ndarray | None]:
         return b"", None
     mask = layer.mask
     mt, ml, mb, mr = _bbox(mask != layer.mask_default)
-    flags = (2 if not layer.mask_enabled else 0)
+    # Біт 0 — маска відв'язана від шару (див. _mask_unlinked); біт 1 — вимкнена
+    flags = (0 if layer.mask_linked else 1) | (2 if not layer.mask_enabled else 0)
     params = b""
     density = int(round(layer.mask_density * 255))
     if density < 255 or layer.mask_feather > 0:
@@ -686,6 +755,10 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
             top, left, bottom, right = 0, 0, 0, 0             # як у CS5: без пікселів
         else:
             top, left, bottom, right = _bbox(pixels[..., 3])
+            if layer.mask is not None and not layer.mask_linked and bottom > 0:
+                # Відв'язана маска: якщо програма вважає її координати відліченими від
+                # кута шару, а не полотна, кут шару в (0, 0) дає те саме положення
+                top, left = 0, 0
         crop = pixels[top:bottom, left:right]
         planes = [] if background else [(-1, crop[..., 3])]
         planes += [(0, crop[..., 0]), (1, crop[..., 1]), (2, crop[..., 2])]
@@ -721,17 +794,13 @@ def _selection_ids(doc: Document) -> tuple[int, list[int]]:
     return active, picked or [active + 1]
 
 
-def _merged(doc: Document, channels: int, maximize: bool) -> bytes:
-    """Злите зображення в кінці файлу. Прозорі ділянки CS5 зводить на білому тлі."""
+def _merged(doc: Document, channels: int, rgba: np.ndarray | None) -> bytes:
+    """Злите зображення в кінці файлу. Прозорі ділянки CS5 зводить на білому тлі.
+
+    rgba — зведене зображення; None — без «Максимальної сумісності»."""
     h, w = doc.height, doc.width
-    if maximize:
-        rgba = doc.composite()
-        if channels == 3:
-            rgb = rgba[..., :3]
-        else:
-            a = rgba[..., 3:4].astype(np.uint16)
-            rgb = ((rgba[..., :3].astype(np.uint16) * a + 255 * (255 - a) + 127) // 255
-                   ).astype(np.uint8)
+    if rgba is not None:
+        rgb = rgba[..., :3] if channels == 3 else _on_white(rgba)
         planes = [rgb[..., 0], rgb[..., 1], rgb[..., 2]]
         if channels == 4:
             planes.append(rgba[..., 3])
