@@ -351,8 +351,10 @@ def from_dict(data: dict) -> HueSaturation:
 
 
 def save_preset(settings: HueSaturation, path) -> None:
+    from photonux.io.atomic import atomic_write   # тут: io імпортує ядро
+
     data = {"format": "photonux-hue-saturation", "version": 1, **to_dict(settings)}
-    with open(path, "w", encoding="utf-8") as f:
+    with atomic_write(path) as tmp, open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
 
 

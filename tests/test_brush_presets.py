@@ -42,3 +42,20 @@ def test_save_and_load(tmp_path):
     assert loaded[0].settings.angle == 20
     with pytest.raises(ValueError):
         parse_presets('{"format": "photonux-swatches"}')
+
+
+def test_save_failure_keeps_old_file(tmp_path, monkeypatch):
+    # IO-L6 аудиту: файл наборів пишеться атомарно, збій не псує старий
+    import photonux.io.atomic as atomic
+    path = tmp_path / "b.pnxbrush"
+    path.write_text("old", encoding="utf-8")
+
+    def broken_replace(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(atomic.os, "replace", broken_replace)
+    with pytest.raises(OSError):
+        PresetList([]).save(path)
+    monkeypatch.undo()
+    assert path.read_text(encoding="utf-8") == "old"
+    assert [p.name for p in tmp_path.iterdir()] == ["b.pnxbrush"]

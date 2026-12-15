@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux.core.clone import SOURCE_COUNT
+from photonux.core.i18n import fill
 from photonux.ui.icons import icon
 
 
@@ -205,8 +206,7 @@ class CloneSourcePanel(QWidget):
         if doc is None:
             return self.tr("Clone Source %1: not set").replace("%1", str(index + 1))
         layer = doc.layers[min(src.layer, len(doc.layers) - 1)].name
-        return self.tr("Clone Source %1: %2 / %3").replace("%1", str(index + 1)).replace(
-            "%2", doc.name).replace("%3", layer)
+        return fill(self.tr("Clone Source %1: %2 / %3"), index + 1, doc.name, layer)
 
     # --- правки --------------------------------------------------------------
 

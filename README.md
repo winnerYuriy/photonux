@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/winnerYuriy/photonux/releases/latest"><img alt="Версія 0.1.5" src="https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D1%96%D1%8F-0.1.5-2f7bf5?style=flat-square"></a>
+  <a href="https://github.com/winnerYuriy/photonux/releases/latest"><img alt="Остання версія" src="https://img.shields.io/github/v/release/winnerYuriy/photonux?label=%D0%B2%D0%B5%D1%80%D1%81%D1%96%D1%8F&color=2f7bf5&style=flat-square"></a>
   <img alt="Linux · Fedora KDE" src="https://img.shields.io/badge/Linux-Fedora%20KDE-51a2da?style=flat-square">
   <img alt="Python · PySide6" src="https://img.shields.io/badge/Python%20%C2%B7%20PySide6-41cd52?style=flat-square">
   <img alt="Інтерфейс: українська" src="https://img.shields.io/badge/%D1%96%D0%BD%D1%82%D0%B5%D1%80%D1%84%D0%B5%D0%B9%D1%81-%D1%83%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-ffd500?style=flat-square">
@@ -254,7 +254,7 @@ python3 -m venv .venv
 
 ### Новий випуск
 
-GitHub → Releases → «Draft a new release» → тег з наступним номером (наприклад, `0.1.6` або `v0.1.6`) → «Publish release». За кілька хвилин AppImage і RPM з'являться у цьому випуску автоматично.
+GitHub → Releases → «Draft a new release» → тег з наступним номером (наприклад, `0.1.8` або `v0.1.8`) → «Publish release». За кілька хвилин AppImage і RPM з'являться у цьому випуску автоматично.
 
 ## Документація
 

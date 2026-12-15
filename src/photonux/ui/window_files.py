@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 from photonux.core import print_layout as pl
 from photonux.core.document import Document
 from photonux.core.history import History
+from photonux.core.i18n import fill
 from photonux.io import images, open_file, pnx, psd, recovery, save_file
 from photonux.ui.background import busy_cursor, run_in_background
 from photonux.ui.canvas_view import CanvasView
@@ -117,8 +118,9 @@ class FilesMixin:
             label = QCoreApplication.translate("MainWindow", "Opening “%1”…")
             document = self._in_background(label.replace("%1", path.name), open_file, path)
         except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
-            self.show_error(QCoreApplication.translate("MainWindow", "Could not open “%1”:\n%2")
-                            .replace("%1", path.name).replace("%2", str(error)))
+            self.show_error(fill(QCoreApplication.translate("MainWindow",
+                                                            "Could not open “%1”:\n%2"),
+                                 path.name, error))
             return
         document.path = path
         self._add_canvas(document, QCoreApplication.translate("MainWindow", "Open"))
@@ -143,8 +145,7 @@ class FilesMixin:
                     failed.add(item.session_dir)   # теку лишаємо: файл можна спробувати вручну
                     text = QCoreApplication.translate(
                         "MainWindow", "Could not recover “%1”:\n%2\n\nThe file stays in %3")
-                    self.show_error(text.replace("%1", item.name).replace("%2", str(error))
-                                    .replace("%3", str(item.session_dir)))
+                    self.show_error(fill(text, item.name, error, item.session_dir))
                     continue
                 document.name = item.name
                 document.path = item.original_path
@@ -178,10 +179,10 @@ class FilesMixin:
                           for note in document.import_notes)
         QMessageBox.information(
             self, "Photonux",
-            QCoreApplication.translate(
-                "MainWindow",
-                "Some features of “%1” are not supported yet and were changed:\n\n%2")
-            .replace("%1", document.name).replace("%2", lines))
+            fill(QCoreApplication.translate(
+                     "MainWindow",
+                     "Some features of “%1” are not supported yet and were changed:\n\n%2"),
+                 document.name, lines))
 
     def save_document(self) -> bool:
         """Файл → Зберегти. Повертає False, якщо збереження скасовано."""
@@ -305,8 +306,9 @@ class FilesMixin:
             self._in_background(label.replace("%1", path.name),
                                 save_file, canvas.document, path, quality, maximize)
         except Exception as error:
-            self.show_error(QCoreApplication.translate("MainWindow", "Could not save “%1”:\n%2")
-                            .replace("%1", path.name).replace("%2", str(error)))
+            self.show_error(fill(QCoreApplication.translate("MainWindow",
+                                                            "Could not save “%1”:\n%2"),
+                                 path.name, error))
             return False
         self._remember_file(path)
         self._flat_copy = path if _flattens(canvas.document, path) else None

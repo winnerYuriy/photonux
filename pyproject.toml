@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "photonux"
-version = "0.1.2"
+version = "0.1.7"
 description = "Растровий графічний редактор для Linux"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "THIRD_PARTY.md"]

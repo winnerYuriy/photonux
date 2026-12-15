@@ -26,8 +26,10 @@ def atomic_write(path: Path) -> Iterator[Path]:
     """with atomic_write(path) as tmp: записати все в tmp — і tmp стане path.
 
     Права наявного файлу зберігаються; новий файл отримує права за umask.
+    Якщо path — символьне посилання, записується файл, на який воно вказує,
+    а саме посилання лишається на місці.
     """
-    path = Path(path)
+    path = Path(os.path.realpath(path))
     fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     os.close(fd)
     tmp = Path(name)

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux import __version__
-from photonux.core.i18n import QT_TRANSLATE_NOOP
+from photonux.core.i18n import QT_TRANSLATE_NOOP, fill
 from photonux.core import adjust as aj
 from photonux.core.availability import EditorState, action_states, undo_label
 from photonux.core import adjust_layer as al
@@ -1710,9 +1710,9 @@ class MainWindow(FilesMixin, QMainWindow):
                 return
             presets = asl.load(path)
         except (OSError, asl.AslError) as error:
-            QMessageBox.warning(self, "Photonux", self.tr("Could not open or save the "
-                                                          "styles file %1:\n%2").replace(
-                "%1", path.name).replace("%2", str(error)))
+            QMessageBox.warning(self, "Photonux", fill(self.tr("Could not open or save the "
+                                                               "styles file %1:\n%2"),
+                                                       path.name, error))
             return
         if action == "replace":
             self.style_library.replace(presets)
@@ -1890,7 +1890,7 @@ class MainWindow(FilesMixin, QMainWindow):
             return
         w, h = canvas.document.size()
         self.zoom_label.setText(format_zoom(canvas.zoom))
-        self.size_label.setText(self.tr("%1 × %2 px").replace("%1", str(w)).replace("%2", str(h)))
+        self.size_label.setText(fill(self.tr("%1 × %2 px"), w, h))
 
     # --- меню «Перегляд» --------------------------------------------------
 
