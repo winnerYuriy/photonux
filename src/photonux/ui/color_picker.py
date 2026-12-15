@@ -68,7 +68,8 @@ class ColorState:
     def set(self, **values) -> None:
         """Змінити складові однієї моделі й перерахувати інші."""
         models = {COMPONENTS[k][0] for k in values}
-        assert len(models) == 1
+        if len(models) != 1:
+            raise ValueError("set() змінює складові лише однієї моделі")
         model = models.pop()
         comps = list(self.model(model))
         for key, value in values.items():

@@ -585,7 +585,7 @@ class PatchOptions(ToolOptions):
     """Латка, як у CS5: спосіб поєднання виділення, «Латка: Джерело / Призначення»,
     «Прозора», «Використати візерунок»."""
 
-    OPS = ["new", "add", "subtract", "intersect"]
+    OPS = ("new", "add", "subtract", "intersect")
 
     def build(self) -> None:
         from PySide6.QtWidgets import QButtonGroup, QPushButton, QRadioButton
@@ -767,7 +767,7 @@ class EyedropperOptions(ToolOptions):
 class SelectionOptions(ToolOptions):
     """Виділення: спосіб поєднання, розтушовка, згладжування, стиль (як у CS5)."""
 
-    OPS = ["new", "add", "subtract", "intersect"]
+    OPS = ("new", "add", "subtract", "intersect")
 
     def build(self) -> None:
         from PySide6.QtWidgets import QDoubleSpinBox, QPushButton

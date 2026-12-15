@@ -111,3 +111,19 @@ def test_message_is_translated(log_file):
     handler = crash.ErrorHandler(lambda text, details: shown.append(text), log_file)
     handler(*_raise_and_catch())
     assert "Сталася неочікувана помилка" in shown[0]
+
+
+def test_log_hides_home_folder(log_file, monkeypatch, tmp_path):
+    # INFO-5 аудиту: журнал можна прикласти до звіту, не розкриваючи домашню теку
+    home = tmp_path / "home" / "ivan"
+    monkeypatch.setattr(crash.Path, "home", classmethod(lambda cls: home))
+    logging.getLogger("photonux").error("Не вдалося відкрити %s", home / "Фото" / "відпустка.psd")
+    try:
+        open(home / "нема.png", "rb")
+    except OSError:
+        logging.getLogger("photonux").exception("Помилка")
+    crash.flush_logging()
+    log = log_file.read_text(encoding="utf-8")
+    assert str(home) not in log
+    assert "~/Фото/відпустка.psd" in log
+    assert "~/нема.png" in log

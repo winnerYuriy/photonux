@@ -145,6 +145,8 @@ class Effect:
     def copy(self) -> "Effect":
         return Effect(self.key, self.enabled, self.params, self.present)
 
+    __hash__ = None   # type: ignore[assignment]  # змінюваний, тож не ключ словника
+
     def __eq__(self, other) -> bool:
         return (isinstance(other, Effect) and self.key == other.key
                 and self.enabled == other.enabled and self.present == other.present
@@ -201,6 +203,8 @@ class LayerStyle:
     def touch(self) -> None:
         """Позначити зміну (щоб ефекти перемалювалися)."""
         self.stamp = next(_stamps)
+
+    __hash__ = None   # type: ignore[assignment]  # змінюваний, тож не ключ словника
 
     def __eq__(self, other) -> bool:
         return (isinstance(other, LayerStyle) and self.effects == other.effects

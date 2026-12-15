@@ -38,6 +38,16 @@ def default_log_path() -> Path:
     return Path(base or Path.home() / ".photonux") / LOG_NAME
 
 
+class _HomeHidingFormatter(logging.Formatter):
+    """Домашня тека в журналі пишеться як «~» (INFO-5 аудиту): журнал можна
+    прикласти до звіту про помилку, не розкриваючи ім'я користувача."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        home = str(Path.home())
+        return text.replace(home, "~") if len(home) > 1 else text
+
+
 def setup_logging(path: Path) -> None:
     """Писати журнал photonux у файл (до 1 МБ, ще 3 старі копії)."""
     global _handler
@@ -46,7 +56,7 @@ def setup_logging(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     _handler = logging.handlers.RotatingFileHandler(
         path, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUPS, encoding="utf-8")
-    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    _handler.setFormatter(_HomeHidingFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     LOGGER.addHandler(_handler)
     LOGGER.setLevel(logging.INFO)
 

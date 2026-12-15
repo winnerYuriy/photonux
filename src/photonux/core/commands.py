@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import numpy as np
 from PySide6.QtCore import QCoreApplication
 
@@ -39,7 +41,7 @@ class Command:
 class RotateCommand(Command):
     """Поворот усього зображення: 90 — за годинниковою, -90 — проти, 180."""
 
-    NAMES = {
+    NAMES: ClassVar[dict[int, str]] = {
         90: QT_TRANSLATE_NOOP("Commands", "Rotate Canvas 90° CW"),
         -90: QT_TRANSLATE_NOOP("Commands", "Rotate Canvas 90° CCW"),
         180: QT_TRANSLATE_NOOP("Commands", "Rotate Canvas 180°"),
