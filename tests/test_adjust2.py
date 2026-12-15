@@ -1,6 +1,7 @@
 """Тести «Яскравість/контраст», «Відтінок/насиченість» і простих корекцій (ядро)."""
 
 import numpy as np
+import pytest
 
 from photonux.core import adjust as aj
 from photonux.core import hue_sat as hs
@@ -166,3 +167,24 @@ def test_preset_file_round_trip(tmp_path):
     assert loaded.master.hue == 20
     assert loaded.ranges[hs.GREENS].saturation == 30
     assert loaded.ranges[hs.GREENS].range == hs.HueRange(80, 100, 140, 160)
+
+
+def test_preset_save_failure_keeps_old_preset(tmp_path, monkeypatch):
+    # IO-L6 аудиту (T-41): збій посеред запису не псує наявний пресет
+    path = tmp_path / "x.phs"
+    old = hs.HueSaturation()
+    old.master.hue = 20
+    hs.save_preset(old, path)
+
+    def broken_dump(data, f, **kwargs):
+        f.write('{"format": "photonux-hue')
+        raise OSError("disk full")
+
+    monkeypatch.setattr(hs.json, "dump", broken_dump)
+    new = hs.HueSaturation()
+    new.master.hue = 50
+    with pytest.raises(OSError):
+        hs.save_preset(new, path)
+    monkeypatch.undo()
+    assert hs.load_preset(path).master.hue == 20
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["x.phs"]

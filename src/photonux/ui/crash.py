@@ -19,6 +19,8 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QStandardPaths
 from PySide6.QtWidgets import QMessageBox, QWidget
 
+from photonux.core.i18n import fill
+
 LOGGER = logging.getLogger("photonux")
 LOG_NAME = "photonux.log"
 LOG_MAX_BYTES = 1_000_000
@@ -79,13 +81,12 @@ class ErrorHandler:
         flush_logging()
         if self._showing:   # помилка всередині самого вікна — лише в журнал
             return
-        text = (QCoreApplication.translate(
-                    "ErrorHandler",
-                    "An unexpected error occurred: %1\n\nPhotonux will keep running, but it is "
-                    "safer to save your work to a new file now.\n\n"
-                    "Details were written to the log:\n%2")
-                .replace("%1", f"{exc_type.__name__}: {exc_value}")
-                .replace("%2", str(self.log_path)))
+        text = fill(QCoreApplication.translate(
+                        "ErrorHandler",
+                        "An unexpected error occurred: %1\n\nPhotonux will keep running, but it is "
+                        "safer to save your work to a new file now.\n\n"
+                        "Details were written to the log:\n%2"),
+                    f"{exc_type.__name__}: {exc_value}", self.log_path)
         self._showing = True
         try:
             self.show(text, details)

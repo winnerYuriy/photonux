@@ -111,3 +111,32 @@ def test_all_formats_still_save(tmp_path, name):
     save_file(_doc(), path)
     assert path.stat().st_size > 0
     assert os.listdir(tmp_path) == [name]
+
+
+# --- IO-L4 аудиту (T-40): запис через символьне посилання ---
+
+def test_atomic_write_through_symlink_keeps_link(tmp_path):
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    target = real_dir / "photo.bin"
+    target.write_bytes(b"old")
+    link = tmp_path / "link.bin"
+    link.symlink_to(target)
+    with atomic_write(link) as tmp:
+        tmp.write_bytes(b"new")
+    assert link.is_symlink()
+    assert target.read_bytes() == b"new"
+    assert sorted(os.listdir(real_dir)) == ["photo.bin"]
+    assert sorted(os.listdir(tmp_path)) == ["link.bin", "real"]
+
+
+def test_save_through_symlink_keeps_link(tmp_path):
+    target = tmp_path / "real.png"
+    link = tmp_path / "link.png"
+    save_file(_doc(), target)
+    link.symlink_to(target)
+    doc = _doc()
+    doc.layers[0].pixels[:] = (200, 0, 0, 255)
+    save_file(doc, link)
+    assert link.is_symlink()
+    assert Image.open(target).convert("RGB").getpixel((0, 0)) == (200, 0, 0)

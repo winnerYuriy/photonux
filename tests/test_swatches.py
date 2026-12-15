@@ -62,3 +62,20 @@ def test_color_books():
     assert css.colors[i].name == "tomato" and css.colors[i].rgb == (255, 99, 71)
     assert css.find_prefix("zzz") is None
     assert gray.colors[gray.nearest((128, 128, 128))].name == "K 50%"
+
+
+def test_save_failure_keeps_old_file(tmp_path, monkeypatch):
+    # IO-L6 аудиту: файл зразків пишеться атомарно, збій не псує старий
+    import photonux.io.atomic as atomic
+    path = tmp_path / "s.json"
+    path.write_text("old", encoding="utf-8")
+
+    def broken_replace(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(atomic.os, "replace", broken_replace)
+    with pytest.raises(OSError):
+        SwatchList([Swatch("а", (1, 2, 3))]).save(path)
+    monkeypatch.undo()
+    assert path.read_text(encoding="utf-8") == "old"
+    assert [p.name for p in tmp_path.iterdir()] == ["s.json"]

@@ -95,7 +95,10 @@ class PresetList:
                                        for p in self.presets]}, ensure_ascii=False)
 
     def save(self, path: str | Path) -> None:
-        Path(path).write_text(self.to_json(), encoding="utf-8")
+        from photonux.io.atomic import atomic_write   # тут: io імпортує ядро
+
+        with atomic_write(Path(path)) as tmp:
+            tmp.write_text(self.to_json(), encoding="utf-8")
 
 
 def parse_presets(text: str) -> list[BrushPreset]:

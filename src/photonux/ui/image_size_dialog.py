@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from photonux.core.i18n import QT_TRANSLATE_NOOP
+from photonux.core.i18n import QT_TRANSLATE_NOOP, fill
 from photonux.core import resize as rs
 from photonux.ui.decimal_spin import DecimalSpinBox
 
@@ -200,8 +200,7 @@ class ImageSizeDialog(QDialog):
         if (round(self.w_px), round(self.h_px)) == (self.orig_w, self.orig_h):
             self.pixel_box.setTitle(self.tr("Pixel Dimensions: %1").replace("%1", new))
         else:
-            self.pixel_box.setTitle(self.tr("Pixel Dimensions: %1 (was %2)").replace(
-                "%1", new).replace("%2", old))
+            self.pixel_box.setTitle(fill(self.tr("Pixel Dimensions: %1 (was %2)"), new, old))
         self._updating = False
 
     def _unit_changed(self, combo: QComboBox) -> None:

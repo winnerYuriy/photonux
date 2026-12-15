@@ -1,5 +1,7 @@
 """Тести роботи з файлами у вікні: відкрити, зберегти, історія, незбережені зміни."""
 
+import re
+
 import pytest
 from PIL import Image
 from PySide6.QtCore import Qt
@@ -238,3 +240,16 @@ def test_quit_with_save_to_flat_file_warns(window, photo, tmp_path, monkeypatch)
 def test_close_without_layers_question_is_translated(window):
     from PySide6.QtCore import QCoreApplication
     assert QCoreApplication.translate("MainWindow", "Save with Layers…") == "Зберегти з шарами…"
+
+
+# --- UI-L3 аудиту (T-42): «%2» у назві файлу не підмінюється текстом помилки ---
+
+def test_open_error_keeps_percent_in_file_name(window, tmp_path, monkeypatch):
+    bad = tmp_path / "звіт %2 копія.jpg"
+    bad.write_bytes(b"not an image")
+    errors = []
+    monkeypatch.setattr(window, "show_error", lambda text: errors.append(text))
+    window.open_path(bad)
+    assert len(errors) == 1
+    # назва файлу в лапках — як є, без тексту помилки всередині
+    assert re.search(r"[«“]звіт %2 копія\.jpg[»”]", errors[0]), errors[0]

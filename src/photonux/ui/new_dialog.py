@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux.core.document import RGB, Background
+from photonux.core.i18n import fill
 from photonux.ui.decimal_spin import DecimalSpinBox
 
 # Скільки пікселів в одиниці виміру при роздільній здатності res (пікс./дюйм)
@@ -124,9 +125,7 @@ class NewDocumentDialog(QDialog):
             self._size_edited()
 
     def _update_pixel_label(self) -> None:
-        self.pixel_size.setText(self.tr("%1 × %2 px")
-                                .replace("%1", str(self._px_width))
-                                .replace("%2", str(self._px_height)))
+        self.pixel_size.setText(fill(self.tr("%1 × %2 px"), self._px_width, self._px_height))
 
     def set_unit(self, unit: str) -> None:
         self._unit = unit
