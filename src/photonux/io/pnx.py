@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import zipfile
 from pathlib import Path
 
@@ -29,6 +30,8 @@ from photonux.core.document import Document
 from photonux.io import limits
 from photonux.io.atomic import atomic_write
 from photonux.core.adjust_layer import Adjustment
+from photonux.core.blend import BLEND_MODES
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.groups import is_valid
 from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
 from photonux.core.layer_style import LayerStyle
@@ -38,6 +41,14 @@ FORMAT_VERSION = 5  # 2 — маски шарів (етап 5), 3 — кориг
 # 4 — групи шарів, обтравлювальні маски й колір шару (етап 10),
 # 5 — стилі шару, «Заливка» і глобальне освітлення (етап 11)
 EXTENSION = ".pnx"
+
+# Найбільший document.json: опис навіть тисяч шарів зі стилями займає кілька мегабайтів
+MAX_JSON_BYTES = 16 * 2**20
+MAX_EXIF_BYTES = 16 * 2**20
+# Той самий текст, що й у PSD, тож переклад спільний
+NOTE_BLEND = QT_TRANSLATE_NOOP(
+    "PsdImport", "Some blend modes are not supported yet and are shown as Normal.")
+_BLEND_KEYS = {key for key, _ in BLEND_MODES}
 
 
 class FormatError(Exception):
@@ -103,7 +114,7 @@ def load(path: Path) -> Document:
     path = Path(path)
     try:
         with zipfile.ZipFile(path) as z:
-            meta = json.loads(z.read("document.json"))
+            meta = json.loads(_read(z, "document.json", MAX_JSON_BYTES))
             if not isinstance(meta, dict) or meta.get("format") != FORMAT_NAME:
                 raise FormatError("Це не файл Photonux")
             version = int(meta.get("version", 0))
@@ -118,6 +129,7 @@ def load(path: Path) -> Document:
             limits.check_size(width, height, layers=len(infos))
             doc = Document(path.name, width, height,
                            resolution=float(meta.get("resolution", 72)), path=path)
+            notes: list[str] = []
             for info in infos:
                 adjustment = None
                 if info.get("adjustment"):   # з'явилося у версії 3
@@ -126,15 +138,16 @@ def load(path: Path) -> Document:
                 elif info.get("group"):      # з'явилося у версії 4
                     pixels = empty_pixels(doc.width, doc.height)
                 else:
-                    with Image.open(io.BytesIO(z.read(info["file"]))) as img:
+                    data = _read(z, info["file"], _png_limit(width, height, 4))
+                    with Image.open(io.BytesIO(data)) as img:
                         _check_shape(img, width, height, info.get("name"))
                         pixels = np.asarray(img.convert("RGBA")).copy()
                 layer = Layer(
                     name=info.get("name", ""),
                     pixels=pixels,
                     visible=bool(info.get("visible", True)),
-                    opacity=float(info.get("opacity", 1.0)),
-                    blend_mode=info.get("blend_mode", "normal"),
+                    opacity=_unit(info.get("opacity", 1.0)),
+                    blend_mode=_blend(info.get("blend_mode", "normal"), notes),
                     is_background=bool(info.get("is_background", False)),
                     lock_transparency=bool(info.get("lock_transparency", False)),
                     lock_all=bool(info.get("lock_all", False)),
@@ -146,7 +159,7 @@ def load(path: Path) -> Document:
                     color=c if (c := str(info.get("color", "none"))) in COLOR_KEYS else "none",
                 )
                 # Версія 5: стиль шару й «Заливка»
-                layer.fill_opacity = float(info.get("fill_opacity", 1.0))
+                layer.fill_opacity = _unit(info.get("fill_opacity", 1.0))
                 if info.get("style"):
                     layer.style = LayerStyle.from_dict(info["style"])
                 if adjustment is not None:
@@ -154,7 +167,8 @@ def load(path: Path) -> Document:
                     layer.edit_mask = True   # на коригувальному шарі малюємо лише в маску
                 mask_info = info.get("mask")  # з'явилося у версії 2
                 if mask_info:
-                    with Image.open(io.BytesIO(z.read(mask_info["file"]))) as img:
+                    data = _read(z, mask_info["file"], _png_limit(width, height, 1))
+                    with Image.open(io.BytesIO(data)) as img:
                         _check_shape(img, width, height, info.get("name"), "маска шару")
                         layer.mask = np.asarray(img.convert("L")).copy()
                     types = {"mask_enabled": bool, "mask_linked": bool, "mask_density": float,
@@ -167,15 +181,56 @@ def load(path: Path) -> Document:
                 raise FormatError("Файл пошкоджено: неправильна будова груп шарів")
             light = meta.get("global_light")
             if light:
+                if not isinstance(light, list) or len(light) != 2:
+                    raise FormatError("Файл пошкоджено: неправильне глобальне освітлення")
                 doc.global_angle, doc.global_altitude = int(light[0]), int(light[1])
             doc.active = int(meta.get("active", len(doc.layers) - 1))
             doc.clamp_active()
             if "exif.bin" in z.namelist():
-                doc.exif = z.read("exif.bin")
-    except (zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError,
-            Image.DecompressionBombError) as error:
+                doc.exif = _read(z, "exif.bin", MAX_EXIF_BYTES)
+            doc.import_notes = list(dict.fromkeys(notes))
+    except (FileNotFoundError, PermissionError, IsADirectoryError):
+        raise   # файлу немає чи немає доступу — це не пошкодження
+    except (zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError, IndexError,
+            OverflowError, OSError, Image.DecompressionBombError) as error:
+        # OSError охоплює і PIL.UnidentifiedImageError (шар — не зображення)
         raise FormatError(f"Файл пошкоджено: {error}") from error
     return doc
+
+
+def _read(z: zipfile.ZipFile, name: str, limit: int) -> bytes:
+    """Прочитати член архіву, якщо розпакований він не більший за limit.
+
+    Розмір беремо із запису архіву до читання: маленький файл не змусить виділити
+    гігабайти. Якщо член насправді більший за оголошений, zipfile зупиниться на
+    оголошеному розмірі й повідомить про пошкодження.
+    """
+    size = z.getinfo(name).file_size
+    if size > limit:
+        raise FormatError(f"Файл пошкоджено: «{name}» займає {size} байтів, "
+                          f"а може не більше {limit}")
+    return z.read(name)
+
+
+def _png_limit(width: int, height: int, channels: int) -> int:
+    """Найбільший PNG полотна: стиснення може трохи збільшити дані, плюс заголовки."""
+    raw = width * height * channels + height   # байт фільтра на кожен рядок
+    return raw + raw // 8 + 2**20
+
+
+def _unit(value) -> float:
+    """Непрозорість: скінченне число, обмежене до 0–1."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise FormatError(f"Файл пошкоджено: непрозорість {value}")
+    return min(max(number, 0.0), 1.0)
+
+
+def _blend(mode, notes: list[str]) -> str:
+    if mode in _BLEND_KEYS:
+        return mode
+    notes.append(NOTE_BLEND)
+    return "normal"
 
 
 def _check_shape(img: Image.Image, width: int, height: int, name, what: str = "шар") -> None:

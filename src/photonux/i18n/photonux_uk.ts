@@ -6069,6 +6069,12 @@ Save anyway?</source>
         <translation>Обтравлювальні маски не застосовано.</translation>
     </message>
     <message>
+        <location filename="../io/psd.py" line="62"/>
+        <source>Layers far larger than the canvas were left empty.</source>
+        <translation>Шари, набагато більші за полотно, залишено порожніми.</translation>
+    </message>
+    <message>
+        <location filename="../io/pnx.py" line="49"/>
         <location filename="../io/psd.py" line="57"/>
         <source>Some blend modes are not supported yet and are shown as Normal.</source>
         <translation>Деякі режими накладання поки не підтримуються, тож показуються як «Звичайний».</translation>
