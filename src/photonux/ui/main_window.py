@@ -52,6 +52,7 @@ from photonux.ui.brush_panel import BrushPanel, BrushPresetsPanel
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.color_panel import ColorPanel
 from photonux.ui.color_picker import ColorPickerDialog
+from photonux.ui.file_controller import FileController
 from photonux.ui.history_panel import HistoryPanel
 from photonux.ui.icons import app_icon
 from photonux.ui.adjustments_panel import AdjustmentsPanel
@@ -94,8 +95,8 @@ def tr(text: str) -> str:
 class MainWindow(FilesMixin, QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self._busy = False   # іде робота з файлом у фоновому потоці (див. _in_background)
-        self._flat_copy: Path | None = None   # останнє збереження було копією без шарів
+        self._busy = False   # іде робота з файлом у фоновому потоці (див. run_task)
+        self.files = FileController(self)   # відкрити, зберегти, закрити — без віджетів
         self.autosaver = Autosaver(self)
         self.setObjectName("main_window")
         self.setWindowTitle("Photonux")

@@ -153,7 +153,7 @@ def test_save_layered_flat_file_asks_where(window, photo, tmp_path, monkeypatch)
     window.open_path(photo)
     window.new_layer()
     out = tmp_path / "work.pnx"
-    monkeypatch.setattr(window, "_ask_save_path", lambda document: out)
+    monkeypatch.setattr(window, "ask_save_path", lambda document: out)
     assert window.save_document()
     assert out.exists()
     assert not window.current_canvas().history.dirty
@@ -183,7 +183,7 @@ def test_close_with_save_to_flat_file_warns_before_losing_layers(
     _layered_dirty(window, photo)
     out = tmp_path / ("out" + suffix)
     monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
-    monkeypatch.setattr(window, "_ask_save_path", lambda document: out)
+    monkeypatch.setattr(window, "ask_save_path", lambda document: out)
     warned = []
     monkeypatch.setattr(window, "ask_close_without_layers",
                         lambda name, file: warned.append((name, file)) or "cancel")
@@ -197,7 +197,7 @@ def test_close_without_layers_can_save_again_with_layers(window, photo, tmp_path
     canvas = _layered_dirty(window, photo)
     paths = iter([tmp_path / "out.png", tmp_path / "work.pnx"])
     monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
-    monkeypatch.setattr(window, "_ask_save_path", lambda document: next(paths))
+    monkeypatch.setattr(window, "ask_save_path", lambda document: next(paths))
     monkeypatch.setattr(window, "ask_close_without_layers", lambda name, file: "save")
     assert window._close_tab(0)
     assert (tmp_path / "work.pnx").exists()
@@ -208,7 +208,7 @@ def test_close_without_layers_can_save_again_with_layers(window, photo, tmp_path
 def test_close_without_layers_can_discard(window, photo, tmp_path, monkeypatch):
     _layered_dirty(window, photo)
     monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
-    monkeypatch.setattr(window, "_ask_save_path", lambda document: tmp_path / "out.png")
+    monkeypatch.setattr(window, "ask_save_path", lambda document: tmp_path / "out.png")
     monkeypatch.setattr(window, "ask_close_without_layers", lambda name, file: "discard")
     assert window._close_tab(0)
     assert window.tabs.count() == 0
@@ -218,7 +218,7 @@ def test_close_without_layers_can_discard(window, photo, tmp_path, monkeypatch):
 def test_close_with_save_to_layered_file_closes(window, photo, tmp_path, monkeypatch, suffix):
     _layered_dirty(window, photo)
     monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
-    monkeypatch.setattr(window, "_ask_save_path", lambda document: tmp_path / ("out" + suffix))
+    monkeypatch.setattr(window, "ask_save_path", lambda document: tmp_path / ("out" + suffix))
     monkeypatch.setattr(window, "ask_close_without_layers",
                         lambda name, file: pytest.fail("не мало питати"))
     assert window._close_tab(0)
@@ -231,7 +231,7 @@ def test_quit_with_save_to_flat_file_warns(window, photo, tmp_path, monkeypatch)
     """Те саме при закритті всього вікна: «Скасувати» зупиняє вихід."""
     _layered_dirty(window, photo)
     monkeypatch.setattr(window, "ask_save_changes", lambda name: "save")
-    monkeypatch.setattr(window, "_ask_save_path", lambda document: tmp_path / "out.png")
+    monkeypatch.setattr(window, "ask_save_path", lambda document: tmp_path / "out.png")
     monkeypatch.setattr(window, "ask_close_without_layers", lambda name, file: "cancel")
     assert not window.close()
     assert window.tabs.count() == 1

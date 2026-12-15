@@ -60,14 +60,14 @@ def test_no_dialog_for_quick_work(qtbot, monkeypatch):
 
 
 def test_window_saves_in_background_thread(window, tmp_path, monkeypatch):
-    from photonux.ui import window_files
+    from photonux.ui import file_controller
     threads = []
-    real = window_files.save_file
+    real = file_controller.save_file
 
     def recording(*args, **kwargs):
         threads.append(threading.current_thread())
         return real(*args, **kwargs)
-    monkeypatch.setattr(window_files, "save_file", recording)
+    monkeypatch.setattr(file_controller, "save_file", recording)
     window.create_document(NewDocumentParams(width=20, height=10))
     assert window.save_document_as(tmp_path / "a.pnx")
     assert threads and threads[0] is not threading.main_thread()
@@ -75,14 +75,14 @@ def test_window_saves_in_background_thread(window, tmp_path, monkeypatch):
 
 
 def test_window_opens_in_background_thread(window, tmp_path, monkeypatch):
-    from photonux.ui import window_files
+    from photonux.ui import file_controller
     threads = []
-    real = window_files.open_file
+    real = file_controller.open_file
 
     def recording(path):
         threads.append(threading.current_thread())
         return real(path)
-    monkeypatch.setattr(window_files, "open_file", recording)
+    monkeypatch.setattr(file_controller, "open_file", recording)
     path = tmp_path / "a.png"
     Image.new("RGB", (8, 6)).save(path)
     window.open_path(path)

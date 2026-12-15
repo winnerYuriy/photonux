@@ -4,6 +4,9 @@
 відновлення, друк, останні файли, перетягування файлів у вікно. MainWindow
 успадковує цей клас; тут лише методи, стан тримає саме вікно.
 
+Що і коли питати при відкритті, збереженні й закритті, вирішує
+FileController (file_controller.py, без віджетів); тут — вкладки й діалоги.
+
 Тексти перекладаються в контексті "MainWindow" (так їх шукає Qt під час роботи,
 бо self.tr() бере назву класу вікна), тому тут QCoreApplication.translate
 з явним контекстом, а не self.tr().
@@ -21,9 +24,10 @@ from photonux.core import print_layout as pl
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
-from photonux.io import images, open_file, pnx, psd, recovery, save_file
+from photonux.io import images, pnx, psd, recovery
 from photonux.ui.background import busy_cursor, run_in_background
 from photonux.ui.canvas_view import CanvasView
+from photonux.ui.file_controller import SAVE_EXTENSIONS
 from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printer, render,
@@ -31,19 +35,12 @@ from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printe
                                       settings_for as print_settings_for)
 
 MAX_RECENT_FILES = 10
-# Розширення, у які «Зберегти» пише без «Зберегти як»
-SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
-
-
-def _flattens(document: Document, path: Path) -> bool:
-    """Збереження у path зведе шари документа (PNG чи JPEG)."""
-    return Path(path).suffix.lower() in images.SAVE_EXTENSIONS and images.loses_layers(document)
 
 
 class FilesMixin:
     """Методи MainWindow для роботи з документами й файлами."""
 
-    def _in_background(self, label: str, func, *args):
+    def run_task(self, label: str, func, *args):
         """Довга робота з файлом у фоновому потоці; вікно тим часом не зависає."""
         self._busy = True
         try:
@@ -114,17 +111,10 @@ class FilesMixin:
             if canvas.document.path and canvas.document.path.resolve() == path:
                 self.tabs.setCurrentIndex(i)
                 return
-        try:
-            label = QCoreApplication.translate("MainWindow", "Opening “%1”…")
-            document = self._in_background(label.replace("%1", path.name), open_file, path)
-        except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
-            self.show_error(fill(QCoreApplication.translate("MainWindow",
-                                                            "Could not open “%1”:\n%2"),
-                                 path.name, error))
+        document = self.files.open(path)
+        if document is None:
             return
-        document.path = path
         self._add_canvas(document, QCoreApplication.translate("MainWindow", "Open"))
-        self._remember_file(path)
         if document.import_notes:
             self.show_import_notes(document)
 
@@ -139,7 +129,7 @@ class FilesMixin:
             for item in orphans:
                 try:
                     label = QCoreApplication.translate("MainWindow", "Opening “%1”…")
-                    document = self._in_background(label.replace("%1", item.name),
+                    document = self.run_task(label.replace("%1", item.name),
                                                    pnx.load, item.document_path)
                 except Exception as error:
                     failed.add(item.session_dir)   # теку лишаємо: файл можна спробувати вручну
@@ -189,24 +179,14 @@ class FilesMixin:
         canvas = self.current_canvas()
         if canvas is None:
             return False
-        path = canvas.document.path
-        if path is None or path.suffix.lower() not in SAVE_EXTENSIONS:
-            return self.save_document_as()
-        if _flattens(canvas.document, path):
-            # Шари в PNG/JPEG пропадуть: спершу спитати, куди зберегти (типово .pnx)
-            return self.save_document_as()
-        return self._save(canvas, path)
+        return self.files.save(canvas.document, canvas.history)
 
     def save_document_as(self, path: Path | None = None) -> bool:
         """Файл → Зберегти як. Повертає False, якщо збереження скасовано."""
         canvas = self.current_canvas()
         if canvas is None:
             return False
-        if path is None:
-            path = self._ask_save_path(canvas.document)
-            if path is None:
-                return False
-        return self._save(canvas, Path(path))
+        return self.files.save_as(canvas.document, canvas.history, path)
 
     # --- друк -------------------------------------------------------------
 
@@ -263,7 +243,8 @@ class FilesMixin:
         path = Path(path)
         return path if path.suffix.lower() == ".pdf" else path.with_suffix(".pdf")
 
-    def _ask_save_path(self, document: Document) -> Path | None:
+    def ask_save_path(self, document: Document) -> Path | None:
+        """«Зберегти як»: куди і в якому форматі. None — скасовано."""
         filters = {
             QCoreApplication.translate("MainWindow", "Photonux (*.pnx)"): pnx.EXTENSION,
             QCoreApplication.translate("MainWindow", "PNG (*.png)"): ".png",
@@ -282,46 +263,6 @@ class FilesMixin:
             path = path.with_suffix(filters.get(chosen, pnx.EXTENSION))
         return path
 
-    def _save(self, canvas: CanvasView, path: Path) -> bool:
-        document = canvas.document
-        # Перезапис оригіналу, з якого при відкритті щось прибрано (PSD, 16-бітний PNG…)
-        if (document.import_notes
-                and document.path is not None and Path(path).resolve() == document.path.resolve()
-                and not self.confirm_lossy_save(document.name)):
-            return False
-        quality = images.DEFAULT_JPEG_QUALITY
-        if path.suffix.lower() in (".jpg", ".jpeg"):
-            asked = self.ask_jpeg_quality()
-            if asked is None:
-                return False
-            quality = asked
-        maximize = True
-        if path.suffix.lower() == psd.EXTENSION:
-            asked = self.ask_maximize_compatibility()
-            if asked is None:
-                return False
-            maximize = asked
-        try:
-            label = QCoreApplication.translate("MainWindow", "Saving “%1”…")
-            self._in_background(label.replace("%1", path.name),
-                                save_file, canvas.document, path, quality, maximize)
-        except Exception as error:
-            self.show_error(fill(QCoreApplication.translate("MainWindow",
-                                                            "Could not save “%1”:\n%2"),
-                                 path.name, error))
-            return False
-        self._remember_file(path)
-        self._flat_copy = path if _flattens(canvas.document, path) else None
-        if self._flat_copy is not None:
-            # Це лише копія без шарів: документ лишається незбереженим і зі своєю назвою,
-            # щоб при закритті Photonux спитав і шари не пропали
-            return True
-        canvas.document.path = path.resolve()
-        canvas.document.name = path.name
-        canvas.document.import_notes = []  # у збереженому файлі вже нічого не втрачено
-        canvas.history.mark_saved()
-        return True
-
     def close_document(self) -> None:
         if self.tabs.count():
             self._close_tab(self.tabs.currentIndex())
@@ -339,21 +280,9 @@ class FilesMixin:
 
     def _maybe_save(self, canvas: CanvasView) -> bool:
         """Якщо є незбережені зміни — спитати. False означає «Скасувати»."""
-        if not canvas.history.dirty:
-            return True
-        self.tabs.setCurrentWidget(canvas)
-        answer = self.ask_save_changes(canvas.document.name)
-        if answer != "save":
-            return answer == "discard"
-        saved = self.save_document()
-        # PNG чи JPEG пишуть лише зведену копію: документ лишається незбереженим.
-        # Не закриваємо мовчки, а питаємо, поки шари не збережено або їх не відкинуто.
-        while saved and canvas.history.dirty and self._flat_copy is not None:
-            answer = self.ask_close_without_layers(canvas.document.name, self._flat_copy.name)
-            if answer != "save":
-                return answer == "discard"
-            saved = self.save_document_as()
-        return saved
+        if canvas.history.dirty:
+            self.tabs.setCurrentWidget(canvas)   # щоб було видно, про який документ питання
+        return self.files.may_close(canvas.document, canvas.history)
 
     # --- питання користувачу (окремі методи, щоб їх можна було підмінити в тестах) ---
 
@@ -438,7 +367,7 @@ class FilesMixin:
             value = [value]
         return list(value or [])
 
-    def _remember_file(self, path: Path) -> None:
+    def remember_file(self, path: Path) -> None:
         path_str = str(Path(path).resolve())
         files = [f for f in self.recent_files() if f != path_str]
         files.insert(0, path_str)
