@@ -14,17 +14,17 @@ def new_canvas(window, w=100, h=60):
     return canvas
 
 
-def mouse(canvas, kind, x, y, modifiers=Qt.NoModifier):
+def mouse(canvas, kind, x, y, modifiers=Qt.KeyboardModifier.NoModifier):
     pos = canvas.mapFromScene(QPointF(x - 0.5, y - 0.5))  # полотно додає півпікселя
-    types = {"press": QMouseEvent.MouseButtonPress, "move": QMouseEvent.MouseMove,
-             "release": QMouseEvent.MouseButtonRelease}
-    buttons = Qt.NoButton if kind == "release" else Qt.LeftButton
+    types = {"press": QMouseEvent.Type.MouseButtonPress, "move": QMouseEvent.Type.MouseMove,
+             "release": QMouseEvent.Type.MouseButtonRelease}
+    buttons = Qt.MouseButton.NoButton if kind == "release" else Qt.MouseButton.LeftButton
     event = QMouseEvent(types[kind], QPointF(pos), QPointF(canvas.viewport().mapToGlobal(pos)),
-                        Qt.LeftButton, buttons, modifiers)
+                        Qt.MouseButton.LeftButton, buttons, modifiers)
     QApplication.sendEvent(canvas.viewport(), event)
 
 
-def drag(canvas, points, modifiers=Qt.NoModifier):
+def drag(canvas, points, modifiers=Qt.KeyboardModifier.NoModifier):
     mouse(canvas, "press", *points[0], modifiers)
     for p in points[1:]:
         mouse(canvas, "move", *p, modifiers)
@@ -48,7 +48,7 @@ def test_shift_click_draws_straight_line(window):
     canvas = new_canvas(window)
     window.toolbox.select("brush")
     drag(canvas, [(10.5, 10.5)])
-    drag(canvas, [(90.5, 10.5)], Qt.ShiftModifier)
+    drag(canvas, [(90.5, 10.5)], Qt.KeyboardModifier.ShiftModifier)
     assert (canvas.document.layers[0].pixels[10, 11:90, 0] == 0).all()
 
 
@@ -80,7 +80,7 @@ def test_eyedropper_sets_foreground_and_alt_background(window):
     window.toolbox.select("eyedropper")
     drag(canvas, [(60.5, 10.5)])
     assert window.colors.foreground == (10, 20, 30)
-    drag(canvas, [(10.5, 10.5)], Qt.AltModifier)
+    drag(canvas, [(10.5, 10.5)], Qt.KeyboardModifier.AltModifier)
     assert window.colors.background == (255, 255, 255)
     assert len(canvas.history.steps) == 0
 
@@ -89,7 +89,7 @@ def test_alt_with_brush_samples_color(window):
     canvas = new_canvas(window)
     canvas.document.layers[0].pixels[:] = (7, 8, 9, 255)
     window.toolbox.select("brush")
-    drag(canvas, [(10.5, 10.5)], Qt.AltModifier)
+    drag(canvas, [(10.5, 10.5)], Qt.KeyboardModifier.AltModifier)
     assert window.colors.foreground == (7, 8, 9)
     assert len(canvas.history.steps) == 0
 

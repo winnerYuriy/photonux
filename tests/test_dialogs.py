@@ -88,13 +88,13 @@ def test_history_panel_rows_and_click(qtbot):
 def _type(spin, text):
     spin.lineEdit().selectAll()
     QTest.keyClicks(spin.lineEdit(), text)
-    QTest.keyClick(spin.lineEdit(), Qt.Key_Tab)
+    QTest.keyClick(spin.lineEdit(), Qt.Key.Key_Tab)
 
 
 def test_new_dialog_accepts_comma_and_point_as_decimal(qtbot):
     """«20,5» і «20.5» — це 20,5 см у будь-якій мові системи (а не 205)."""
-    for locale in (QLocale(QLocale.English, QLocale.UnitedStates),
-                   QLocale(QLocale.Ukrainian, QLocale.Ukraine)):
+    for locale in (QLocale(QLocale.Language.English, QLocale.Country.UnitedStates),
+                   QLocale(QLocale.Language.Ukrainian, QLocale.Country.Ukraine)):
         dlg = NewDocumentDialog(background_color=(0, 0, 0), default_name="A")
         qtbot.addWidget(dlg)
         dlg.show()
@@ -111,7 +111,7 @@ def test_resolution_suffix_is_not_broken_by_decimal_fix(qtbot):
     dlg = NewDocumentDialog(background_color=(0, 0, 0), default_name="A")
     qtbot.addWidget(dlg)
     dlg.show()
-    dlg.resolution.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
+    dlg.resolution.setLocale(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
     _type(dlg.resolution, "300,5")
     assert dlg.resolution.value() == 300.5
 
@@ -124,9 +124,9 @@ def test_image_size_fields_accept_comma_and_point(qtbot):
     qtbot.addWidget(parent)
     spin = value_spin(parent, "w")
     spin.setDecimals(2)
-    spin.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
+    spin.setLocale(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
     parent.show()
     spin.lineEdit().selectAll()
     QTest.keyClicks(spin.lineEdit(), "20,5")
-    QTest.keyClick(spin.lineEdit(), Qt.Key_Return)  # без keyboardTracking значення приймається по Enter
+    QTest.keyClick(spin.lineEdit(), Qt.Key.Key_Return)  # без keyboardTracking значення приймається по Enter
     assert spin.value() == 20.5

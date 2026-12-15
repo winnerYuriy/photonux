@@ -155,7 +155,7 @@ class ToolController:
         tool = self.tool_id
         if self.mover is not None:
             if pressed:
-                self._drag_move(canvas, x, y, bool(modifiers & Qt.ShiftModifier))
+                self._drag_move(canvas, x, y, bool(modifiers & Qt.KeyboardModifier.ShiftModifier))
             return
         if tool == "crop":
             self.cropping.move(canvas, x, y, modifiers, pressed)

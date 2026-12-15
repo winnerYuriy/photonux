@@ -90,7 +90,7 @@ def test_delete_on_mask_fills_background_color(window):
 def test_shift_click_mask_thumb_disables(window):
     canvas, layer = masked(window)
     panel = window.layers_panel
-    panel._mask_clicked(1, Qt.ShiftModifier)
+    panel._mask_clicked(1, Qt.KeyboardModifier.ShiftModifier)
     assert not canvas.document.layers[1].mask_enabled
     assert canvas.history.names()[-1] == "Вимкнути маску шару"
 
@@ -98,9 +98,9 @@ def test_shift_click_mask_thumb_disables(window):
 def test_alt_click_shows_mask_and_layer_click_returns(window):
     canvas, layer = masked(window)
     panel = window.layers_panel
-    panel._mask_clicked(1, Qt.AltModifier)
+    panel._mask_clicked(1, Qt.KeyboardModifier.AltModifier)
     assert canvas.mask_view == "mask"
-    panel._thumb_clicked(1, Qt.NoModifier)
+    panel._thumb_clicked(1, Qt.KeyboardModifier.NoModifier)
     assert canvas.mask_view is None and not canvas.document.layers[1].edit_mask
 
 
@@ -108,7 +108,7 @@ def test_ctrl_click_mask_loads_selection(window):
     canvas, layer = masked(window)
     layer.mask[:] = 0
     layer.mask[10:20, 30:40] = 255
-    window.layers_panel._mask_clicked(1, Qt.ControlModifier)
+    window.layers_panel._mask_clicked(1, Qt.KeyboardModifier.ControlModifier)
     assert canvas.document.selection.bounds() == (30, 10, 10, 10)
     assert canvas.history.names()[-1] == "Завантажити виділення"
 
@@ -161,7 +161,7 @@ def test_paste_into_shown_mask(window):
     window.colors.reset()
     window.copy()                          # біла ділянка маски
     canvas.document.layers[1].mask[:] = 0
-    window.layers_panel._mask_clicked(1, Qt.AltModifier)
+    window.layers_panel._mask_clicked(1, Qt.KeyboardModifier.AltModifier)
     window.paste_in_place()
     layer = canvas.document.layers[1]
     assert len(canvas.document.layers) == 2   # нового шару немає

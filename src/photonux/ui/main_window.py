@@ -1086,7 +1086,7 @@ class MainWindow(FilesMixin, QMainWindow):
         mime = QApplication.clipboard().mimeData()
         if mime is None or not mime.hasImage():
             return None
-        image = QImage(mime.imageData()).convertToFormat(QImage.Format_RGBA8888)
+        image = QImage(mime.imageData()).convertToFormat(QImage.Format.Format_RGBA8888)
         if image.isNull():
             return None
         w, h = image.width(), image.height()

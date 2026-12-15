@@ -124,13 +124,13 @@ def test_brush_panel_edits_settings(window):
     row.spin.setValue(30)
     assert brush.size_dynamic.jitter == 0.3 and brush.shape_dynamics
     shape_item = panel.sections.item(1)
-    assert shape_item.checkState() == Qt.Checked
-    shape_item.setCheckState(Qt.Unchecked)
+    assert shape_item.checkState() == Qt.CheckState.Checked
+    shape_item.setCheckState(Qt.CheckState.Unchecked)
     assert not brush.shape_dynamics
     wet = panel.sections.item(8)
-    wet.setCheckState(Qt.Checked)
+    wet.setCheckState(Qt.CheckState.Checked)
     assert brush.wet_edges
-    assert not panel.sections.item(3).flags() & Qt.ItemIsEnabled   # «Текстура» вимкнена
+    assert not panel.sections.item(3).flags() & Qt.ItemFlag.ItemIsEnabled   # «Текстура» вимкнена
     assert not panel.preview.pixmap().isNull()
 
 
@@ -151,7 +151,7 @@ def test_airbrush_button_and_buildup(window, qtbot):
     assert brush.airbrush
     brush.flow, brush.hardness, brush.size = 0.05, 0.0, 30
     window.brush_panel.refresh()
-    assert window.brush_panel.sections.item(9).checkState() == Qt.Checked
+    assert window.brush_panel.sections.item(9).checkState() == Qt.CheckState.Checked
     mouse(canvas, "press", 50.5, 30.5)
     layer = canvas.document.layers[1]
     first = int(layer.pixels[30, 50, 3])

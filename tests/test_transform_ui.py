@@ -21,7 +21,7 @@ def test_ctrl_t_scale_and_enter(window):
     drag(canvas, [(50, 30), (70, 40), (90, 50)])      # ручка «пд-сх» — удвічі
     assert abs(tr.box.kx - 2.0) < 0.1 and abs(tr.box.ky - 2.0) < 0.1
     canvas.setFocus()
-    QTest.keyClick(canvas, Qt.Key_Return)
+    QTest.keyClick(canvas, Qt.Key.Key_Return)
     assert not tr.active() and not window.options_bar.transforming
     px = canvas.document.layers[1].pixels
     assert tuple(px[45, 85]) == (255, 0, 0, 255)
@@ -35,7 +35,7 @@ def test_drag_inside_moves_outside_rotates(window):
     tr = window.tool_controller.transforming
     drag(canvas, [(30, 20), (40, 30)])
     assert (round(tr.box.cx), round(tr.box.cy)) == (40, 30)
-    drag(canvas, [(90, 30), (40, 58)], Qt.ShiftModifier)
+    drag(canvas, [(90, 30), (40, 58)], Qt.KeyboardModifier.ShiftModifier)
     assert tr.box.angle % 15 == 0 and tr.box.angle != 0
 
 
@@ -45,7 +45,7 @@ def test_escape_and_undo_cancel(window):
     window.free_transform()
     assert canvas.document.layers[1].pixels[15, 15, 3] == 0   # вміст «піднято»
     canvas.setFocus()
-    QTest.keyClick(canvas, Qt.Key_Escape)
+    QTest.keyClick(canvas, Qt.Key.Key_Escape)
     assert tuple(canvas.document.layers[1].pixels[15, 15]) == (255, 0, 0, 255)
     window.free_transform()
     window.toggle_undo()

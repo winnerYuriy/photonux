@@ -26,10 +26,10 @@ def test_shift_adds_alt_subtracts(window):
     canvas = new_canvas(window)
     window.toolbox.select("rect_marquee")
     drag(canvas, [(10, 10), (30, 30)])
-    drag(canvas, [(50, 10), (70, 30)], Qt.ShiftModifier)
+    drag(canvas, [(50, 10), (70, 30)], Qt.KeyboardModifier.ShiftModifier)
     sel = canvas.document.selection
     assert sel.contains(20, 20) and sel.contains(60, 20)
-    drag(canvas, [(15, 15), (25, 25)], Qt.AltModifier)
+    drag(canvas, [(15, 15), (25, 25)], Qt.KeyboardModifier.AltModifier)
     assert not canvas.document.selection.contains(20, 20)
 
 
@@ -163,7 +163,7 @@ def test_ctrl_temporarily_moves(window):
     canvas = new_canvas(window)
     _square_layer(window, canvas)
     window.toolbox.select("brush")
-    drag(canvas, [(15, 15), (25, 15)], Qt.ControlModifier)
+    drag(canvas, [(15, 15), (25, 15)], Qt.KeyboardModifier.ControlModifier)
     assert tuple(canvas.document.layers[1].pixels[15, 25]) == (255, 0, 0, 255)
     assert window.toolbox.current.id == "brush"
 
@@ -174,8 +174,8 @@ def test_arrows_nudge(window):
     _square_layer(window, canvas)
     window.toolbox.select("move")
     canvas.setFocus()
-    QTest.keyClick(canvas, Qt.Key_Right)
-    QTest.keyClick(canvas, Qt.Key_Down, Qt.ShiftModifier)
+    QTest.keyClick(canvas, Qt.Key.Key_Right)
+    QTest.keyClick(canvas, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
     px = canvas.document.layers[1].pixels
     assert tuple(px[20, 11]) == (255, 0, 0, 255) and px[19, 10, 3] == 0
     assert canvas.history.names()[-2:] == ["Переміщення", "Переміщення"]
@@ -198,7 +198,7 @@ def test_arrows_move_selection_outline(window):
     window.toolbox.select("rect_marquee")
     drag(canvas, [(10, 10), (20, 20)])
     canvas.setFocus()
-    QTest.keyClick(canvas, Qt.Key_Left)
+    QTest.keyClick(canvas, Qt.Key.Key_Left)
     assert canvas.document.selection.bounds() == (9, 10, 10, 10)
     assert tuple(canvas.document.layers[0].pixels[15, 9]) == (255, 255, 255, 255)
 
@@ -264,7 +264,7 @@ def test_paste_image_from_other_program(window):
     from PySide6.QtGui import QColor, QImage
     from PySide6.QtWidgets import QApplication
     canvas = new_canvas(window)
-    image = QImage(4, 2, QImage.Format_RGB32)
+    image = QImage(4, 2, QImage.Format.Format_RGB32)
     image.fill(QColor(0, 128, 255))
     QApplication.clipboard().setImage(image)
     window.paste()

@@ -14,7 +14,7 @@ def _two_halves(window):
     return canvas
 
 
-def _click(canvas, x, y, modifiers=Qt.NoModifier):
+def _click(canvas, x, y, modifiers=Qt.KeyboardModifier.NoModifier):
     mouse(canvas, "press", x, y, modifiers)
     mouse(canvas, "release", x, y, modifiers)
 
@@ -39,7 +39,7 @@ def test_wand_click_selects_area_and_is_one_step(window):
     assert sel is not None and sel.bounds()[2] in (50, 51)
     assert canvas.history.names()[-1] == "Чарівна паличка"
     # Shift — додати другу половину
-    _click(canvas, 80.5, 10.5, Qt.ShiftModifier)
+    _click(canvas, 80.5, 10.5, Qt.KeyboardModifier.ShiftModifier)
     assert canvas.document.selection.bounds() == (0, 0, 100, 60)
     window.toggle_undo()
     assert canvas.document.selection.bounds()[2] in (50, 51)

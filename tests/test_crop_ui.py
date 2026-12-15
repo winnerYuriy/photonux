@@ -16,7 +16,7 @@ def test_drag_and_enter_crops(window):
     assert rect is not None
     assert panel.during.isVisibleTo(panel)
     canvas.setFocus()
-    QTest.keyClick(canvas, Qt.Key_Return)
+    QTest.keyClick(canvas, Qt.Key.Key_Return)
     doc = canvas.document
     assert (doc.width, doc.height) == (round(rect[2]), round(rect[3]))
     assert canvas.history.names()[-1] == "Рамка"
@@ -28,7 +28,7 @@ def test_escape_cancels(window):
     window.toolbox.select("crop")
     drag(canvas, [(10, 10), (50, 40)])
     canvas.setFocus()
-    QTest.keyClick(canvas, Qt.Key_Escape)
+    QTest.keyClick(canvas, Qt.Key.Key_Escape)
     assert window.tool_controller.cropping.rect is None
     assert canvas.document.width == 100
 

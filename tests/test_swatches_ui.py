@@ -6,10 +6,10 @@ from PySide6.QtTest import QTest
 from photonux.core.swatches import Swatch
 
 
-def _click(window, row, modifiers=Qt.NoModifier):
+def _click(window, row, modifiers=Qt.KeyboardModifier.NoModifier):
     view = window.swatches_panel.list
     rect = view.visualItemRect(view.item(row))
-    QTest.mouseClick(view.viewport(), Qt.LeftButton, modifiers, rect.center())
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, modifiers, rect.center())
 
 
 def _show(window):
@@ -29,14 +29,14 @@ def test_click_sets_foreground_ctrl_background(window):
     _show(window)
     _click(window, 0)
     assert window.colors.foreground == (255, 0, 0)
-    _click(window, 4, Qt.ControlModifier)
+    _click(window, 4, Qt.KeyboardModifier.ControlModifier)
     assert window.colors.background == (0, 0, 255)
 
 
 def test_alt_click_deletes(window):
     _show(window)
     n = len(window.swatch_list)
-    _click(window, 0, Qt.AltModifier)
+    _click(window, 0, Qt.KeyboardModifier.AltModifier)
     assert len(window.swatch_list) == n - 1
     assert window.swatch_list[0].name == "RGB Yellow"
 
@@ -47,7 +47,7 @@ def test_click_empty_adds_foreground(window):
     panel.ask_name = lambda name: name
     window.colors.set_foreground((1, 2, 3))
     view = panel.list
-    QTest.mouseClick(view.viewport(), Qt.LeftButton, Qt.NoModifier,
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
                      QPoint(view.viewport().width() - 3, view.viewport().height() - 3))
     assert window.swatch_list[-1] == Swatch("Зразок 1", (1, 2, 3))
     panel.new_button.click()

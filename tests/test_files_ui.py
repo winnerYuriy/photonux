@@ -41,10 +41,10 @@ def test_rotate_undo_and_dirty_mark(window, photo):
     assert canvas.document.size() == (40, 60)
     assert window.tabs.tabText(0).endswith("*")
     assert window.history_panel.count() == 2
-    QTest.keyClick(window, Qt.Key_Z, Qt.ControlModifier)  # Ctrl+Z
+    QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # Ctrl+Z
     assert canvas.document.size() == (60, 40)
     assert not window.tabs.tabText(0).endswith("*")
-    QTest.keyClick(window, Qt.Key_Z, Qt.ControlModifier)  # ще раз — повернути
+    QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # ще раз — повернути
     assert canvas.document.size() == (40, 60)
 
 

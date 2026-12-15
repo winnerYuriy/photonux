@@ -63,10 +63,10 @@ def test_fx_triangle_collapses_effects(window):
     apply_style(window, canvas, shadow_style())
     panel = window.layers_panel
     steps = len(canvas.history.steps)
-    panel.row_widget(0).fx.clicked.emit(Qt.NoModifier)
+    panel.row_widget(0).fx.clicked.emit(Qt.KeyboardModifier.NoModifier)
     assert panel.list.count() == 2
     assert len(canvas.history.steps) == steps   # не крок «Історії»
-    panel.row_widget(0).fx.clicked.emit(Qt.NoModifier)
+    panel.row_widget(0).fx.clicked.emit(Qt.KeyboardModifier.NoModifier)
     assert panel.list.count() == 4
 
 

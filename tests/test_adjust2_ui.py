@@ -178,8 +178,8 @@ def test_ctrl_click_on_image_with_on_image_tool_changes_hue(window):
     canvas, _ = colored(window, (40, 60, 220))
     dialog = window.hue_saturation()
     dialog.on_image.setChecked(True)
-    mouse(canvas, "press", 10.5, 10.5, Qt.ControlModifier)
-    mouse(canvas, "move", 30.5, 10.5, Qt.ControlModifier)
-    mouse(canvas, "release", 30.5, 10.5, Qt.ControlModifier)
+    mouse(canvas, "press", 10.5, 10.5, Qt.KeyboardModifier.ControlModifier)
+    mouse(canvas, "move", 30.5, 10.5, Qt.KeyboardModifier.ControlModifier)
+    mouse(canvas, "release", 30.5, 10.5, Qt.KeyboardModifier.ControlModifier)
     assert dialog.settings.ranges[hs.BLUES].hue > 0
     dialog.reject()
