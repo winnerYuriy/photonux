@@ -1924,6 +1924,11 @@ class MainWindow(FilesMixin, QMainWindow):
     def show_about(self) -> None:
         QMessageBox.about(self, self.tr("About Photonux"), self.about_text())
 
+    def preferences(self, section: str = "general") -> None:
+        """Редагування → Установки (Ctrl+K — «Основні»), див. ui/preferences_dialog.py."""
+        from photonux.ui.preferences_dialog import show_preferences
+        show_preferences(self, section)
+
     # --- розкладка панелей -----------------------------------------------
 
     def _restore_layout(self) -> None:

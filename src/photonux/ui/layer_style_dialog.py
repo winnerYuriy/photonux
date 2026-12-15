@@ -30,6 +30,7 @@ from photonux.core.layer import Layer
 from photonux.core.layer_style import (
     EFFECTS, LIMITS, NEEDS_STAGE_12, LayerStyle, effect_name,
 )
+from photonux.ui import app_preferences
 from photonux.ui.curves_widget import CurveGraph
 from photonux.ui.tool_options import blend_combo
 
@@ -458,7 +459,7 @@ class LayerStyleDialog(QDialog):
         self.new_style.setEnabled(library is not None)
         self.preview = QCheckBox(self.tr("Preview"), self)
         self.preview.setObjectName("preview")
-        self.preview.setChecked(True)
+        self.preview.setChecked(app_preferences.stored().preview)
         self.preview.toggled.connect(lambda _on: self._preview_now())
         self.swatch = QLabel(self)
         self.swatch.setObjectName("style_swatch")

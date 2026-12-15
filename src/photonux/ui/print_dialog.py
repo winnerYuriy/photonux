@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from photonux.core import print_layout as pl
+from photonux.ui import app_preferences
 from photonux.ui.image_size_dialog import unit_combo, value_spin
 
 # Найбільша сторона картинки для перегляду (щоб великі фото не гальмували вікно)
@@ -22,9 +23,9 @@ PREVIEW_MAX = 1200
 
 
 def settings_for(document) -> pl.PrintSettings:
-    """Налаштування друку документа; при першому друці — типові."""
+    """Налаштування друку документа; при першому друці — з «Установок»."""
     if document.print_settings is None:
-        document.print_settings = pl.PrintSettings()
+        document.print_settings = app_preferences.stored().print_settings()
     return document.print_settings
 
 

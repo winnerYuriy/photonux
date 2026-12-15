@@ -87,7 +87,16 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "Pu&ppet Warp"), None, None),
         (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", "free_transform"),
         "-",
-        (QT_TRANSLATE_NOOP("MainWindow", "Pre&ferences..."), "Ctrl+K", None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Pre&ferences"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&General..."), "Ctrl+K", "preferences:general"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&File Handling..."), None,
+             "preferences:file_handling"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Performance..."), None,
+             "preferences:performance"),
+            # Свого розділу друку в CS5 немає: типові налаштування вікна «Друк»
+            (QT_TRANSLATE_NOOP("MainWindow", "P&rint && Preview..."), None,
+             "preferences:print"),
+        ]),
     ]),
     (QT_TRANSLATE_NOOP("MainWindow", "&Image"), [
         (QT_TRANSLATE_NOOP("MainWindow", "&Adjustments"), [
