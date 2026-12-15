@@ -91,7 +91,7 @@ class RecoverySession:
     def write(self, doc_id: str, doc: Document, original: Path | None) -> None:
         """Записати копію документа. Можна викликати з фонового потоку."""
         self._ensure()
-        pnx.save(doc, self.directory / f"{doc_id}.pnx")
+        pnx.save(doc, self.directory / f"{doc_id}.pnx", thumbnail=False)
         info = {"name": doc.name, "path": str(original) if original else None,
                 "time": time.time()}
         with atomic_write(self.directory / f"{doc_id}.json") as tmp:

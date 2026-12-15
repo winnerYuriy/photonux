@@ -9,6 +9,13 @@
                     "depth" (вкладеність), "clipped" (обтравлювальна маска), "color";
                     у групи — "expanded" (розгорнута в палітрі)
     exif.bin        — метадані фото (якщо є)
+    Thumbnails/thumbnail.png — ескіз зведеного зображення до 256 пікселів по більшій
+                    стороні (як в OpenRaster), щоб файлові менеджери могли його
+                    показати; Photonux його не читає, лише пише
+
+Вибраний шар — поле "active" (номер шару знизу), вибрані разом із ним — "picked"
+(номери шарів; поле необов'язкове, старіші версії його просто пропускають).
+Зв'язок маски з шаром — "mask_linked" у полі "mask" шару (версія 2).
 
 Правило сумісності: нова версія Photonux завжди відкриває файли
 старих версій. Якщо формат зміниться, збільшуємо FORMAT_VERSION
@@ -45,6 +52,9 @@ EXTENSION = ".pnx"
 # Найбільший document.json: опис навіть тисяч шарів зі стилями займає кілька мегабайтів
 MAX_JSON_BYTES = 16 * 2**20
 MAX_EXIF_BYTES = 16 * 2**20
+# Ескіз: шлях і розмір такі самі, як в OpenRaster (.ora)
+THUMBNAIL_NAME = "Thumbnails/thumbnail.png"
+THUMBNAIL_SIZE = 256
 # Той самий текст, що й у PSD, тож переклад спільний
 NOTE_BLEND = QT_TRANSLATE_NOOP(
     "PsdImport", "Some blend modes are not supported yet and are shown as Normal.")
@@ -55,8 +65,13 @@ class FormatError(Exception):
     """Файл пошкоджений або створений новішою версією Photonux."""
 
 
-def save(doc: Document, path: Path) -> None:
+def save(doc: Document, path: Path, thumbnail: bool = True) -> None:
+    """Зберегти документ у .pnx.
+
+    thumbnail — додати ескіз (Thumbnails/thumbnail.png). Копії для відновлення після
+    збою пишуться у фоні й без ескізу: їх ніхто не переглядає у файловому менеджері."""
     path = Path(path)
+    doc.clamp_active()
     meta = {
         "format": FORMAT_NAME,
         "version": FORMAT_VERSION,
@@ -64,6 +79,7 @@ def save(doc: Document, path: Path) -> None:
         "height": doc.height,
         "resolution": doc.resolution,
         "active": doc.active,
+        "picked": picked if len(picked := doc.selected_indices()) > 1 else [],
         "global_light": [doc.global_angle, doc.global_altitude],
         "layers": [],
     }
@@ -107,7 +123,28 @@ def save(doc: Document, path: Path) -> None:
             meta["layers"].append(info)
         if doc.exif:
             z.writestr("exif.bin", doc.exif)
+        if thumbnail:
+            png = thumbnail_png(doc)
+            if png is not None:
+                z.writestr(THUMBNAIL_NAME, png)
         z.writestr("document.json", json.dumps(meta, ensure_ascii=False, indent=2))
+
+
+def thumbnail_png(doc: Document, size: int = THUMBNAIL_SIZE) -> bytes | None:
+    """Ескіз зведеного зображення в PNG (з прозорістю), не більший за size×size.
+
+    None — документ порожній або на зведення забракло пам'яті: тоді файл
+    зберігаємо без ескізу, бо головне — зберегти самі шари."""
+    if not doc.layers:
+        return None
+    try:
+        image = Image.fromarray(np.ascontiguousarray(doc.composite()), "RGBA")
+    except MemoryError:
+        return None
+    image.thumbnail((size, size), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    return buf.getvalue()
 
 
 def load(path: Path) -> Document:
@@ -186,6 +223,12 @@ def load(path: Path) -> Document:
                 doc.global_angle, doc.global_altitude = int(light[0]), int(light[1])
             doc.active = int(meta.get("active", len(doc.layers) - 1))
             doc.clamp_active()
+            picked = meta.get("picked") or []
+            if not isinstance(picked, list):
+                raise FormatError("Файл пошкоджено: неправильний список вибраних шарів")
+            picked = sorted({int(i) for i in picked if 0 <= int(i) < len(doc.layers)})
+            if len(picked) > 1 and doc.active in picked:
+                doc.select_layers(picked, active=doc.active)
             if "exif.bin" in z.namelist():
                 doc.exif = _read(z, "exif.bin", MAX_EXIF_BYTES)
             doc.import_notes = list(dict.fromkeys(notes))
