@@ -82,7 +82,7 @@ class _WholeDocumentCommand(Command):
 
     def undo(self, doc: Document) -> None:
         pixels, masks, _w, _h, resolution, selection, quick_mask = self.before
-        for layer, old, mask in zip(doc.layers, pixels, masks):
+        for layer, old, mask in zip(doc.layers, pixels, masks, strict=True):
             layer.pixels = old
             layer.mask = mask
             layer.touch_mask()
@@ -147,7 +147,7 @@ class ImageSizeCommand(_WholeDocumentCommand):
 
     def undo(self, doc: Document) -> None:
         super().undo(doc)
-        for layer, style in zip(doc.layers, self.styles_before):
+        for layer, style in zip(doc.layers, self.styles_before, strict=True):
             layer.style = style
 
 

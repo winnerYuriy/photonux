@@ -316,7 +316,8 @@ def read_blend_if(record, style: LayerStyle | None) -> LayerStyle | None:
         return style
     pairs = [tuple(ranges.composite_ranges)] + [tuple(r) for r in ranges.channel_ranges or []]
     blend_if = default_blend_if()
-    for channel, pair in zip(("gray", "red", "green", "blue"), pairs):
+    # Діапазонів у файлі може бути менше чи більше за чотири (сірі, CMYK): беремо спільні
+    for channel, pair in zip(("gray", "red", "green", "blue"), pairs, strict=False):
         source, dest = pair
         blend_if[channel] = {"this": _range_tuple(source), "under": _range_tuple(dest)}
     if blend_if == default_blend_if():

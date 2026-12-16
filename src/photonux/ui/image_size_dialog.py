@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from photonux.core.i18n import QT_TRANSLATE_NOOP, fill
 from photonux.core import resize as rs
+from photonux.ui import app_preferences
 from photonux.ui.decimal_spin import DecimalSpinBox
 
 # Одиниці розміру документа: ключ → (назва, пікселів на одиницю при res пікс./дюйм)
@@ -122,7 +123,9 @@ class ImageSizeDialog(QDialog):
         self.method.setObjectName("method")
         for key, name in rs.METHODS:
             self.method.addItem(QApplication.translate("Resize", name), key)
-        self.method.setCurrentIndex(self.method.findData(rs.BICUBIC))
+        # Типовий метод — «Інтерполяція зображення» з «Установок», як у CS5
+        method = self.method.findData(app_preferences.stored().interpolation)
+        self.method.setCurrentIndex(method if method >= 0 else self.method.findData(rs.BICUBIC))
 
         for spin in (self.px_width, self.px_height, self.doc_width, self.doc_height, self.doc_res):
             spin.valueChanged.connect(lambda _v, s=spin: self._edited(s))

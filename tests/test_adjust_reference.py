@@ -34,12 +34,12 @@ def apply_bc(rgb, brightness, contrast, legacy=False):
 ])
 def test_brightness_contrast_matches_reference(b, c, before, after):
     got = apply_bc(before, b, c)
-    assert max(abs(g - a) for g, a in zip(got, after)) <= TOLERANCE, got
+    assert max(abs(g - a) for g, a in zip(got, after, strict=True)) <= TOLERANCE, got
 
 
 def test_brightness_contrast_dark_strong_case():
     got = apply_bc((231, 167, 172), -95, -50)
-    assert max(abs(g - a) for g, a in zip(got, (153, 104, 107))) <= WIDE_TOLERANCE, got
+    assert max(abs(g - a) for g, a in zip(got, (153, 104, 107), strict=True)) <= WIDE_TOLERANCE, got
 
 
 def test_legacy_brightness_contrast_formula():
@@ -78,7 +78,7 @@ def master(hue, sat, light):
 ])
 def test_hue_saturation_matches_reference(settings, before, after):
     got = run_hs(settings, before)
-    assert max(abs(g - a) for g, a in zip(got, after)) <= TOLERANCE, got
+    assert max(abs(g - a) for g, a in zip(got, after, strict=True)) <= TOLERANCE, got
 
 
 def test_hue_saturation_ranges_match_reference():
@@ -92,4 +92,4 @@ def test_hue_saturation_ranges_match_reference():
     for before, after in [((33, 10, 15), (81, 53, 20)), ((109, 110, 127), (128, 131, 138)),
                           ((33, 22, 19), (102, 27, 0))]:
         got = run_hs(s, before)
-        assert max(abs(g - a) for g, a in zip(got, after)) <= WIDE_TOLERANCE, (before, got)
+        assert max(abs(g - a) for g, a in zip(got, after, strict=True)) <= WIDE_TOLERANCE, (before, got)

@@ -218,7 +218,7 @@ def test_chunked_equals_whole():
     rng = np.random.default_rng(1)
     doc, _ = doc_with_layers(3, 7, 50)
     modes = ["multiply", "screen", "overlay"]
-    for layer, mode in zip(doc.layers[1:], modes):
+    for layer, mode in zip(doc.layers[1:], modes, strict=True):
         layer.pixels[:] = rng.integers(0, 256, layer.pixels.shape, dtype=np.uint8)
         layer.blend_mode = mode
         layer.opacity = 0.7

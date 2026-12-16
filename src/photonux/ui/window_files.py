@@ -25,6 +25,7 @@ from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
 from photonux.io import images, pnx, psd, recovery
+from photonux.ui import app_preferences
 from photonux.ui.background import busy_cursor, run_in_background
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.file_controller import SAVE_EXTENSIONS
@@ -34,7 +35,10 @@ from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printe
                                       placement as print_placement,
                                       settings_for as print_settings_for)
 
-MAX_RECENT_FILES = 10
+
+def recent_limit() -> int:
+    """Скільки останніх файлів пам'ятати (Установки → Обробка файлів)."""
+    return app_preferences.stored().recent_files
 
 
 class FilesMixin:
@@ -51,7 +55,8 @@ class FilesMixin:
     # --- документи --------------------------------------------------------
 
     def _add_canvas(self, document: Document, snapshot_name: str) -> CanvasView:
-        history = History(document, snapshot_name)
+        history = History(document, snapshot_name,
+                          limit=app_preferences.stored().history_states)
         canvas = CanvasView(document, history, self.tabs)
         canvas.controller = self.tool_controller
         canvas.set_tool(self.toolbox.current.id)
@@ -372,12 +377,12 @@ class FilesMixin:
         files = [f for f in self.recent_files() if f != path_str]
         files.insert(0, path_str)
         settings = QSettings()
-        settings.setValue("files/recent", files[:MAX_RECENT_FILES])
+        settings.setValue("files/recent", files[:recent_limit()])
         settings.setValue("files/last_dir", str(Path(path).resolve().parent))
 
     def _fill_recent_menu(self) -> None:
         self.recent_menu.clear()
-        files = self.recent_files()
+        files = self.recent_files()[:recent_limit()]
         if not files:
             empty = self.recent_menu.addAction(QCoreApplication.translate("MainWindow", "(empty)"))
             empty.setEnabled(False)

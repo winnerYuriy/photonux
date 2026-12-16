@@ -18,13 +18,14 @@ fi
 VERSION=$(cat "$BUNDLE/VERSION")
 echo "Збираю RPM Photonux $VERSION"
 
-# 3) Тека SOURCES: програма, ярлик, тип файлу, опис, іконки, залежності
+# 3) Тека SOURCES: програма, ярлик, тип файлу, ескізи .pnx, опис, іконки, залежності
 rm -rf "$TOP"
 mkdir -p "$SRC/icons" "$TOP/RPMS"
 cp -a "$BUNDLE/photonux" "$SRC/photonux"
 cp packaging/appimage/photonux.desktop "$SRC/"
 cp packaging/appimage/photonux-mime.xml "$SRC/"
 cp packaging/rpm/photonux.metainfo.xml "$SRC/"
+cp packaging/thumbnailer/photonux-thumbnailer packaging/thumbnailer/photonux.thumbnailer "$SRC/"
 cp src/photonux/resources/icons/photonux.svg "$SRC/icons/"
 build/bundle/venv/bin/python packaging/rpm/render_icons.py \
   src/photonux/resources/icons/photonux.svg "$SRC/icons"

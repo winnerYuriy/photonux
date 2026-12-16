@@ -90,7 +90,7 @@ class CropCommand(Command):
 
     def undo(self, doc: Document) -> None:
         pixels, w, h, resolution, selection, masks = self.before
-        for layer, old, mask in zip(doc.layers, pixels, masks):
+        for layer, old, mask in zip(doc.layers, pixels, masks, strict=True):
             layer.pixels = old
             layer.mask = mask
             layer.touch_mask()

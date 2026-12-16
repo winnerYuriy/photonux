@@ -41,9 +41,8 @@ target-version = "py311"
 [tool.ruff.lint]
 # E9 і F — синтаксис, невизначені й зайві імена; B — типові пастки (bugbear);
 # RUF012 — змінювані атрибути класу; PLW1641 — __eq__ без __hash__ (CODE-L7 аудиту)
+# B905 — zip() без strict=: кожен виклик явно каже, чи мають довжини збігатися
 select = ["E9", "F", "B", "RUF012", "PLW1641"]
-# zip() без strict=: кожен виклик треба переглянути окремо, тому поки вимкнено
-ignore = ["B905"]
 
 [tool.mypy]
 # Перевіряються лише модулі без зауважень. Виправивши модуль, додайте його сюди.
@@ -89,6 +88,8 @@ files = [
     "src/photonux/ui/clone_source_panel.py",
     "src/photonux/ui/color_panel.py",
     "src/photonux/ui/crash.py",
+    "src/photonux/ui/cursor_rules.py",
+    "src/photonux/ui/cursors.py",
     "src/photonux/ui/curves_widget.py",
     "src/photonux/ui/file_controller.py",
     "src/photonux/ui/healing.py",

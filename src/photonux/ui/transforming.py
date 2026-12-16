@@ -64,6 +64,10 @@ class TransformHandler:
         if self.canvas is not None:
             self.canvas.viewport().update()
 
+    def hit(self, canvas, x: float, y: float):
+        """Що під курсором (для форми курсора)."""
+        return self._hit(canvas, x, y)
+
     # --- миша ------------------------------------------------------------
 
     def _hit(self, canvas, x: float, y: float) -> str:

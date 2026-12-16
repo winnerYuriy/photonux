@@ -25,7 +25,7 @@ def test_round_trip_keeps_effects_and_blending(tmp_path):
         again[0].blending["blend_mode"] == "multiply"
         and again[0].blending["opacity"] == pytest.approx(0.8)
         and again[0].blending["fill_opacity"] == pytest.approx(0.5))
-    for a, b in zip(again[1:], presets[1:]):
+    for a, b in zip(again[1:], presets[1:], strict=True):
         assert a.style == b.style
 
 
