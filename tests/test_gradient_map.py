@@ -5,7 +5,7 @@ import numpy as np
 from photonux.core import adjust_layer as al
 from photonux.core import gradient as gr
 from photonux.core.gradient_map import GradientMap
-from tests.test_painting_ui import new_canvas
+from test_painting_ui import new_canvas
 
 
 def test_maps_luminance_to_gradient():

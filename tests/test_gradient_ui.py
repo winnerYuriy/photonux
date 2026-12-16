@@ -6,7 +6,7 @@ from PySide6.QtCore import QPoint, Qt
 from photonux.core import gradient as gr
 from photonux.core.gradient_presets import GradientLibrary
 from photonux.ui.gradient_widgets import GradientBar, GradientEditor, GradientPicker
-from tests.test_painting_ui import drag, new_canvas
+from test_painting_ui import drag, new_canvas
 
 
 def test_gradient_tool_drag_is_one_step(window):
