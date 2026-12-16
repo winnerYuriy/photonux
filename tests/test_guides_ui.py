@@ -18,13 +18,13 @@ def ruler_drag(canvas, ruler, x, y):
     viewport = canvas.viewport()
     target = viewport.mapToGlobal(canvas.mapFromScene(QPointF(x, y)))
     start = ruler.mapToGlobal(ruler.rect().center())
-    for kind, global_pos in ((QMouseEvent.MouseButtonPress, start),
-                             (QMouseEvent.MouseMove, target),
-                             (QMouseEvent.MouseButtonRelease, target)):
+    for kind, global_pos in ((QMouseEvent.Type.MouseButtonPress, start),
+                             (QMouseEvent.Type.MouseMove, target),
+                             (QMouseEvent.Type.MouseButtonRelease, target)):
         local = ruler.mapFromGlobal(global_pos)
-        buttons = Qt.NoButton if kind == QMouseEvent.MouseButtonRelease else Qt.LeftButton
-        event = QMouseEvent(kind, QPointF(local), QPointF(global_pos), Qt.LeftButton,
-                            buttons, Qt.NoModifier)
+        buttons = Qt.MouseButton.NoButton if kind == QMouseEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+        event = QMouseEvent(kind, QPointF(local), QPointF(global_pos), Qt.MouseButton.LeftButton,
+                            buttons, Qt.KeyboardModifier.NoModifier)
         QApplication.sendEvent(ruler, event)
 
 
