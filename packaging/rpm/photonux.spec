@@ -52,8 +52,6 @@ cp -a "$S/photonux" %{buildroot}/opt/photonux
 ln -s /opt/photonux/photonux %{buildroot}%{_bindir}/photonux
 install -Dm644 "$S/photonux.desktop" %{buildroot}%{_datadir}/applications/photonux.desktop
 install -Dm644 "$S/photonux-mime.xml" %{buildroot}%{_datadir}/mime/packages/photonux.xml
-%{_libexecdir}/photonux-thumbnailer
-%{_datadir}/thumbnailers/photonux.thumbnailer
 # Ескізи .pnx у файлових менеджерах (Nautilus, Nemo, Thunar): скрипт лише дістає
 # готовий ескіз із файлу, тож йому досить системного python3
 install -Dm755 "$S/photonux-thumbnailer" %{buildroot}%{_libexecdir}/photonux-thumbnailer
