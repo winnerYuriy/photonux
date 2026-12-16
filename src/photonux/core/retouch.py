@@ -23,7 +23,12 @@
 from __future__ import annotations
 
 import math
+import os
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
@@ -101,8 +106,24 @@ class RetouchOptions:
 
 # --- формули освітлювача й затемнювача ---------------------------------------
 
+def _clamp(a: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    """Те саме, що np.clip, але без його обгортки, яка на малих масивах коштує більше
+    за саме обчислення (тисячі викликів на мазок)."""
+    return np.minimum(np.maximum(a, lo), hi)
+
+
 def _luma(rgb: np.ndarray) -> np.ndarray:
     return 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+
+
+# Найменший і найбільший канал: np.minimum по трьох каналах у кілька разів швидший
+# за rgb.min(axis=-1), який NumPy рахує як згортку по короткій осі з трьох значень
+def _channel_min(rgb: np.ndarray) -> np.ndarray:
+    return np.minimum(np.minimum(rgb[..., 0], rgb[..., 1]), rgb[..., 2])
+
+
+def _channel_max(rgb: np.ndarray) -> np.ndarray:
+    return np.maximum(np.maximum(rgb[..., 0], rgb[..., 1]), rgb[..., 2])
 
 
 def tone_curve(v: np.ndarray, exposure: float, tone_range: str, burn: bool) -> np.ndarray:
@@ -111,7 +132,7 @@ def tone_curve(v: np.ndarray, exposure: float, tone_range: str, burn: bool) -> n
     e = min(max(exposure, 0.0), 1.0)
     m = np.minimum(v, 1.0)
     if tone_range == MIDTONES:
-        weight = np.clip(4 * v * (1 - v), 0.0, 1.0)
+        weight = _clamp(4 * v * (1 - v), 0.0, 1.0)
         power = 1 + e if burn else 1 / (1 + e)
         return v + weight * (m ** power - v)
     if tone_range == SHADOWS:
@@ -121,9 +142,9 @@ def tone_curve(v: np.ndarray, exposure: float, tone_range: str, burn: bool) -> n
 
 def _compress_gamut(rgb: np.ndarray, lum: np.ndarray) -> np.ndarray:
     """Повернути колір у 0..1, зберігши яскравість (наближаючи до сірого), а не обрізати канали."""
-    lum = np.clip(lum, 0.0, 1.0)[..., None]
-    lo = rgb.min(axis=-1, keepdims=True)
-    hi = rgb.max(axis=-1, keepdims=True)
+    lum = _clamp(lum, 0.0, 1.0)[..., None]
+    lo = _channel_min(rgb)[..., None]
+    hi = _channel_max(rgb)[..., None]
     t = np.ones_like(lum)
     with np.errstate(divide="ignore", invalid="ignore"):
         up = np.where((hi > 1) & (hi - lum > 1e-9), (1 - lum) / (hi - lum), 1.0)
@@ -155,9 +176,9 @@ def single_channel_midtones(v: np.ndarray, burn: bool) -> np.ndarray:
     відповідь, виміряна на Photoshop (з Imagine)."""
     inside = (v > 0) & (v < 1)
     if burn:
-        out = v - 0.236 * v * np.power(np.clip(1 - v, 0.0, 1.0), 1.15)
+        out = v - 0.236 * v * np.power(_clamp(1 - v, 0.0, 1.0), 1.15)
     else:
-        out = v + 0.094 * np.power(np.clip(v, 0.0, 1.0), 0.2) * (1 - v)
+        out = v + 0.094 * np.power(_clamp(v, 0.0, 1.0), 0.2) * (1 - v)
     return np.where(inside, out, v)
 
 
@@ -182,8 +203,8 @@ def sponge_rgb(rgb: np.ndarray, coverage: np.ndarray, spacing: float, saturate: 
     відбитка перераховується так, щоб мазок у цілому діяв однаково."""
     rgb = np.asarray(rgb, np.float32)
     out = rgb.copy()
-    lo = rgb.min(axis=-1)
-    hi = rgb.max(axis=-1)
+    lo = _channel_min(rgb)
+    hi = _channel_max(rgb)
     chroma = hi - lo
     active = (coverage > 0) & (chroma > 1e-7)
     if not active.any():
@@ -234,24 +255,28 @@ _GREY_SHIFT = np.array([[0, 0], [32, -6], [66, -7], [96, -5], [105, -4], [128, 0
 
 def sponge_gray(v: np.ndarray, coverage: np.ndarray, saturate: bool) -> np.ndarray:
     """Губка на масці (один канал 0..1), з «Природною насиченістю»."""
-    k = np.clip(coverage, 0.0, 1.0)
+    k = _clamp(coverage, 0.0, 1.0)
     mid = 128.0 / 255.0
     if not saturate:
         out = mid + (v - mid) * (1 - 0.2 * k)
     else:
         delta = np.interp(v * 255.0, _GREY_SHIFT[:, 0], _GREY_SHIFT[:, 1])
-        out = np.clip(v + delta / 255.0 * (k / 0.5), 0.0, 1.0)
+        out = _clamp(v + delta / 255.0 * (k / 0.5), 0.0, 1.0)
     return np.where(k > 0, out, v).astype(np.float32)
 
 
 # --- допоміжне для відбитків -----------------------------------------------------
 
+# Байт → 0..1 через таблицу: ті самі значення, що px.astype(float32) / 255, за один прохід
+_STRAIGHT = np.arange(256, dtype=np.float32) / np.float32(255.0)
+
+
 def _to_straight(px: np.ndarray) -> np.ndarray:
-    return px.astype(np.float32) / 255.0
+    return _STRAIGHT[px]
 
 
 def _to_bytes(px: np.ndarray) -> np.ndarray:
-    return np.clip(np.rint(px * 255.0), 0, 255).astype(np.uint8)
+    return _clamp(np.rint(px * 255.0), 0, 255).astype(np.uint8)
 
 
 def _mix_premultiplied(dst: np.ndarray, src: np.ndarray, k: np.ndarray) -> np.ndarray:
@@ -297,6 +322,58 @@ def _blur_separable(a: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     return np.swapaxes(_convolve_rows(np.swapaxes(rows, 0, 1), kernel), 0, 1)
 
 
+# --- спільне ядро освітлювача, затемнювача й губки -----------------------------
+# Формули поштучні, тож великий відбиток ділиться на смуги рядків і рахується в
+# кількох потоках: NumPy під час обчислень відпускає GIL, а результат той самий.
+# Як у PhotoPictura (pictura-paint/src/tone.rs), смуга — щонайменше кілька десятків рядків
+
+# З якої площі прямокутника відбиток ділиться між потоками (менший рахується
+# одразу: передача в потік коштує більше, ніж він сам). 131 072 — пензель ≈ 360 px;
+# на 4 ядрах менші відбитки в кількох потоках виходили навіть повільніші
+PARALLEL_MIN_PIXELS = 131072
+PARALLEL_MIN_ROWS = 64
+_WORKERS = max(1, min(8, os.cpu_count() or 1))
+_pool: ThreadPoolExecutor | None = None
+
+# Повний ефект освітлювача й затемнювача рахується плитками 128 × 128: кожна плитка,
+# якої торкнувся мазок, — один раз за мазок. Плитки — окремі масиви, а не один
+# на все полотно: великий масив ядро віддає сторінками по 2 МБ, і мазок через
+# увесь знімок 8K займав би всі 800 МБ, а не лише свої плитки
+TILE = 128
+# Скільки пам'яті найбільше займають плитки одного мазка (довгий мазок через увесь
+# знімок 8K інакше тримав би сотні МБ). Найдавніше використані плитки викидаються, а
+# якщо мазок до них повернеться — рахуються знову, з тим самим результатом
+TILE_CACHE_BYTES = 64 * 1024 ** 2
+
+
+def _executor() -> ThreadPoolExecutor:
+    global _pool
+    if _pool is None:
+        _pool = ThreadPoolExecutor(_WORKERS, thread_name_prefix="photonux-retouch")
+    return _pool
+
+
+def _run_parallel(jobs: Sequence[Callable[[], None]]) -> None:
+    if len(jobs) == 1:
+        jobs[0]()
+        return
+    for f in [_executor().submit(job) for job in jobs]:
+        f.result()
+
+
+def _run_bands(rows: int, cols: int, work: Callable[[int, int], None]) -> None:
+    """Викликати work(a, b) для смуг рядків 0..rows; великий відбиток — у кількох потоках."""
+    parts = 1
+    if rows * cols >= PARALLEL_MIN_PIXELS:
+        parts = max(1, min(_WORKERS, rows // PARALLEL_MIN_ROWS))
+    if parts == 1:
+        work(0, rows)
+        return
+    bounds = np.linspace(0, rows, parts + 1).astype(int)
+    _run_parallel([partial(work, int(a), int(b))
+                   for a, b in zip(bounds[:-1], bounds[1:], strict=True)])
+
+
 # --- мазок ---------------------------------------------------------------------
 
 class RetouchStroke(Stroke):
@@ -328,6 +405,17 @@ class RetouchStroke(Stroke):
         if options.sample_all and kind in FOCUS_TOOLS and not gray:
             self.work = np.array(doc.composite(), copy=True)
         self.carry: np.ndarray | None = None   # палець: набрана фарба (перемножена)
+        # Освітлювач і затемнювач: повний ефект для кожного пікселя (від пікселів перед
+        # мазком) рахується один раз і далі лише змішується з дедалі більшим покриттям
+        # (колір перед мазком 0..1, різниця «повний ефект − колір») для кожної плитки
+        self._tiles: OrderedDict[tuple[int, int], tuple[np.ndarray, np.ndarray]] | None = None
+        self._tiles_bytes = 0
+        self._gray_midtones = False
+        if kind in (DODGE, BURN):
+            self._tiles = OrderedDict()
+            self._gray_midtones = (gray and options.tone_range == MIDTONES
+                                   and options.protect_tones
+                                   and abs(options.exposure - 0.5) < 1e-4)
 
     # Пікселі, які відбиток читає і в які пише
     def _target(self) -> np.ndarray:
@@ -358,9 +446,9 @@ class RetouchStroke(Stroke):
                                                              cy - self.last_dab[1])
         self.last_dab = (cx, cy)
         if self.kind in (DODGE, BURN):
-            cov = self.coverage[y0:y1, x0:x1]
-            cov += alpha * (1.0 - cov)
-            self._apply(x0, y0, x1, y1)
+            self._dodge_burn_dab(x0, y0, x1, y1, alpha)
+        elif self.kind == SPONGE:
+            self._sponge_dab(x0, y0, x1, y1, alpha * strength)
         else:
             self._dab_pixels(x0, y0, x1, y1, alpha * strength, cx, cy, size, moved)
         self.first_dab = False
@@ -374,40 +462,101 @@ class RetouchStroke(Stroke):
 
     # --- освітлювач і затемнювач: від пікселів перед мазком ------------------------
 
-    def _apply(self, x0: int, y0: int, x1: int, y1: int) -> None:
-        if self.kind not in (DODGE, BURN):
-            return
+    def _full_effect(self, rgb: np.ndarray) -> np.ndarray:
+        """Повний ефект освітлювача чи затемнювача для кольорів N × 3 (0..1)."""
         o = self.options
         burn = self.kind == BURN
-        orig = self.original[y0:y1, x0:x1]
-        rgb = _to_straight(orig[..., :3])
-        if (self.gray and o.tone_range == MIDTONES and o.protect_tones
-                and abs(o.exposure - 0.5) < 1e-4):
-            target = single_channel_midtones(rgb[..., :1], burn).repeat(3, axis=-1)
-        else:
-            target = dodge_burn(rgb, o.exposure, o.tone_range, burn, o.protect_tones)
-        k = self.coverage[y0:y1, x0:x1][..., None]
-        out = self.layer.pixels[y0:y1, x0:x1]
-        out[..., :3] = _to_bytes(rgb + (target - rgb) * k)
-        out[..., 3] = orig[..., 3]
+        if self._gray_midtones:
+            return single_channel_midtones(rgb[..., :1], burn).repeat(3, axis=-1)
+        return dodge_burn(rgb, o.exposure, o.tone_range, burn, o.protect_tones)
 
-    # --- губка, розмиття, різкість, палець: від поточних пікселів -----------------
+    def _cached(self, x0: int, y0: int, x1: int, y1: int) -> tuple[np.ndarray, np.ndarray]:
+        """Колір перед мазком і різниця до повного ефекту в прямокутнику (з плиток;
+        яких бракує — рахуються зараз)."""
+        tiles = self._tiles if self._tiles is not None else OrderedDict()
+        h, w = self.original.shape[:2]
+        ty0, ty1 = y0 // TILE, (y1 - 1) // TILE + 1
+        tx0, tx1 = x0 // TILE, (x1 - 1) // TILE + 1
+        keys = [(ty, tx) for ty in range(ty0, ty1) for tx in range(tx0, tx1)]
+        missing = [key for key in keys if key not in tiles]
+
+        def make(key: tuple[int, int]) -> None:
+            ya, xa = key[0] * TILE, key[1] * TILE
+            rgb = _to_straight(self.original[ya:min(h, ya + TILE), xa:min(w, xa + TILE), :3])
+            tiles[key] = (rgb, self._full_effect(rgb) - rgb)
+
+        if len(missing) * TILE * TILE >= PARALLEL_MIN_PIXELS:
+            _run_parallel([partial(make, key) for key in missing])
+        else:
+            for key in missing:
+                make(key)
+        for key in missing:
+            self._tiles_bytes += tiles[key][0].nbytes + tiles[key][1].nbytes
+        for key in keys:
+            tiles.move_to_end(key)
+        # Найдавніші плитки — геть, поки не влізе (плитки цього відбитка лишаються)
+        while self._tiles_bytes > TILE_CACHE_BYTES and len(tiles) > len(keys):
+            _, (old_start, old_diff) = tiles.popitem(last=False)
+            self._tiles_bytes -= old_start.nbytes + old_diff.nbytes
+        if len(keys) == 1:   # прямокутник в одній плитці — без копіювання
+            start, diff = tiles[keys[0]]
+            ya, xa = ty0 * TILE, tx0 * TILE
+            return start[y0 - ya:y1 - ya, x0 - xa:x1 - xa], diff[y0 - ya:y1 - ya, x0 - xa:x1 - xa]
+        start = np.empty((y1 - y0, x1 - x0, 3), np.float32)
+        diff = np.empty_like(start)
+        for ty, tx in keys:
+            ya, xa = ty * TILE, tx * TILE
+            ys, ye = max(y0, ya), min(y1, ya + TILE)
+            xs, xe = max(x0, xa), min(x1, xa + TILE)
+            tile_start, tile_diff = tiles[(ty, tx)]
+            start[ys - y0:ye - y0, xs - x0:xe - x0] = tile_start[ys - ya:ye - ya, xs - xa:xe - xa]
+            diff[ys - y0:ye - y0, xs - x0:xe - x0] = tile_diff[ys - ya:ye - ya, xs - xa:xe - xa]
+        return start, diff
+
+    def _dodge_burn_dab(self, x0: int, y0: int, x1: int, y1: int, alpha: np.ndarray) -> None:
+        """Відбиток освітлювача чи затемнювача: покриття мазка росте, а пікселі —
+        це суміш початкових і їхнього (вже порахованого) повного ефекту."""
+        start, diff = self._cached(x0, y0, x1, y1)
+        cov_box = self.coverage[y0:y1, x0:x1]
+
+        def work(a: int, b: int) -> None:
+            cov = cov_box[a:b]
+            cov += alpha[a:b] * (1.0 - cov)
+            # rgb + (повний − rgb)·покриття → байти, як _to_bytes, але без зайвих копій
+            mix = diff[a:b] * cov[..., None]
+            mix += start[a:b]
+            mix *= 255.0
+            np.rint(mix, out=mix)
+            np.minimum(np.maximum(mix, 0, out=mix), 255, out=mix)
+            self.layer.pixels[y0 + a:y0 + b, x0:x1, :3] = mix
+
+        _run_bands(y1 - y0, x1 - x0, work)
+
+    # --- губка: від поточних пікселів ------------------------------------------------
+
+    def _sponge_dab(self, x0: int, y0: int, x1: int, y1: int, cov: np.ndarray) -> None:
+        box = self.layer.pixels[y0:y1, x0:x1]
+
+        def work(a: int, b: int) -> None:
+            # Губка не змінює прозорість: лише колір під пензлем
+            part, k = box[a:b, :, :3], cov[a:b]
+            out = self._sponge(_to_straight(part).reshape(-1, 3), k.reshape(-1))
+            np.copyto(part, _to_bytes(out).reshape(part.shape), where=(k > 0)[..., None])
+
+        _run_bands(y1 - y0, x1 - x0, work)
 
     def _dab_pixels(self, x0, y0, x1, y1, cov, cx, cy, size, moved) -> None:
         target = self._target()
         before = target[y0:y1, x0:x1].copy()
         cur = _to_straight(before)
-        if self.kind == SPONGE:
-            out = self._sponge(cur, cov)
+        k = cov * self.options.strength
+        if self.kind == BLUR:
+            out = self._blur(target, x0, y0, x1, y1, cur, k)
+        elif self.kind == SHARPEN:
+            out = self._sharpen(target, x0, y0, x1, y1, cur, k, size, moved)
         else:
-            k = cov * self.options.strength
-            if self.kind == BLUR:
-                out = self._blur(target, x0, y0, x1, y1, cur, k)
-            elif self.kind == SHARPEN:
-                out = self._sharpen(target, x0, y0, x1, y1, cur, k, size, moved)
-            else:
-                out = self._smudge(target, x0, y0, x1, y1, cur, cov, cx, cy, size)
-            out = self._apply_mode(out, x0, y0, x1, y1)
+            out = self._smudge(target, x0, y0, x1, y1, cur, cov, cx, cy, size)
+        out = self._apply_mode(out, x0, y0, x1, y1)
         touched = cov > 0
         if self.keep_alpha:
             out[..., 3] = cur[..., 3]
@@ -421,20 +570,16 @@ class RetouchStroke(Stroke):
                 layer[touched, 3] = self.original[y0:y1, x0:x1][touched, 3]
 
     def _sponge(self, cur: np.ndarray, cov: np.ndarray) -> np.ndarray:
+        """Губка для кольорів N × 3 (0..1) з покриттям cov (N)."""
         s, o = self.settings, self.options
         saturate = o.sponge_mode == SATURATE
-        out = cur.copy()
         if self.gray and abs(s.flow - 0.5) < 1e-4:
             # Перший відбиток — повністю, наступні — своєю часткою одного проходу
-            kk = cov if self.first_dab else 1 - np.power(1 - np.clip(cov, 0, 1),
+            kk = cov if self.first_dab else 1 - np.power(1 - _clamp(cov, 0, 1),
                                                          min(max(s.spacing, 0.01), 1.0))
             g = sponge_gray(cur[..., 0], kk, saturate)
-            out[..., 0] = out[..., 1] = out[..., 2] = g
-            return out
-        flat = cur[..., :3].reshape(-1, 3)
-        out[..., :3] = sponge_rgb(flat, cov.reshape(-1), s.spacing, saturate,
-                                  o.vibrance).reshape(cur[..., :3].shape)
-        return out
+            return np.repeat(g[:, None], 3, axis=1)
+        return sponge_rgb(cur, cov, s.spacing, saturate, o.vibrance)
 
     def _area(self, target: np.ndarray, x0, y0, x1, y1, halo: int) -> np.ndarray:
         """Пікселі відбитка з полем halo навколо (за межами полотна — повтор краю)."""
@@ -556,6 +701,11 @@ class RetouchStroke(Stroke):
         result = out.copy()
         result[..., :3] = out[..., :3] + (mixed - out[..., :3]) * backdrop[..., 3:4]
         return result
+
+    def finish(self, name: str):
+        command = super().finish(name)
+        self._tiles = None    # звільнити пам'ять
+        return command
 
     @property
     def _work_start(self) -> np.ndarray:

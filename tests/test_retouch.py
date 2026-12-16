@@ -308,3 +308,126 @@ def test_alt_partner_swaps_dodge_burn_and_blur_sharpen():
     assert rt.alt_partner(rt.SHARPEN) == rt.BLUR
     assert rt.alt_partner(rt.SPONGE) == rt.SPONGE
     assert rt.alt_partner(rt.SMUDGE) == rt.SMUDGE
+
+
+# --- спільне ядро освітлювача, затемнювача й губки (швидкість без зміни результату) ---
+
+def _texture_doc(size=160, alpha=None, seed=3):
+    rng = np.random.default_rng(seed)
+    pixels = np.empty((size, size, 4), np.uint8)
+    pixels[..., :3] = rng.integers(0, 256, (size, size, 3), dtype=np.uint8)
+    pixels[..., 3] = 255 if alpha is None else alpha
+    doc = Document("t", size, size)
+    doc.layers.append(Layer("Шар", pixels, is_background=False))
+    doc.active = 0
+    return doc
+
+
+_TEXTURE_PATH = [(30 + 12 * i, 40 + 7 * i) for i in range(9)]
+
+
+def test_channel_min_max_and_clamp_match_numpy():
+    rgb = np.random.default_rng(1).random((50, 7, 3), dtype=np.float32) * 3 - 1
+    assert np.array_equal(rt._channel_min(rgb), rgb.min(axis=-1))
+    assert np.array_equal(rt._channel_max(rgb), rgb.max(axis=-1))
+    assert np.array_equal(rt._clamp(rgb, 0.0, 1.0), np.clip(rgb, 0.0, 1.0))
+    every = np.arange(256, dtype=np.uint8)
+    assert np.array_equal(rt._to_straight(every), every.astype(np.float32) / 255.0)
+
+
+@pytest.mark.parametrize("kind", [rt.DODGE, rt.BURN])
+@pytest.mark.parametrize("tone_range", [rt.SHADOWS, rt.MIDTONES, rt.HIGHLIGHTS])
+@pytest.mark.parametrize("protect", [True, False])
+def test_dodge_burn_stroke_equals_mixing_the_full_effect_by_coverage(kind, tone_range, protect):
+    """Відбиток змінює лише свої пікселі, а повний ефект береться з кешу, — але
+    результат такий самий, як перерахунок усього зображення з покриття мазка."""
+    doc = _texture_doc()
+    options = rt.RetouchOptions(tone_range=tone_range, protect_tones=protect, exposure=0.7)
+    stroke = _stroke(doc, kind, options, BrushSettings(size=45, hardness=0.4),
+                     points=_TEXTURE_PATH)
+    rgb = stroke.original[..., :3].astype(np.float32) / 255.0
+    full = rt.dodge_burn(rgb, 0.7, tone_range, kind == rt.BURN, protect)
+    k = stroke.coverage[..., None]
+    expected = np.clip(np.rint((rgb + (full - rgb) * k) * 255.0), 0, 255).astype(np.uint8)
+    px = doc.layers[0].pixels
+    assert np.array_equal(px[..., :3], expected)
+    assert np.array_equal(px[..., 3], stroke.original[..., 3])
+
+
+def _parallel(monkeypatch, on: bool):
+    monkeypatch.setattr(rt, "_pool", None)
+    monkeypatch.setattr(rt, "_WORKERS", 4 if on else 1)
+    monkeypatch.setattr(rt, "PARALLEL_MIN_PIXELS", 1 if on else 10 ** 9)
+    monkeypatch.setattr(rt, "PARALLEL_MIN_ROWS", 1 if on else 10 ** 9)
+
+
+@pytest.mark.parametrize("kind", [rt.DODGE, rt.BURN, rt.SPONGE])
+def test_toning_in_threads_gives_the_same_pixels(monkeypatch, kind):
+    results = []
+    for on in (False, True):
+        _parallel(monkeypatch, on)
+        doc = _texture_doc(alpha=200)
+        _stroke(doc, kind, rt.RetouchOptions(sponge_mode=rt.SATURATE),
+                BrushSettings(size=90, hardness=0.3, flow=0.6), points=_TEXTURE_PATH)
+        results.append(doc.layers[0].pixels.copy())
+    assert np.array_equal(results[0], results[1])
+    assert rt._pool is not None   # другий прохід справді йшов у потоках
+
+
+def test_full_effect_is_computed_once_per_tile(monkeypatch):
+    """Відбитки на тому самому місці не рахують повний ефект знову."""
+    computed = []
+    original = rt.RetouchStroke._full_effect
+
+    def spy(self, rgb):
+        computed.append(rgb.shape[0] * rgb.shape[1])
+        return original(self, rgb)
+
+    monkeypatch.setattr(rt.RetouchStroke, "_full_effect", spy)
+    doc = _doc()
+    stroke = _stroke(doc, rt.DODGE, points=[(32, 32)] * 10)
+    assert stroke._count == 10
+    assert sum(computed) == 64 * 64   # одна плитка, один раз
+    assert doc.layers[0].pixels[32, 32, 0] > 128
+
+
+def test_sponge_touches_only_the_brush_and_keeps_alpha():
+    rng = np.random.default_rng(4)
+    alpha = rng.integers(0, 256, (160, 160), dtype=np.uint8)
+    doc = _texture_doc(alpha=alpha)
+    before = doc.layers[0].pixels.copy()
+    stroke = rt.RetouchStroke(doc, 0, BrushSettings(size=45, hardness=0.4, flow=0.5),
+                              rt.SPONGE, rt.RetouchOptions())
+    covered = np.zeros((160, 160), bool)
+    for x, y in _TEXTURE_PATH:
+        stroke.dab_to(x, y)
+    for x, y in _TEXTURE_PATH:   # де пензель не міг дістати: далі за радіус від кожної точки
+        yy, xx = np.ogrid[:160, :160]
+        covered |= (xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2 < (45 / 2 + 1) ** 2
+    px = doc.layers[0].pixels
+    assert np.array_equal(px[..., 3], before[..., 3])
+    assert np.array_equal(px[~covered], before[~covered])
+    assert not np.array_equal(px[covered], before[covered])
+
+
+def test_finish_frees_the_stroke_caches():
+    doc = _doc()
+    stroke = _stroke(doc, rt.BURN)
+    assert stroke.finish("Burn Tool") is not None
+    assert stroke._tiles is None
+
+
+def test_tile_cache_stays_within_its_limit_and_gives_the_same_pixels(monkeypatch):
+    """Викинуті плитки рахуються знову, тож обмеження пам'яті не змінює результат."""
+    results = []
+    for limit in (10 ** 9, 1):
+        monkeypatch.setattr(rt, "TILE_CACHE_BYTES", limit)
+        monkeypatch.setattr(rt, "TILE", 32)
+        doc = _texture_doc()
+        stroke = _stroke(doc, rt.DODGE, brush=BrushSettings(size=45, hardness=0.4),
+                         points=_TEXTURE_PATH + _TEXTURE_PATH[::-1])
+        results.append(doc.layers[0].pixels.copy())
+        if limit == 1:
+            # Лишаються тільки плитки останнього відбитка (45 px — не більше 3 × 3)
+            assert len(stroke._tiles) <= 9
+    assert np.array_equal(results[0], results[1])
