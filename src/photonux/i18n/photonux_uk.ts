@@ -6508,11 +6508,6 @@ Save anyway?</source>
         <translation>Деякі режими накладання поки не підтримуються, тож показуються як «Звичайний».</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="59"/>
-        <source>Pixels outside the canvas were cropped.</source>
-        <translation>Пікселі за межами полотна обрізано.</translation>
-    </message>
-    <message>
         <location filename="../io/psd.py" line="60"/>
         <source>The image was converted to 8-bit RGB.</source>
         <translation>Зображення перетворено в RGB 8 біт.</translation>

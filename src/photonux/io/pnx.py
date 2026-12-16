@@ -8,6 +8,11 @@
     група шарів (версія 4) — без файлу пікселів, поле "group": true; у кожного шару
                     "depth" (вкладеність), "clipped" (обтравлювальна маска), "color";
                     у групи — "expanded" (розгорнута в палітрі)
+    outside/0.png   — пікселі шару 0 за межами полотна (версія 6), лише якщо вони є;
+                    поле "outside": {"file", "x", "y"} — де в документі лівий верхній
+                    кут картинки (x ≤ 0, y ≤ 0; картинка охоплює полотно, ділянка
+                    полотна в ній порожня). Для маски — "outside" у полі "mask"
+                    (mask_outside/0.png, за полотном — значення маски за межами)
     exif.bin        — метадані фото (якщо є)
     Thumbnails/thumbnail.png — ескіз зведеного зображення до 256 пікселів по більшій
                     стороні (як в OpenRaster), щоб файлові менеджери могли його
@@ -34,6 +39,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from photonux.core import outside as offcanvas
 from photonux.core.document import Document
 from photonux.io import limits
 from photonux.io.atomic import atomic_write
@@ -46,9 +52,10 @@ from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
 from photonux.core.layer_style import LayerStyle
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 5  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
+FORMAT_VERSION = 6  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
 # 4 — групи шарів, обтравлювальні маски й колір шару (етап 10),
-# 5 — стилі шару, «Заливка» і глобальне освітлення (етап 11)
+# 5 — стилі шару, «Заливка» і глобальне освітлення (етап 11),
+# 6 — пікселі шару й маски за межами полотна
 EXTENSION = ".pnx"
 
 # Найбільший document.json: опис навіть тисяч шарів зі стилями займає кілька мегабайтів
@@ -123,6 +130,11 @@ def save(doc: Document, path: Path, thumbnail: bool = True) -> None:
                 Image.fromarray(layer.mask, "L").save(buf, "PNG", compress_level=1)
                 z.writestr(mask_name, buf.getvalue())
                 info["mask"] = {"file": mask_name, **layer.mask_props()}
+                if layer.mask_outside is not None:
+                    info["mask"]["outside"] = _write_outside(
+                        z, f"mask_outside/{i}.png", layer.mask_outside, "L")
+            if layer.has_pixels and layer.outside is not None:
+                info["outside"] = _write_outside(z, f"outside/{i}.png", layer.outside, "RGBA")
             meta["layers"].append(info)
         if doc.exif:
             z.writestr("exif.bin", doc.exif)
@@ -216,6 +228,11 @@ def load(path: Path) -> Document:
                     for key in MASK_PROPS:
                         if key in mask_info:
                             setattr(layer, key, types[key](mask_info[key]))
+                    if mask_info.get("outside"):   # версія 6
+                        layer.mask_outside = _read_outside(z, mask_info["outside"], width,
+                                                           height, "L", layer.mask_default)
+                if info.get("outside") and layer.has_pixels:   # версія 6
+                    layer.outside = _read_outside(z, info["outside"], width, height, "RGBA")
                 doc.layers.append(layer)
             if not is_valid(doc.layers):
                 raise FormatError("Файл пошкоджено: неправильна будова груп шарів")
@@ -257,6 +274,33 @@ def _read_guides(items) -> list[Guide]:
         if math.isfinite(position):
             guides.append(Guide(orientation, position))
     return guides
+
+
+def _write_outside(z: zipfile.ZipFile, name: str, outside, mode: str) -> dict:
+    """Записати пікселі за межами полотна; повертає поле для document.json."""
+    buf = io.BytesIO()
+    Image.fromarray(outside.decoded(), mode).save(buf, "PNG", compress_level=1)
+    z.writestr(name, buf.getvalue())
+    return {"file": name, "x": outside.x, "y": outside.y}
+
+
+def _read_outside(z: zipfile.ZipFile, info, width: int, height: int, mode: str,
+                  fill: int = 0):
+    """Прочитати пікселі за межами полотна (див. _write_outside)."""
+    if not isinstance(info, dict):
+        raise FormatError("Файл пошкоджено: неправильне поле outside")
+    x, y = int(info["x"]), int(info["y"])
+    channels = 4 if mode == "RGBA" else 1
+    # Розмір наперед невідомий (шар можна відсунути як завгодно далеко), тож
+    # обмеження — найбільше зображення, яке Photonux узагалі відкриває
+    data = _read(z, info["file"], channels * limits.MAX_PIXELS + 2**20)
+    with Image.open(io.BytesIO(data)) as img:
+        w, h = img.size
+        if x > 0 or y > 0 or x + w < width or y + h < height:
+            raise FormatError("Файл пошкоджено: пікселі за полотном не охоплюють його")
+        limits.check_size(w, h, layers=1)
+        arr = np.asarray(img.convert(mode)).copy()
+    return offcanvas.split(arr, x, y, width, height, fill)[1]
 
 
 def _read(z: zipfile.ZipFile, name: str, limit: int) -> bytes:

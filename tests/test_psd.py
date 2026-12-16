@@ -130,13 +130,16 @@ def test_fill_opacity_kept_separately(tmp_path):
     assert doc.layers[1].fill_opacity == pytest.approx(51 / 255)
 
 
-def test_pixels_outside_canvas_cropped(tmp_path):
+def test_pixels_outside_canvas_kept(tmp_path):
     psd = PSDImage.new("RGBA", (10, 10))
     add(psd, rgba(6, 6, (255, 0, 0, 255)), "a", left=-2, top=7)
     doc = open_file(save(psd, tmp_path))
-    pixels = doc.layers[0].pixels
+    layer = doc.layers[0]
+    pixels = layer.pixels
     assert pixels[7:, :4, 3].all() and not pixels[:7, :, 3].any()
-    assert psdio.NOTE_OUTSIDE in doc.import_notes
+    # Як у CS5: те, що за полотном, не обрізається, а лишається в шарі
+    assert layer.outside is not None and layer.outside.rect[:2] == (-2, 0)
+    assert doc.import_notes == []
 
 
 def test_path_and_default_resolution(tmp_path):
@@ -199,17 +202,16 @@ def test_open_extensions():
 
 def test_open_in_window_shows_notes(window, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
-    psd = PSDImage.new("RGBA", (8, 8))
-    add(psd, rgba(4, 4, (0, 255, 0, 255)), "Шар", left=6, top=6)   # частково поза полотном
+    psd = PSDImage.frompil(Image.new("L", (8, 8), 128))   # не RGB — буде повідомлення
     path = save(psd, tmp_path)
     shown = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: shown.append(args[2]))
     window.open_path(path)
     canvas = window.current_canvas()
-    assert canvas.document.layers[0].name == "Шар"
+    assert len(canvas.document.layers) == 1
     assert canvas.history.names() == ["Відкрити"]
     assert len(shown) == 1 and "t.psd" in shown[0]
-    assert "• Пікселі за межами полотна обрізано." in shown[0]
+    assert "• Зображення перетворено в RGB 8 біт." in shown[0]
 
 
 def test_open_plain_psd_no_notes(window, tmp_path, monkeypatch):

@@ -4,6 +4,10 @@
 частина разом із виділенням: масштаб, поворот, пересування. Рамка
 описується центром, масштабами по осях (від'ємний — віддзеркалення)
 і кутом повороту. Підсумок рахується бікубічно (Pillow).
+
+Те, що після трансформування опинилося за краєм полотна, зберігається
+(core.outside), а трансформування всього шару бере й пікселі, що вже
+були за полотном, — як у CS5.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ import math
 import numpy as np
 from PIL import Image
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import PatchCommand
 from photonux.core.move import MoveCommand, Mover, over_uint8
@@ -152,15 +157,20 @@ class Transformer:
         self.mover = Mover(doc, index, selection, background_color)  # дірка й плаваюча частина
         layer = doc.layers[index]
         if selection is None:
-            alpha = layer.pixels[..., 3]
-            ys, xs = np.nonzero(alpha)
-            if len(xs) == 0:
+            # Увесь шар разом із пікселями за полотном
+            arr, ax, ay = self.mover.full, self.mover.fx, self.mover.fy
+            alpha = arr[..., 3]
+            rows = np.flatnonzero(alpha.any(axis=1))
+            if rows.size == 0:
                 x0 = y0 = 0
                 w, h = doc.width, doc.height
+                self.floating = np.zeros((h, w, 4), np.uint8)
             else:
-                x0, y0 = int(xs.min()), int(ys.min())
-                w, h = int(xs.max()) - x0 + 1, int(ys.max()) - y0 + 1
-            self.floating = layer.pixels[y0:y0 + h, x0:x0 + w].copy()
+                cols = np.flatnonzero(alpha[rows[0]:rows[-1] + 1].any(axis=0))
+                top, left = int(rows[0]), int(cols[0])
+                h, w = int(rows[-1]) + 1 - top, int(cols[-1]) + 1 - left
+                self.floating = arr[top:top + h, left:left + w].copy()
+                x0, y0 = left + ax, top + ay
             self.base = np.zeros_like(layer.pixels)
             layer.pixels[...] = 0
             layer.touch()
@@ -174,12 +184,14 @@ class Transformer:
     def cancel(self) -> None:
         self.mover.cancel()
 
-    def _target_bounds(self, width: int, height: int) -> tuple[int, int, int, int]:
+    def _target_bounds(self, width: int, height: int,
+                       margin: int = 0) -> tuple[int, int, int, int]:
+        """Прямокутник нової рамки, обмежений полотном і полем margin навколо нього."""
         corners = np.array(list(self.box.handles().values()))
-        x0 = max(0, int(np.floor(corners[:, 0].min())) - 2)
-        y0 = max(0, int(np.floor(corners[:, 1].min())) - 2)
-        x1 = min(width, int(np.ceil(corners[:, 0].max())) + 2)
-        y1 = min(height, int(np.ceil(corners[:, 1].max())) + 2)
+        x0 = max(-margin, int(np.floor(corners[:, 0].min())) - 2)
+        y0 = max(-margin, int(np.floor(corners[:, 1].min())) - 2)
+        x1 = min(width + margin, int(np.ceil(corners[:, 0].max())) + 2)
+        y1 = min(height + margin, int(np.ceil(corners[:, 1].max())) + 2)
         return x0, y0, x1, y1
 
     def finish(self, name: str = TRANSFORM_NAME) -> MoveCommand | None:
@@ -188,13 +200,45 @@ class Transformer:
         if self.box.is_identity():
             self.cancel()
             return None
-        # Рахуємо лише в межах нової рамки (кути після перетворення)
-        x0, y0, x1, y1 = self._target_bounds(doc.width, doc.height)
+        width, height = doc.width, doc.height
+        keep = self.mover.keeps_outside
+        # Рахуємо лише в межах нової рамки (кути після перетворення). За полотном —
+        # не далі, ніж на його розмір з кожного боку (щоб величезне збільшення
+        # не забрало всю пам'ять)
+        margin = max(width, height) if keep else 0
+        x0, y0, x1, y1 = self._target_bounds(width, height, margin)
+        extra = None
         if x1 > x0 and y1 > y0:
             shift = np.array([[1, 0, -x0], [0, 1, -y0], [0, 0, 1]], float)
             moved = warp(self.floating, self.origin, shift @ self.box.matrix(), x1 - x0, y1 - y0)
-            over_uint8(layer.pixels[y0:y1, x0:x1], moved)
+            outside_after = self.mover.outside_before
+            if keep and self.selection is None:
+                # Увесь шар: що за полотном — лише з нової рамки
+                inner, outside_after = offcanvas.split(moved, x0, y0, width, height)
+                layer.pixels[...] = inner
+            else:
+                cx0, cy0 = max(x0, 0), max(y0, 0)
+                cx1, cy1 = min(x1, width), min(y1, height)
+                if cx1 > cx0 and cy1 > cy0:
+                    over_uint8(layer.pixels[cy0:cy1, cx0:cx1],
+                               moved[cy0 - y0:cy1 - y0, cx0 - x0:cx1 - x0])
+                if keep and (x0 < 0 or y0 < 0 or x1 > width or y1 > height):
+                    arr, ax, ay = offcanvas.full(layer.pixels, layer.outside, 0,
+                                           (x0, y0, x1 - x0, y1 - y0))
+                    over_uint8(arr[y0 - ay:y1 - ay, x0 - ax:x1 - ax], moved)
+                    offcanvas.paste(arr, layer.pixels, -ax, -ay)   # полотно вже готове
+                    _, outside_after = offcanvas.split(arr, ax, ay, width, height)
+            if outside_after is not self.mover.outside_before:
+                layer.outside = outside_after
+                extra = offcanvas.OutsideCommand(self.index, self.mover.outside_before,
+                                           outside_after)
+        elif keep and self.selection is None and self.mover.outside_before is not None:
+            # Рамка зовсім за межами поля — шар порожній
+            layer.outside = None
+            extra = offcanvas.OutsideCommand(self.index, self.mover.outside_before, None)
         layer.touch()
+        x0, y0 = max(x0, 0), max(y0, 0)
+        x1, y1 = min(x1, width), min(y1, height)
         new_selection = None
         if self.selection is not None:
             sx, sy, sw, sh = self.selection.bounds()
@@ -203,10 +247,11 @@ class Transformer:
             m[..., :3] = 255
             m[..., 3] = np.clip(np.rint(mask * 255.0), 0, 255).astype(np.uint8)
             if x1 > x0 and y1 > y0:
+                shift = np.array([[1, 0, -x0], [0, 1, -y0], [0, 0, 1]], float)
                 warped = warp(m, (sx, sy), shift @ self.box.matrix(), x1 - x0, y1 - y0)[..., 3]
                 new_selection = Selection._finish(x0, y0, warped, doc.width, doc.height)
         patch = PatchCommand(name, self.index, 0, 0, self.mover.original, layer.pixels.copy())
-        return MoveCommand(patch, self.selection, new_selection)
+        return MoveCommand(patch, self.selection, new_selection, [extra])
 
 
 def can_transform(doc, index: int, selection) -> str | None:
