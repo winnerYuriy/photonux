@@ -72,7 +72,7 @@ def test_median_removes_single_dot_and_keeps_edges():
     assert (out[:, 16:] == 200).all() and (out[:, :14] == 100).all()
 
 
-def test_median_large_radius_uses_samples():
+def test_median_large_radius_removes_spot():
     gray = np.full((300, 300), 50, np.uint8)
     gray[100:103, 100:103] = 255
     out = fl.apply_filter(fl.MEDIAN, gray, {"radius": 40})

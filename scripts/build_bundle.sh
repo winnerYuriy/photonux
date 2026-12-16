@@ -17,6 +17,8 @@ fi
 # scripts/update_requirements.sh або Dependabot), потім сам Photonux без залежностей
 "$VENV/bin/pip" install -q --require-hashes -r requirements/build.txt
 "$VENV/bin/pip" install -q --no-deps --no-build-isolation .
+# PyInstaller бере Photonux із src/, тож модулі на C збираються й там (потрібен gcc)
+"$VENV/bin/python" -c "from setuptools import setup; setup()" -q build_ext --inplace
 
 VERSION=$("$VENV/bin/python" -c "from photonux import __version__; print(__version__)")
 echo "Збираю теку Photonux $VERSION"
@@ -27,3 +29,8 @@ rm -rf "$BUILD/dist" "$BUILD/work"
   --distpath "$BUILD/dist" --workpath "$BUILD/work" \
   packaging/photonux.spec
 echo "$VERSION" > "$BUILD/dist/VERSION"
+# Без модуля медіана працювала б, але в рази повільніше: такої теки не випускаємо
+if ! find "$BUILD/dist/photonux" -name '_median*.so' | grep -q .; then
+  echo "У теці немає photonux/core/_median*.so (модуль медіани на C)" >&2
+  exit 1
+fi

@@ -22,7 +22,8 @@ a = Analysis(
         # Тексти ліцензій вкладених бібліотек (Qt/PySide6 — LGPL-3.0, NumPy, Pillow…) → licenses/
         *license_datas(),
     ],
-    hiddenimports=["PySide6.QtSvg"],
+    # _median — модуль на C (медіана), імпортується в try, тож назвемо його явно
+    hiddenimports=["PySide6.QtSvg", "photonux.core._median"],
     # Не тягнемо те, що Photonux не використовує (менший розмір)
     excludes=["tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.QtWebEngineCore", "PySide6.QtMultimedia", "PySide6.Qt3DCore",
