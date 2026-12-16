@@ -1,4 +1,4 @@
-"""Вікно «Установки» (Редагування → Установки, Ctrl+K), як у CS5.
+"""Вікно «Налаштування» (Редагування → Налаштування, Ctrl+K), як у CS5.
 
 Ліворуч — список розділів, посередині — сторінка вибраного розділу,
 праворуч — «Гаразд», «Скасувати», «Назад», «Далі». Зміни записуються
@@ -7,28 +7,119 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtPrintSupport import QPrinterInfo
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
-    QListWidget, QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
+    QListWidget, QPushButton, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from photonux.core import preferences as pf
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import print_layout as pl
 from photonux.core import resize as rs
 from photonux.ui import app_preferences
+from photonux.ui.decimal_spin import DecimalSpinBox
 from photonux.ui.image_size_dialog import unit_combo
 
-# Розділи в порядку списку (ключ використовують пункти меню «Установки»)
+# Розділи в порядку списку (ключ використовують пункти меню «Налаштування»)
 GENERAL = "general"
 FILE_HANDLING = "file_handling"
 PERFORMANCE = "performance"
+UNITS = "units"
+GUIDES = "guides"
 PRINT = "print"
-SECTIONS = (GENERAL, FILE_HANDLING, PERFORMANCE, PRINT)
+SECTIONS = (GENERAL, FILE_HANDLING, PERFORMANCE, UNITS, GUIDES, PRINT)
+
+# Пункт «Власний…» у списках кольорів напрямних і сітки
+CUSTOM = "custom"
+# Назви кольорів CS5 (ключі — як у core/preferences.COLOR_PRESETS)
+COLOR_NAMES = {
+    "light_blue": QT_TRANSLATE_NOOP("PreferencesDialog", "Light Blue"),
+    "light_red": QT_TRANSLATE_NOOP("PreferencesDialog", "Light Red"),
+    "green": QT_TRANSLATE_NOOP("PreferencesDialog", "Green"),
+    "medium_blue": QT_TRANSLATE_NOOP("PreferencesDialog", "Medium Blue"),
+    "yellow": QT_TRANSLATE_NOOP("PreferencesDialog", "Yellow"),
+    "magenta": QT_TRANSLATE_NOOP("PreferencesDialog", "Magenta"),
+    "cyan": QT_TRANSLATE_NOOP("PreferencesDialog", "Cyan"),
+    "light_gray": QT_TRANSLATE_NOOP("PreferencesDialog", "Light Gray"),
+    "black": QT_TRANSLATE_NOOP("PreferencesDialog", "Black"),
+}
+
+
+def _tr(text: str) -> str:
+    return QApplication.translate("PreferencesDialog", text)
+
+
+def _swatch_icon(color: str, size: int = 14) -> QIcon:
+    pixmap = QPixmap(size, size)
+    pixmap.fill(QColor(color))
+    return QIcon(pixmap)
+
+
+class ColorChoice(QWidget):
+    """Колір напрямних чи сітки, як у CS5: список кольорів із «Власним…»
+    і квадратик праворуч (клік по ньому — вибір довільного кольору)."""
+
+    def __init__(self, name: str, color: str, title: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName(name)
+        self.title = title
+        self._color = color
+        self.combo = QComboBox(self)
+        self.combo.setObjectName(f"{name}_combo")
+        for key, value in pf.COLOR_PRESETS.items():
+            self.combo.addItem(_swatch_icon(value), _tr(COLOR_NAMES[key]), key)
+        self.combo.addItem(_tr("Custom..."), CUSTOM)
+        self.swatch = QToolButton(self)
+        self.swatch.setObjectName(f"{name}_swatch")
+        self.swatch.setIconSize(QSize(18, 18))
+        self.swatch.setAutoRaise(True)
+        self.swatch.setToolTip(_tr("Choose a custom color"))
+        self.swatch.clicked.connect(self._pick)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.combo, 1)
+        layout.addWidget(self.swatch)
+        self._show()
+        self.combo.currentIndexChanged.connect(lambda _i: self._chosen())
+
+    def color(self) -> str:
+        return self._color
+
+    def _show(self) -> None:
+        key = pf.preset_of(self._color) or CUSTOM
+        self.combo.blockSignals(True)
+        self.combo.setCurrentIndex(self.combo.findData(key))
+        self.combo.blockSignals(False)
+        self.swatch.setIcon(_swatch_icon(self._color, 18))
+
+    def _chosen(self) -> None:
+        key = self.combo.currentData()
+        if key == CUSTOM:
+            if pf.preset_of(self._color) is not None:
+                self._pick()     # з готового кольору на «Власний…» — одразу вибір
+            return
+        self._color = pf.COLOR_PRESETS[key]
+        self._show()
+
+    def _pick(self) -> None:
+        rgb = QColor(self._color).getRgb()[:3]
+        picked = self.ask_color(rgb, self.title)
+        if picked is not None:
+            self._color = QColor(*picked).name()
+        self._show()
+
+    def ask_color(self, rgb: tuple[int, int, int], title: str):
+        """Вікно вибору кольору Photonux; None — «Скасувати»."""
+        from photonux.ui.color_picker import ColorPickerDialog
+        dialog = ColorPickerDialog(rgb, title, self)
+        return dialog.color() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
 
 class PreferencesDialog(QDialog):
-    """Установки. Після «Гаразд» вибране повертає preferences()."""
+    """Налаштування. Після «Гаразд» вибране повертає preferences()."""
 
     def __init__(self, prefs: pf.Preferences, section: str = GENERAL,
                  parent: QWidget | None = None) -> None:
@@ -39,12 +130,15 @@ class PreferencesDialog(QDialog):
 
         self.list = QListWidget(self)
         self.list.setObjectName("sections")
-        self.list.setFixedWidth(170)
+        self.list.setFixedWidth(215)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.pages = QStackedWidget(self)
         titles = {GENERAL: self.tr("General"), FILE_HANDLING: self.tr("File Handling"),
-                  PERFORMANCE: self.tr("Performance"), PRINT: self.tr("Print & Preview")}
+                  PERFORMANCE: self.tr("Performance"), UNITS: self.tr("Units & Rulers"),
+                  GUIDES: self.tr("Guides, Grid & Slices"), PRINT: self.tr("Print & Preview")}
         builders = {GENERAL: self._general_page, FILE_HANDLING: self._file_page,
-                    PERFORMANCE: self._performance_page, PRINT: self._print_page}
+                    PERFORMANCE: self._performance_page, UNITS: self._units_page,
+                    GUIDES: self._guides_page, PRINT: self._print_page}
         for key in SECTIONS:
             self.list.addItem(titles[key])
             self.pages.addWidget(builders[key]())
@@ -71,7 +165,7 @@ class PreferencesDialog(QDialog):
         layout.addWidget(self.list)
         layout.addWidget(self.pages, 1)
         layout.addLayout(side)
-        self.setMinimumSize(800, 420)
+        self.setMinimumSize(850, 420)
 
         self.show_section(section)
 
@@ -200,6 +294,77 @@ class PreferencesDialog(QDialog):
         grid.addWidget(note, 1, 0, 1, 3)
         return self._page(group)
 
+    def _units_page(self) -> QWidget:
+        p = self._prefs
+        self.ruler_units = unit_combo(self, list(pf.RULER_UNITS), "ruler_units")
+        self.ruler_units.setCurrentIndex(max(0, self.ruler_units.findData(p.ruler_units)))
+        group = QGroupBox(self.tr("Units"), self)
+        grid = QGridLayout(group)
+        grid.addWidget(QLabel(self.tr("Rulers:"), self), 0, 0)
+        grid.addWidget(self.ruler_units, 0, 1)
+        grid.setColumnStretch(2, 1)
+        note = QLabel(self.tr("Rulers start at the top left corner of the document. "
+                              "View > Rulers (Ctrl+R) shows them."), self)
+        note.setWordWrap(True)
+        note.setEnabled(False)
+        grid.addWidget(note, 1, 0, 1, 3)
+        return self._page(group)
+
+    def _style_combo(self, name: str, styles, current: str) -> QComboBox:
+        texts = {"lines": self.tr("Lines"), "dashed": self.tr("Dashed Lines"),
+                 "dots": self.tr("Dots")}
+        return self._combo(name, [(key, texts[key]) for key in styles], current)
+
+    @staticmethod
+    def _align(grid: QGridLayout) -> None:
+        """Однакові стовпці підписів і полів у групах «Напрямні» та «Сітка»."""
+        grid.setColumnMinimumWidth(0, 170)
+        grid.setColumnMinimumWidth(1, 260)
+        grid.setColumnStretch(2, 1)
+
+    def _guides_page(self) -> QWidget:
+        p = self._prefs
+        self.guide_color = ColorChoice("guide_color", p.guide_color,
+                                       self.tr("Select guide color:"), self)
+        self.guide_style = self._style_combo("guide_style", pf.GUIDE_STYLES, p.guide_style)
+        guides = QGroupBox(self.tr("Guides"), self)
+        grid = QGridLayout(guides)
+        grid.addWidget(QLabel(self.tr("Color:"), self), 0, 0)
+        grid.addWidget(self.guide_color, 0, 1)
+        grid.addWidget(QLabel(self.tr("Style:"), self), 1, 0)
+        grid.addWidget(self.guide_style, 1, 1)
+        self._align(grid)
+
+        self.grid_color = ColorChoice("grid_color", p.grid_color,
+                                      self.tr("Select grid color:"), self)
+        self.grid_style = self._style_combo("grid_style", pf.GRID_STYLES, p.grid_style)
+        self.grid_every = DecimalSpinBox(self)
+        self.grid_every.setObjectName("grid_every")
+        self.grid_every.setDecimals(2)
+        self.grid_every.setRange(*pf.GRID_EVERY_RANGE)
+        self.grid_every.setValue(p.grid_every)
+        self.grid_units = unit_combo(self, list(pf.GRID_UNITS), "grid_units")
+        self.grid_units.setCurrentIndex(max(0, self.grid_units.findData(p.grid_units)))
+        self.grid_subdivisions = self._spin("grid_subdivisions", pf.GRID_SUBDIVISIONS_RANGE,
+                                            p.grid_subdivisions)
+        every = QWidget(self)
+        row = QHBoxLayout(every)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.grid_every, 1)
+        row.addWidget(self.grid_units, 1)
+        grid_group = QGroupBox(self.tr("Grid"), self)
+        grid = QGridLayout(grid_group)
+        grid.addWidget(QLabel(self.tr("Color:"), self), 0, 0)
+        grid.addWidget(self.grid_color, 0, 1)
+        grid.addWidget(QLabel(self.tr("Style:"), self), 1, 0)
+        grid.addWidget(self.grid_style, 1, 1)
+        grid.addWidget(QLabel(self.tr("Gridline Every:"), self), 2, 0)
+        grid.addWidget(every, 2, 1)
+        grid.addWidget(QLabel(self.tr("Subdivisions:"), self), 3, 0)
+        grid.addWidget(self.grid_subdivisions, 3, 1, Qt.AlignmentFlag.AlignLeft)
+        self._align(grid)
+        return self._page(guides, grid_group)
+
     def _print_page(self) -> QWidget:
         p = self._prefs
         printers = [("", self.tr("System Default Printer"))]
@@ -250,7 +415,7 @@ class PreferencesDialog(QDialog):
     # --- результат -------------------------------------------------------------
 
     def preferences(self) -> pf.Preferences:
-        """Установки з полів вікна."""
+        """Налаштування з полів вікна."""
         return pf.Preferences(
             interpolation=self.interpolation.currentData(),
             shift_tool_switch=self.shift_tool_switch.isChecked(),
@@ -267,23 +432,32 @@ class PreferencesDialog(QDialog):
             print_fit_media=self.print_fit_media.isChecked(),
             print_bounding_box=self.print_bounding_box.isChecked(),
             preview=self.preview.isChecked(),
+            ruler_units=self.ruler_units.currentData(),
+            guide_color=self.guide_color.color(),
+            guide_style=self.guide_style.currentData(),
+            grid_color=self.grid_color.color(),
+            grid_style=self.grid_style.currentData(),
+            grid_every=self.grid_every.value(),
+            grid_units=self.grid_units.currentData(),
+            grid_subdivisions=self.grid_subdivisions.value(),
         ).normalized()
 
 
 def apply_to_window(window, prefs: pf.Preferences) -> None:
-    """Застосувати установки до вже відкритого вікна й документів.
+    """Застосувати налаштування до вже відкритого вікна й документів.
 
     Решта (список останніх файлів, інтерполяція, друк, «Перегляд», коліщатко)
-    читається з установок у момент дії, тож діє й так."""
+    читається з налаштувань у момент дії, тож діє й так."""
     window.autosaver.apply_settings()
     window.toolbox.shift_switch = prefs.shift_tool_switch
     for i in range(window.tabs.count()):
         # Зайві старі кроки відкинуться з наступною дією, як у CS5
         window.tabs.widget(i).history.limit = prefs.history_states
+    window.reload_overlays()   # одиниці лінійок, кольори напрямних і сітки
 
 
 def show_preferences(window, section: str = GENERAL) -> bool:
-    """Показати «Установки»; True, якщо їх змінено («Гаразд»)."""
+    """Показати «Налаштування»; True, якщо їх змінено («Гаразд»)."""
     dialog = PreferencesDialog(app_preferences.stored(), section, window)
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return False

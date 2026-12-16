@@ -37,7 +37,7 @@ from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printe
 
 
 def recent_limit() -> int:
-    """Скільки останніх файлів пам'ятати (Установки → Обробка файлів)."""
+    """Скільки останніх файлів пам'ятати (Налаштування → Обробка файлів)."""
     return app_preferences.stored().recent_files
 
 

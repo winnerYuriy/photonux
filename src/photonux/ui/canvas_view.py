@@ -19,6 +19,7 @@ from photonux.core.render import TILE, TileRenderer, level_for_zoom
 from photonux.core.selection import outline_segments
 from photonux.ui import app_preferences, cursors, theme
 from photonux.ui.cursor_rules import Cursor, CursorPrefs, CursorState, resolve
+from photonux.ui.guides_overlay import GuidesOverlay
 
 # Скільки «порожнього місця» навколо документа можна прокрутити (у частках розміру)
 PASTEBOARD_MARGIN = 1.0
@@ -123,7 +124,7 @@ class CanvasView(QGraphicsView):
         self._hover_doc: QPointF | None = None   # де курсор (для форми курсора)
         self._pressed = False
         self._hand_pressed = False
-        # Курсори: налаштування як «Установки → Курсори» CS5
+        # Курсори: налаштування як «Налаштування → Курсори» CS5
         self.cursor_prefs = CursorPrefs()
         self.cursor_spec = Cursor("arrow")
         self._cursor_key: tuple | None = None
@@ -132,6 +133,9 @@ class CanvasView(QGraphicsView):
         QApplication.instance().installEventFilter(self._watcher)
         self.last_paint_point: tuple[float, float] | None = None
         self.mask_view_listeners: list = []   # хто стежить за показом маски
+        # Лінійки, сітка й напрямні (меню «Перегляд»)
+        self.overlay = GuidesOverlay(self)
+        self._guide_drag = False
         self.setMouseTracking(True)
         # «Біжучий пунктир» виділення
         self._outline: QPainterPath | None = None
@@ -171,6 +175,7 @@ class CanvasView(QGraphicsView):
             self.centerOn(self.document_rect().center())
         self.selection_changed()
         self.viewport().update()
+        self.overlay.update_rulers()
 
     # --- показ маски -------------------------------------------------------
 
@@ -220,6 +225,7 @@ class CanvasView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.zoom = value
         self._update_drag_mode()  # курсор-коло залежить від масштабу
+        self.overlay.update_rulers()
         self.zoom_changed.emit(value)
 
     def zoom_in(self, anchor_on_mouse: bool = False) -> None:
@@ -388,6 +394,7 @@ class CanvasView(QGraphicsView):
         if overlay is not None:
             # «Перегляд виділення» вікна «Колірний діапазон»
             painter.drawImage(self.document_rect(), overlay)
+        self.overlay.draw(painter)
         self._draw_ants(painter)
         if self.controller is not None and not self.hand_active():
             self.controller.draw_overlay(self, painter, QApplication.keyboardModifiers())
@@ -436,10 +443,36 @@ class CanvasView(QGraphicsView):
             return
         super().keyReleaseEvent(event)
 
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.overlay.layout()
+
+    def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802
+        super().scrollContentsBy(dx, dy)
+        self.overlay.update_rulers()
+
+    def _snapped(self, pos: QPointF) -> QPointF:
+        """Точка з урахуванням «Прив'язки» (для рамок виділення й кадрування)."""
+        if not self.overlay.snaps_tool(self._tool_id):
+            return pos
+        return QPointF(*self.overlay.snap_point(pos.x(), pos.y()))
+
+    def _guide_hit(self, pos: QPointF) -> int | None:
+        """Напрямна під курсором, яку можна тягнути «Переміщенням»."""
+        if self._tool_id != "move" or self.hand_active():
+            return None
+        return self.overlay.guide_under(pos)
+
     def mousePressEvent(self, event) -> None:  # noqa: N802
         self._hover_doc = self._scene_pos(event)
+        if event.button() == Qt.MouseButton.LeftButton:
+            index = self._guide_hit(self._hover_doc)
+            if index is not None:
+                self._guide_drag = True
+                self.overlay.start_move(index)
+                return
         if self._painting_tool() and event.button() == Qt.MouseButton.LeftButton:
-            pos = self._scene_pos(event)
+            pos = self._snapped(self._scene_pos(event))
             self._pressed = True
             self.controller.press(self, pos.x(), pos.y(), event.modifiers())
             self.refresh_cursor(event.modifiers())
@@ -463,8 +496,12 @@ class CanvasView(QGraphicsView):
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         self._hover_doc = self._scene_pos(event)
+        self.overlay.update_rulers()   # позначка курсора на лінійках
+        if self._guide_drag:
+            self.overlay.drag_to(event.globalPosition())
+            return
         if self._painting_tool():
-            pos = self._scene_pos(event)
+            pos = self._snapped(self._scene_pos(event))
             self._cursor_area(self._mouse_doc)
             self._mouse_doc = pos
             self._cursor_area(pos)
@@ -472,6 +509,8 @@ class CanvasView(QGraphicsView):
                 self.viewport().update()
             self.controller.move(self, pos.x(), pos.y(), event.modifiers(), self._pressed)
             self.refresh_cursor(event.modifiers())
+            if not self._pressed:
+                self._guide_cursor(self._hover_doc)
             return
         super().mouseMoveEvent(event)
         self.refresh_cursor(event.modifiers())
@@ -483,10 +522,25 @@ class CanvasView(QGraphicsView):
             return
         super().mouseDoubleClickEvent(event)
 
+    def _guide_cursor(self, pos: QPointF) -> None:
+        """Над напрямною з «Переміщенням» — курсор-подвійна стрілка, як у CS5."""
+        index = self._guide_hit(pos)
+        if index is None:
+            return
+        horizontal = self.document.guides[index].orientation == "h"
+        self.viewport().setCursor(Qt.CursorShape.SplitVCursor if horizontal
+                                  else Qt.CursorShape.SplitHCursor)
+        self._cursor_key = None
+
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if self._guide_drag and event.button() == Qt.MouseButton.LeftButton:
+            self._guide_drag = False
+            self.overlay.finish_drag(event.globalPosition())
+            self.refresh_cursor(event.modifiers(), force=True)
+            return
         if self._pressed and event.button() == Qt.MouseButton.LeftButton:
             self._pressed = False
-            pos = self._scene_pos(event)
+            pos = self._snapped(self._scene_pos(event))
             self.controller.release(self, pos.x(), pos.y(), event.modifiers())
             self.refresh_cursor(event.modifiers())
             return
@@ -499,11 +553,12 @@ class CanvasView(QGraphicsView):
         self._cursor_area(self._mouse_doc)
         self._mouse_doc = None
         self._hover_doc = None
+        self.overlay.update_rulers()
         super().leaveEvent(event)
 
     def wheelEvent(self, event) -> None:  # noqa: N802
         # Alt або Ctrl + коліщатко — масштаб, просто коліщатко — прокрутка
-        # (або теж масштаб, якщо в «Установках» увімкнено «Масштаб коліщатком миші»)
+        # (або теж масштаб, якщо в «Налаштуваннях» увімкнено «Масштаб коліщатком миші»)
         zoom_keys = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier
         zoom = bool(event.modifiers() & zoom_keys)
         if zoom or app_preferences.stored().zoom_with_wheel:

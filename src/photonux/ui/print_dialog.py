@@ -23,7 +23,7 @@ PREVIEW_MAX = 1200
 
 
 def settings_for(document) -> pl.PrintSettings:
-    """Налаштування друку документа; при першому друці — з «Установок»."""
+    """Налаштування друку документа; при першому друці — з «Налаштувань»."""
     if document.print_settings is None:
         document.print_settings = app_preferences.stored().print_settings()
     return document.print_settings

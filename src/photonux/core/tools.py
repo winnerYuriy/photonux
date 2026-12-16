@@ -113,7 +113,7 @@ class ToolBox:
 
     groups: list[ToolGroup] = field(default_factory=_default_groups)
     _current_group: int = 0
-    # «Shift для перемикання інструментів» (Установки → Основні, як у CS5).
+    # «Shift для перемикання інструментів» (Налаштування → Основні, як у CS5).
     # Вимкнено — повторне натискання тієї самої клавіші перемикає інструмент у групі.
     shift_switch: bool = True
     _listeners: list[Callable[[Tool], None]] = field(default_factory=list)

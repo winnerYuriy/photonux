@@ -1,4 +1,4 @@
-"""Установки (Ctrl+K): значення, межі й сховище — без вікон."""
+"""Налаштування (Ctrl+K): значення, межі й сховище — без вікон."""
 
 from photonux.core import preferences as pf
 from photonux.core import print_layout as pl

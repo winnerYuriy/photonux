@@ -63,6 +63,8 @@ class Document:
     # для всіх ефектів із галочкою «Глобальне освітлення»
     global_angle: int = 120
     global_altitude: int = 30
+    # Напрямні (core.guides.Guide): «Перегляд → Нова напрямна…» або перетягуванням із лінійки
+    guides: list = field(default_factory=list, repr=False, compare=False)
     # Кеш зведення шарів під активним (див. core.compositor)
     _below_cache: object = field(default=None, init=False, repr=False, compare=False)
 
