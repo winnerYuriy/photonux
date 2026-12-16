@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from photonux.core import gradient as gr
 from photonux.core.gradient_presets import GradientLibrary
+from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 CHECK = 6           # клітинка шахівниці під прозорими місцями
 
@@ -73,8 +74,19 @@ def type_icon(kind: str, size: int = 20) -> QIcon:
 
 
 TYPE_TITLES = {
-    gr.LINEAR: "Linear Gradient", gr.RADIAL: "Radial Gradient", gr.ANGLE: "Angle Gradient",
-    gr.REFLECTED: "Reflected Gradient", gr.DIAMOND: "Diamond Gradient",
+    gr.LINEAR: QT_TRANSLATE_NOOP("Gradients", "Linear Gradient"),
+    gr.RADIAL: QT_TRANSLATE_NOOP("Gradients", "Radial Gradient"),
+    gr.ANGLE: QT_TRANSLATE_NOOP("Gradients", "Angle Gradient"),
+    gr.REFLECTED: QT_TRANSLATE_NOOP("Gradients", "Reflected Gradient"),
+    gr.DIAMOND: QT_TRANSLATE_NOOP("Gradients", "Diamond Gradient"),
+}
+# Стилі у вікні «Заливка градієнтом» і в ефектах «Стилю шару» (коротші назви, як у CS5)
+STYLE_TITLES = {
+    gr.LINEAR: QT_TRANSLATE_NOOP("Gradients", "Linear"),
+    gr.RADIAL: QT_TRANSLATE_NOOP("Gradients", "Radial"),
+    gr.ANGLE: QT_TRANSLATE_NOOP("Gradients", "Angle"),
+    gr.REFLECTED: QT_TRANSLATE_NOOP("Gradients", "Reflected"),
+    gr.DIAMOND: QT_TRANSLATE_NOOP("Gradients", "Diamond"),
 }
 
 

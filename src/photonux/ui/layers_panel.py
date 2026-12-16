@@ -231,6 +231,13 @@ class LayerRow(QWidget):
             self.thumb.handles_double_click = True
             self.thumb.double_clicked.connect(
                 lambda: self.thumb_double_clicked.emit(self.index))
+        elif getattr(layer, "fill", None) is not None:
+            # Шар-заливка (етап 12а): мініатюра — сама заливка
+            self.thumb.setPixmap(thumbnail(layer.pixels))
+            self.thumb.setToolTip(self.tr("Double-click to edit the fill"))
+            self.thumb.handles_double_click = True
+            self.thumb.double_clicked.connect(
+                lambda: self.thumb_double_clicked.emit(self.index))
         else:
             self.thumb.setPixmap(thumbnail(layer.pixels))
         self.thumb.setFixedSize(THUMB_SIZE + 4, THUMB_SIZE + 4)
@@ -482,6 +489,7 @@ class LayersPanel(QWidget):
     target_changed = Signal()
     # Новий коригувальний шар (кнопка-коло внизу) і подвійний клік по його мініатюрі
     adjustment_requested = Signal(str)
+    fill_requested = Signal(str)
     adjustment_edit_requested = Signal()
     # Кнопка-папка (True — з Alt: спершу вікно «Нова група»), кнопка-кошик,
     # подвійний клік по значку групи («Властивості групи»)
@@ -635,8 +643,15 @@ class LayersPanel(QWidget):
         from photonux.core.adjust_layer import KINDS
 
         menu = QMenu(self)
-        for title in (FILL_SOLID, FILL_GRADIENT, FILL_PATTERN):
-            menu.addAction(QCoreApplication.translate("LayersPanel", title)).setEnabled(False)
+        for key, title in (("solid", FILL_SOLID), ("gradient", FILL_GRADIENT),
+                           ("pattern", FILL_PATTERN)):
+            action = menu.addAction(QCoreApplication.translate("LayersPanel", title))
+            action.setObjectName(f"new_fill_{key}")
+            if key == "pattern":   # візерунки — етап 12б
+                action.setEnabled(False)
+            else:
+                action.triggered.connect(
+                    lambda _=False, k=key: self.fill_requested.emit(k))
         menu.addSeparator()
         for entry in ALL_KINDS:
             if entry is None:

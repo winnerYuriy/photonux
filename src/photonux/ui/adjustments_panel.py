@@ -50,7 +50,7 @@ ALL_KINDS = [
     (al.INVERT, al.KINDS[al.INVERT]),
     ("posterize", QT_TRANSLATE_NOOP("AdjustmentLayers", "Posterize")),
     ("threshold", QT_TRANSLATE_NOOP("AdjustmentLayers", "Threshold")),
-    ("gradient_map", QT_TRANSLATE_NOOP("AdjustmentLayers", "Gradient Map")),
+    (al.GRADIENT_MAP, al.KINDS[al.GRADIENT_MAP]),
     ("selective_color", QT_TRANSLATE_NOOP("AdjustmentLayers", "Selective Color")),
 ]
 
@@ -91,6 +91,9 @@ def dialog_class(kind: str):
     if kind == al.HUE_SATURATION:
         from photonux.ui.hue_sat_dialog import HueSaturationDialog
         return HueSaturationDialog
+    if kind == al.GRADIENT_MAP:
+        from photonux.ui.gradient_map_dialog import GradientMapDialog
+        return GradientMapDialog
     return None
 
 

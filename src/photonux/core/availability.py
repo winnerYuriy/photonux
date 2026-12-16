@@ -41,7 +41,7 @@ WHILE_BUSY = ("toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pix
 # з групою чи кількома вибраними шарами вони сірі, як у CS5
 PIXEL_TARGET = (
     "levels", "curves", "brightness_contrast", "hue_saturation", "invert", "desaturate",
-    "auto_tone", "auto_contrast", "auto_color", "fill_dialog",
+    "gradient_map", "auto_tone", "auto_contrast", "auto_color", "fill_dialog",
     *(f"apply_filter:{key}" for key in fl.FILTERS),
 )
 
@@ -54,7 +54,8 @@ DOCUMENT = (
     "new_layer", "layer_via_copy", "duplicate_layer", "new_group_dialog", "layer_properties",
     "new_adjustment_layer:brightness_contrast", "new_adjustment_layer:levels",
     "new_adjustment_layer:curves", "new_adjustment_layer:hue_saturation",
-    "new_adjustment_layer:invert",
+    "new_adjustment_layer:invert", "new_adjustment_layer:gradient_map",
+    "new_fill_layer:solid", "new_fill_layer:gradient",
     "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
     # «Перегляд»: лінійки, сітка, напрямні, прив'язка
     "toggle_rulers", "toggle_grid", "toggle_guides", "toggle_snap", "toggle_lock_guides",
@@ -158,7 +159,7 @@ def _layer_states(doc) -> dict[str, bool]:
         "lock_group_layers": layer.is_group and not several,
         "merge_visible": lc.MergeVisibleCommand.allowed(doc),
         "flatten_image": len(doc.layers) > 1,
-        "layer_content_options": layer.is_adjustment,
+        "layer_content_options": layer.is_adjustment or layer.is_fill,
         "mask_reveal_all": can_add, "mask_hide_all": can_add,
         "mask_reveal_selection": can_add and has_sel,
         "mask_hide_selection": can_add and has_sel,

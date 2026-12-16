@@ -283,6 +283,8 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         self.layers_panel.target_changed.connect(self._mask_target_changed)
         self.layers_panel.adjustment_requested.connect(
             lambda kind: self.new_adjustment_layer(kind, ask=False))
+        self.layers_panel.fill_requested.connect(
+            lambda kind: self.new_fill_layer(kind, ask=False))
         self.layers_panel.adjustment_edit_requested.connect(self.layer_content_options)
         self.layers_panel.new_group_requested.connect(
             lambda ask: self.new_group_dialog() if ask else self.new_group())
@@ -777,6 +779,11 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         """Ctrl+U — «Відтінок/насиченість» (Alt+Ctrl+U — з останніми значеннями)."""
         from photonux.ui.hue_sat_dialog import HueSaturationDialog
         return self._open_adjust(HueSaturationDialog, "hue_saturation", last)
+
+    def gradient_map(self, last: bool = False):
+        """«Зображення → Корекція → Карта градієнта…»."""
+        from photonux.ui.gradient_map_dialog import GradientMapDialog
+        return self._open_adjust(GradientMapDialog, "gradient_map", last)
 
     def _run_adjust_command(self, make) -> None:
         """Корекція без діалогу («Інверсія», «Знебарвити», «Авто…»)."""
@@ -1307,6 +1314,12 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             if rest:
                 extra = rest[0]
             name = name or default
+        if kind == al.GRADIENT_MAP and settings is None:
+            # Як у CS5: новий шар «Карта градієнта» — від основного до фонового кольору
+            from photonux.core.gradient import foreground_to_background
+            from photonux.core.gradient_map import GradientMap
+            from photonux.ui.gradient_map_dialog import resolved
+            settings = GradientMap(resolved(foreground_to_background(), self.current_colors))
         canvas.history.push(al.NewAdjustmentLayerCommand(kind, name, opacity, mode, settings))
         layer = doc.layers[doc.active]
         if not ask and self.adjustments_panel.clip_new:
@@ -1319,9 +1332,110 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         self._show_dock(self.adjustments_dock)
         self.adjustments_panel.edit_active()
 
+    # --- шари-заливки (етап 12а) -------------------------------------------------------
+
+    def new_fill_layer(self, kind: str, ask: bool = True) -> None:
+        """«Шар → Новий шар-заливка → Колір… / Градієнт…», як у CS5: спершу «Новий шар»
+        (ask), потім вибір кольору чи вікно «Заливка градієнтом»; «Скасувати» —
+        шару немає."""
+        from photonux.core import fill_layer as fl
+        from photonux.core.gradient import foreground_to_background
+        from photonux.ui.gradient_map_dialog import resolved
+
+        canvas = self.current_canvas()
+        if canvas is None or self.adjust_dialog is not None:
+            return
+        doc = canvas.document
+        name, mode, opacity, extra = None, "normal", 1.0, {}
+        if ask:
+            default = fl.default_name(doc, kind)
+            answer = self.ask_new_layer(default)
+            if answer is None:
+                return
+            name, mode, opacity, *rest = answer
+            extra = rest[0] if rest else {}
+            name = name or default
+        if kind == fl.SOLID:
+            color = self.ask_color(self.colors.foreground, self.tr("Pick a solid color:"))
+            if color is None:
+                return
+            content = fl.FillContent(fl.SOLID, tuple(color))
+        else:
+            content = fl.FillContent(fl.GRADIENT, gradient=resolved(
+                self.tool_settings.gradient.gradient.copy()
+                if self.tool_settings.gradient.gradient is not None
+                else foreground_to_background(), self.current_colors))
+            # Показ наживо: тимчасовий шар, поки відкрите вікно
+            preview = fl.NewFillLayerCommand(content, name, opacity, mode)
+            preview.do(doc)
+            layer = preview.layer
+
+            def apply(new_content):
+                layer.fill = new_content
+                fl.refresh(layer, doc.width, doc.height)
+                canvas.viewport().update()
+
+            self._history_changed(canvas)
+            content = self.ask_gradient_fill(content, apply, canvas)
+            preview.undo(doc)
+            self._history_changed(canvas)
+            canvas.refresh()
+            if content is None:
+                return
+        canvas.history.push(fl.NewFillLayerCommand(content, name, opacity, mode))
+        layer = doc.layers[doc.active]
+        if extra.get("color", "none") != "none":
+            layer.color = extra["color"]
+        if extra.get("clip") and not layer.clipped and gc.can_clip(doc, doc.active):
+            canvas.history.push(gc.ClippingMaskCommand([doc.active], True))
+
+    def ask_gradient_fill(self, content, apply=None, canvas=None):
+        """Вікно «Заливка градієнтом»: нові параметри або None (у тестах підміняється)."""
+        from photonux.ui.fill_layer_dialog import GradientFillDialog
+        dialog = GradientFillDialog(self, content, apply, canvas)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.content.copy()
+
+    def edit_fill_layer(self, index: int | None = None) -> None:
+        """Подвійний клік по мініатюрі шару-заливки: змінити колір чи градієнт."""
+        from photonux.core import fill_layer as fl
+
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        doc = canvas.document
+        index = doc.active if index is None else index
+        layer = doc.layers[index]
+        if not layer.is_fill:
+            return
+        before = layer.fill.copy()
+        if before.kind == fl.SOLID:
+            color = self.ask_color(before.color, self.tr("Pick a solid color:"))
+            after = None
+            if color is not None:
+                after = before.copy()
+                after.color = tuple(color)
+        else:
+            def apply(new_content):
+                layer.fill = new_content
+                fl.refresh(layer, doc.width, doc.height)
+                canvas.viewport().update()
+
+            after = self.ask_gradient_fill(before, apply, canvas)
+            layer.fill = before
+            fl.refresh(layer, doc.width, doc.height)
+            canvas.viewport().update()
+        if after is not None and after != before:
+            canvas.history.push(fl.ModifyFillCommand(index, before, after))
+
     def layer_content_options(self) -> None:
-        """«Шар → Параметри вмісту шару…»: параметри коригувального шару в палітрі."""
+        """«Шар → Параметри вмісту шару…»: параметри коригувального шару в палітрі
+        (у шару-заливки — його вікно)."""
         doc = self._document()
+        if doc is not None and doc.layers[doc.active].is_fill:
+            self.edit_fill_layer()
+            return
         if doc is not None and doc.layers[doc.active].is_adjustment:
             self._show_dock(self.adjustments_dock)
             self.adjustments_panel.edit_active()

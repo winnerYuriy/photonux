@@ -755,7 +755,7 @@ class GradientOptions(ToolOptions):
             button.setCheckable(True)
             button.setAutoRaise(True)
             button.setIcon(type_icon(kind))
-            button.setToolTip(QCoreApplication.translate("ToolOptions", TYPE_TITLES[kind]))
+            button.setToolTip(QCoreApplication.translate("Gradients", TYPE_TITLES[kind]))
             button.clicked.connect(lambda _c=False, k=kind: self._set_kind(k))
             self.row.addWidget(button)
             self.type_buttons[kind] = button

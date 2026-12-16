@@ -15,7 +15,7 @@ from PySide6.QtCore import QCoreApplication
 
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.document import Document
-from photonux.core.layer import empty_pixels
+from photonux.core.layer import blank_pixels
 
 
 class Command:
@@ -60,7 +60,7 @@ class RotateCommand(Command):
         for layer in doc.layers:
             if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
                 h, w = layer.pixels.shape[:2]
-                layer.pixels = empty_pixels(*((h, w) if k % 2 else (w, h)))
+                layer.pixels = blank_pixels(layer, *((h, w) if k % 2 else (w, h)))
             else:
                 layer.pixels = np.ascontiguousarray(np.rot90(layer.pixels, k))
             if layer.mask is not None:

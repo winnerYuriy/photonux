@@ -15,7 +15,7 @@ from PIL import Image
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.document import Document
-from photonux.core.layer import empty_pixels
+from photonux.core.layer import blank_pixels
 
 CROP_NAME = QT_TRANSLATE_NOOP("Commands", "Crop")
 
@@ -70,7 +70,7 @@ class CropCommand(Command):
         for layer in doc.layers:
             fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
             if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
-                layer.pixels = empty_pixels(*(self.size or (w, h)))
+                layer.pixels = blank_pixels(layer, *(self.size or (w, h)))
             else:
                 pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
                 if self.size is not None:
