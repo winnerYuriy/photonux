@@ -31,6 +31,7 @@ from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, Secti
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
 from photonux.core.document import Document
+from photonux.core.guides import HORIZONTAL, VERTICAL, Guide
 from photonux.core.groups import (
     PASS_THROUGH, children, clip_base, new_group, parent_index, subtree_start, top_items,
 )
@@ -151,11 +152,19 @@ def _load(path: Path) -> Document:
 
     _mark_background(psd, leaves, doc)
     _read_selection(psd, doc, by_id)
+    doc.guides = _load_guides(resources)
     light = psd_styles.read_global_light(resources)
     if light is not None:
         doc.global_angle, doc.global_altitude = light
     doc.import_notes = _unique(notes)
     return doc
+
+
+def _load_guides(resources) -> list[Guide]:
+    try:
+        return read_guides(resources.get_data(_GRID_GUIDES))
+    except Exception:   # пошкоджений ресурс — просто без напрямних
+        return []
 
 
 # --- групи (етап 10б) ---------------------------------------------------------------
@@ -525,6 +534,7 @@ _EXIF = 1058
 # Найбільша сторона в PSD за специфікацією (більше — лише PSB)
 MAX_PSD_SIDE = 30000
 _RESOLUTION = 1005
+_GRID_GUIDES = 1032           # напрямні: положення в 1/32 пікселя й напрям (0 — вертикальна)
 
 
 def save(doc: Document, path: Path, maximize: bool = True) -> None:
@@ -574,10 +584,41 @@ def _resources(doc: Document, rgba: np.ndarray, maximize: bool) -> bytes:
     for key, data in psd_styles.global_light_resources(doc.global_angle,
                                                        doc.global_altitude):
         out += _resource(key, data)
+    if doc.guides:
+        out += _resource(_GRID_GUIDES, guides_resource(doc.guides))
     out += _resource(_THUMBNAIL, thumbnail_resource(rgba))
     if doc.exif:
         out += _resource(_EXIF, doc.exif)
     return out
+
+
+def guides_resource(guides: list[Guide]) -> bytes:
+    """Ресурс 1032: версія, крок сітки (CS5 пише 576 = 18 пікс. × 32) і напрямні."""
+    data = struct.pack(">IIII", 1, 576, 576, len(guides))
+    for guide in guides:
+        data += struct.pack(">iB", int(round(guide.position * 32)),
+                            1 if guide.orientation == HORIZONTAL else 0)
+    return data
+
+
+def read_guides(data) -> list[Guide]:
+    """Напрямні з ресурсу 1032 (сирі байти або розібраний psd-tools об'єкт)."""
+    raw = data if isinstance(data, (bytes, bytearray)) else None
+    if raw is None:
+        items = getattr(data, "data", None)
+        if not items:
+            return []
+        # psd-tools віддає пари (положення, напрям)
+        return [Guide(HORIZONTAL if int(direction) == 1 else VERTICAL, int(location) / 32)
+                for location, direction in items]
+    if len(raw) < 16:
+        return []
+    count = struct.unpack(">I", raw[12:16])[0]
+    guides = []
+    for i in range(min(count, (len(raw) - 16) // 5)):
+        location, direction = struct.unpack(">iB", raw[16 + 5 * i:21 + 5 * i])
+        guides.append(Guide(HORIZONTAL if direction == 1 else VERTICAL, location / 32))
+    return guides
 
 
 def thumbnail_resource(rgba: np.ndarray, size: int = THUMBNAIL_SIZE) -> bytes:

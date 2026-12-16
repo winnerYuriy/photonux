@@ -1,4 +1,4 @@
-"""Вікно «Установки» (Ctrl+K) і те, як установки діють у програмі."""
+"""Вікно «Налаштування» (Ctrl+K) і те, як налаштування діють у програмі."""
 
 from PIL import Image
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
@@ -41,9 +41,9 @@ def test_menu_is_cs5_submenu_with_ctrl_k_on_general(window):
     general = actions["preferences:general"]
     assert general.shortcut().toString() == "Ctrl+K"
     assert general.text() == "&Основні..."
-    for key in ("file_handling", "performance", "print"):
+    for key in ("file_handling", "performance", "units", "guides", "print"):
         assert f"preferences:{key}" in actions
-    # Як у CS5, «Установки» працюють і без відкритого документа
+    # Як у CS5, «Налаштування» працюють і без відкритого документа
     assert all(actions[f"preferences:{key}"].isEnabled() for key in prd.SECTIONS)
 
 
@@ -64,7 +64,7 @@ def test_dialog_shows_stored_values(qtbot):
               print_printer=pl.PDF_PRINTER, preview=False)
     d = prd.PreferencesDialog(app_preferences.stored())
     qtbot.addWidget(d)
-    assert d.windowTitle() == "Установки"
+    assert d.windowTitle() == "Налаштування"
     assert d.interpolation.currentData() == rs.BILINEAR
     assert d.recent_files.value() == 4
     assert d.history_states.value() == 55
@@ -82,11 +82,11 @@ def test_prev_next_walk_sections(qtbot):
     assert d.current_section() == prd.GENERAL and not d.prev_button.isEnabled()
     d.next_button.click()
     assert d.current_section() == prd.FILE_HANDLING
-    d.next_button.click()
-    d.next_button.click()
+    for _ in range(4):
+        d.next_button.click()
     assert d.current_section() == prd.PRINT and not d.next_button.isEnabled()
     d.prev_button.click()
-    assert d.current_section() == prd.PERFORMANCE
+    assert d.current_section() == prd.GUIDES
 
 
 def test_missing_printer_is_kept(qtbot):
@@ -102,7 +102,7 @@ def test_cancel_changes_nothing(window, monkeypatch):
     assert QSettings().value(pf.KEY_HISTORY_STATES) is None
 
 
-# --- установки діють -------------------------------------------------------------------
+# --- налаштування діють -------------------------------------------------------------------
 
 
 def test_ok_stores_and_applies_to_open_window(window, monkeypatch):
@@ -212,3 +212,54 @@ def test_zoom_with_scroll_wheel(window):
     set_prefs(zoom_with_wheel=True)
     wheel(canvas)
     assert canvas.zoom > zoom
+
+
+# --- «Одиниці й лінійки», «Напрямні, сітка й фрагменти» ------------------------------
+
+
+def test_units_and_guides_sections_round_trip(qtbot):
+    prefs = pf.Preferences(ruler_units="px", guide_color=pf.COLOR_PRESETS["magenta"],
+                           guide_style="dashed", grid_color="#123456", grid_style="dots",
+                           grid_every=20, grid_units="mm", grid_subdivisions=5)
+    d = prd.PreferencesDialog(prefs, prd.UNITS)
+    qtbot.addWidget(d)
+    assert d.current_section() == prd.UNITS
+    assert d.ruler_units.currentData() == "px"
+    assert d.guide_color.color() == pf.COLOR_PRESETS["magenta"]
+    assert d.guide_color.combo.currentData() == "magenta"
+    # Колір не зі списку CS5 — «Власний»
+    assert d.grid_color.combo.currentData() == prd.CUSTOM
+    assert d.grid_style.currentData() == "dots"
+    assert d.grid_every.value() == 20 and d.grid_units.currentData() == "mm"
+    assert d.grid_subdivisions.value() == 5
+    assert d.preferences() == prefs.normalized()
+
+
+def test_color_choice_presets_and_custom(qtbot):
+    d = prd.PreferencesDialog(pf.Preferences(), prd.GUIDES)
+    qtbot.addWidget(d)
+    choice = d.guide_color
+    choice.combo.setCurrentIndex(choice.combo.findData("yellow"))
+    assert d.preferences().guide_color == pf.COLOR_PRESETS["yellow"]
+    # «Власний…» відкриває вибір кольору; «Скасувати» лишає попередній
+    choice.ask_color = lambda rgb, title: None
+    choice.combo.setCurrentIndex(choice.combo.findData(prd.CUSTOM))
+    assert d.preferences().guide_color == pf.COLOR_PRESETS["yellow"]
+    assert choice.combo.currentData() == "yellow"
+    choice.ask_color = lambda rgb, title: (1, 2, 3)
+    choice.swatch.click()
+    assert d.preferences().guide_color == "#010203"
+    assert choice.combo.currentData() == prd.CUSTOM
+
+
+def test_guides_preferences_reach_open_canvases(window, monkeypatch):
+    canvas = new_canvas(window)
+
+    def change(dialog):
+        dialog.ruler_units.setCurrentIndex(dialog.ruler_units.findData("px"))
+        dialog.guide_color.combo.setCurrentIndex(dialog.guide_color.combo.findData("green"))
+
+    accept_with(monkeypatch, change)
+    assert prd.show_preferences(window, prd.UNITS)
+    assert canvas.overlay.prefs.ruler_units == "px"
+    assert canvas.overlay.prefs.guide_color == pf.COLOR_PRESETS["green"]

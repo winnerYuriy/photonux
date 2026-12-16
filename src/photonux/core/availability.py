@@ -26,15 +26,16 @@ from photonux.core import style_commands as sc
 from photonux.core.fade import can_fade
 from photonux.core.layer_style import EFFECT_KEYS, NEEDS_STAGE_12
 
-# Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux», «Установки»
+# Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux», «Налаштування»
 ALWAYS = ("new_document", "open_document", "close", "show_about",
           "preferences:general", "preferences:file_handling", "preferences:performance",
-          "preferences:print")
+          "preferences:units", "preferences:guides", "preferences:print")
 
 # Під час вільного трансформування чи рамки (ще не застосованих) лишаються лише
-# «Скасувати» (скасовує трансформування), масштаб, «Вихід» і «Довідка».
+# «Скасувати» (скасовує трансформування), масштаб, показ лінійок, сітки й напрямних,
+# «Вихід» і «Довідка».
 WHILE_BUSY = ("toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
-              "close", "show_about")
+              "toggle_rulers", "toggle_grid", "toggle_guides", "close", "show_about")
 
 # Корекції й фільтри: потрібен один вибраний шар із пікселями (або маска);
 # з групою чи кількома вибраними шарами вони сірі, як у CS5
@@ -55,6 +56,10 @@ DOCUMENT = (
     "new_adjustment_layer:curves", "new_adjustment_layer:hue_saturation",
     "new_adjustment_layer:invert",
     "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
+    # «Перегляд»: лінійки, сітка, напрямні, прив'язка
+    "toggle_rulers", "toggle_grid", "toggle_guides", "toggle_snap", "toggle_lock_guides",
+    "snap_to:guides", "snap_to:grid", "snap_to:bounds", "snap_to:all", "snap_to:none",
+    "new_guide",
 )
 
 # Пункти, яким потрібне виділення
@@ -114,6 +119,7 @@ def action_states(state: EditorState) -> dict[str, bool]:
         "paste": state.clipboard_has_image,
         "paste_in_place": state.clipboard_has_image,
         "reselect": doc.last_selection is not None,
+        "clear_guides": bool(doc.guides),
         "last_filter_again": state.last_filter,
         # «Ослабити…» — лише одразу після фільтра, корекції чи мазка (як у CS5)
         "fade": can_fade(hist),
@@ -219,7 +225,8 @@ _LAYER = ("delete_layer", "layer_from_background", "merge_down", "merge_visible"
 
 # Інші пункти, що залежать від стану документа
 _OTHER = ("save_document", "toggle_undo", "step_backward", "step_forward", "paste",
-          "paste_in_place", "reselect", "free_transform", "last_filter_again", "fade")
+          "paste_in_place", "reselect", "free_transform", "last_filter_again", "fade",
+          "clear_guides")
 
 
 def undo_label(history) -> tuple[str, str]:

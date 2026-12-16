@@ -40,6 +40,8 @@ LAST_FILTER_TEXT = QT_TRANSLATE_NOOP("MainWindow", "&Last Filter")
 SHORTCUT_VARIANTS = {
     "Shift+Ctrl+]": ["Shift+Ctrl+]", "Ctrl+}", "Shift+Ctrl+}"],
     "Shift+Ctrl+[": ["Shift+Ctrl+[", "Ctrl+{", "Shift+Ctrl+{"],
+    # Shift+; на англійській розкладці дає «:»
+    "Shift+Ctrl+;": ["Shift+Ctrl+;", "Ctrl+:", "Shift+Ctrl+:"],
 }
 
 # Опис меню. Кожен пункт: (текст, гаряча клавіша, назва методу або None).
@@ -93,6 +95,9 @@ MENUS = [
              "preferences:file_handling"),
             (QT_TRANSLATE_NOOP("MainWindow", "&Performance..."), None,
              "preferences:performance"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Units && Rulers..."), None, "preferences:units"),
+            (QT_TRANSLATE_NOOP("MainWindow", "G&uides, Grid && Slices..."), None,
+             "preferences:guides"),
             # Свого розділу друку в CS5 немає: типові налаштування вікна «Друк»
             (QT_TRANSLATE_NOOP("MainWindow", "P&rint && Preview..."), None,
              "preferences:print"),
@@ -341,6 +346,33 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "Zoom &Out"), "Ctrl+-", "zoom_out"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Fit on Screen"), "Ctrl+0", "fit_on_screen"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Actual Pixels"), "Ctrl+1", "actual_pixels"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Sho&w"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Grid"), "Ctrl+'", "toggle_grid"),
+            (QT_TRANSLATE_NOOP("MainWindow", "G&uides"), "Ctrl+;", "toggle_guides"),
+            (QT_TRANSLATE_NOOP("MainWindow", "S&lices"), None, None),
+        ]),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "&Rulers"), "Ctrl+R", "toggle_rulers"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Sn&ap"), "Shift+Ctrl+;", "toggle_snap"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Snap &To"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Guides"), None, "snap_to:guides"),
+            (QT_TRANSLATE_NOOP("MainWindow", "G&rid"), None, "snap_to:grid"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Layers"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "S&lices"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Document Bounds"), None, "snap_to:bounds"),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&All"), None, "snap_to:all"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&None"), None, "snap_to:none"),
+        ]),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Lock Guide&s"), "Alt+Ctrl+;", "toggle_lock_guides"),
+        (QT_TRANSLATE_NOOP("MainWindow", "Clea&r Guides"), None, "clear_guides"),
+        (QT_TRANSLATE_NOOP("MainWindow", "&New Guide..."), None, "new_guide"),
+        "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Lock Slices"), None, None),
+        (QT_TRANSLATE_NOOP("MainWindow", "Clear Slices"), None, None),
     ]),
     # Меню «Вікно» будується окремо: у ньому перемикачі панелей
     (QT_TRANSLATE_NOOP("MainWindow", "&Window"), None),

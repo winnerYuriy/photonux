@@ -2296,6 +2296,22 @@
         <source>Smudge Tool</source>
         <translation>Палець</translation>
     </message>
+    <message>
+        <source>New Guide</source>
+        <translation>Нова напрямна</translation>
+    </message>
+    <message>
+        <source>Move Guide</source>
+        <translation>Перемістити напрямну</translation>
+    </message>
+    <message>
+        <source>Delete Guide</source>
+        <translation>Видалити напрямну</translation>
+    </message>
+    <message>
+        <source>Clear Guides</source>
+        <translation>Видалити напрямні</translation>
+    </message>
 </context>
 <context>
     <name>ContourEditor</name>
@@ -4188,7 +4204,7 @@ Photonux працюватиме далі, але безпечніше зараз
     <message>
         <location filename="../ui/menus.py" line="90"/>
         <source>Pre&amp;ferences</source>
-        <translation>&amp;Установки</translation>
+        <translation>&amp;Налаштування</translation>
     </message>
     <message>
         <location filename="../ui/menus.py" line="91"/>
@@ -5552,6 +5568,82 @@ Save anyway?</source>
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
+    <message>
+        <source>Sho&amp;w</source>
+        <translation>&amp;Показати</translation>
+    </message>
+    <message>
+        <source>&amp;Grid</source>
+        <translation>&amp;Сітка</translation>
+    </message>
+    <message>
+        <source>G&amp;uides</source>
+        <translation>&amp;Напрямні</translation>
+    </message>
+    <message>
+        <source>S&amp;lices</source>
+        <translation>&amp;Фрагменти</translation>
+    </message>
+    <message>
+        <source>&amp;Rulers</source>
+        <translation>&amp;Лінійки</translation>
+    </message>
+    <message>
+        <source>Sn&amp;ap</source>
+        <translation>&amp;Прив'язка</translation>
+    </message>
+    <message>
+        <source>Snap &amp;To</source>
+        <translation>Прив'язати &amp;до</translation>
+    </message>
+    <message>
+        <source>&amp;Guides</source>
+        <translation>&amp;Напрямних</translation>
+    </message>
+    <message>
+        <source>G&amp;rid</source>
+        <translation>&amp;Сітки</translation>
+    </message>
+    <message>
+        <source>&amp;Layers</source>
+        <translation>&amp;Шарів</translation>
+    </message>
+    <message>
+        <source>&amp;Document Bounds</source>
+        <translation>&amp;Меж документа</translation>
+    </message>
+    <message>
+        <source>&amp;None</source>
+        <translation>&amp;Нічого</translation>
+    </message>
+    <message>
+        <source>Lock Guide&amp;s</source>
+        <translation>&amp;Закріпити напрямні</translation>
+    </message>
+    <message>
+        <source>Clea&amp;r Guides</source>
+        <translation>&amp;Видалити напрямні</translation>
+    </message>
+    <message>
+        <source>&amp;New Guide...</source>
+        <translation>Нова на&amp;прямна...</translation>
+    </message>
+    <message>
+        <source>Lock Slices</source>
+        <translation>Закріпити фрагменти</translation>
+    </message>
+    <message>
+        <source>Clear Slices</source>
+        <translation>Видалити фрагменти</translation>
+    </message>
+    <message>
+        <source>&amp;Units &amp;&amp; Rulers...</source>
+        <translation>О&amp;диниці й лінійки...</translation>
+    </message>
+    <message>
+        <source>G&amp;uides, Grid &amp;&amp; Slices...</source>
+        <translation>&amp;Напрямні, сітка й фрагменти...</translation>
+    </message>
 </context>
 <context>
     <name>MasksPanel</name>
@@ -5926,7 +6018,7 @@ Save anyway?</source>
     <message>
         <location filename="../ui/preferences_dialog.py" line="30"/>
         <source>Preferences</source>
-        <translation>Установки</translation>
+        <translation>Налаштування</translation>
     </message>
     <message>
         <location filename="../ui/preferences_dialog.py" line="44"/>
@@ -6127,6 +6219,114 @@ Save anyway?</source>
         <location filename="../ui/preferences_dialog.py" line="243"/>
         <source>Turn on Preview when adjustment, filter and layer style dialogs open</source>
         <translation>Вмикати «Перегляд» у вікнах корекцій, фільтрів і стилю шару</translation>
+    </message>
+    <message>
+        <source>Units &amp; Rulers</source>
+        <translation>Одиниці й лінійки</translation>
+    </message>
+    <message>
+        <source>Guides, Grid &amp; Slices</source>
+        <translation>Напрямні, сітка й фрагменти</translation>
+    </message>
+    <message>
+        <source>Units</source>
+        <translation>Одиниці</translation>
+    </message>
+    <message>
+        <source>Rulers:</source>
+        <translation>Лінійки:</translation>
+    </message>
+    <message>
+        <source>Rulers start at the top left corner of the document. View &gt; Rulers (Ctrl+R) shows them.</source>
+        <translation>Лінійки починаються від лівого верхнього кута документа. Показати їх: Перегляд → Лінійки (Ctrl+R).</translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation>Лінії</translation>
+    </message>
+    <message>
+        <source>Dashed Lines</source>
+        <translation>Пунктирні лінії</translation>
+    </message>
+    <message>
+        <source>Dots</source>
+        <translation>Точки</translation>
+    </message>
+    <message>
+        <source>Guides</source>
+        <translation>Напрямні</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Сітка</translation>
+    </message>
+    <message>
+        <source>Color:</source>
+        <translation>Колір:</translation>
+    </message>
+    <message>
+        <source>Style:</source>
+        <translation>Стиль:</translation>
+    </message>
+    <message>
+        <source>Gridline Every:</source>
+        <translation>Лінія через кожні:</translation>
+    </message>
+    <message>
+        <source>Subdivisions:</source>
+        <translation>Внутрішніх поділок:</translation>
+    </message>
+    <message>
+        <source>Select guide color:</source>
+        <translation>Виберіть колір напрямних:</translation>
+    </message>
+    <message>
+        <source>Select grid color:</source>
+        <translation>Виберіть колір сітки:</translation>
+    </message>
+    <message>
+        <source>Light Blue</source>
+        <translation>Світло-синій</translation>
+    </message>
+    <message>
+        <source>Light Red</source>
+        <translation>Світло-червоний</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелений</translation>
+    </message>
+    <message>
+        <source>Medium Blue</source>
+        <translation>Синій</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Жовтий</translation>
+    </message>
+    <message>
+        <source>Magenta</source>
+        <translation>Пурпуровий</translation>
+    </message>
+    <message>
+        <source>Cyan</source>
+        <translation>Блакитний</translation>
+    </message>
+    <message>
+        <source>Light Gray</source>
+        <translation>Світло-сірий</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чорний</translation>
+    </message>
+    <message>
+        <source>Custom...</source>
+        <translation>Власний...</translation>
+    </message>
+    <message>
+        <source>Choose a custom color</source>
+        <translation>Вибрати власний колір</translation>
     </message>
 </context>
 <context>
@@ -7534,6 +7734,29 @@ Save anyway?</source>
         <location filename="../ui/tool_options.py" line="884"/>
         <source>Refine Edge...</source>
         <translation>Уточнити край...</translation>
+    </message>
+</context>
+<context>
+    <name>NewGuideDialog</name>
+    <message>
+        <source>New Guide</source>
+        <translation>Нова напрямна</translation>
+    </message>
+    <message>
+        <source>Orientation</source>
+        <translation>Орієнтація</translation>
+    </message>
+    <message>
+        <source>&amp;Horizontal</source>
+        <translation>&amp;Горизонтальна</translation>
+    </message>
+    <message>
+        <source>&amp;Vertical</source>
+        <translation>&amp;Вертикальна</translation>
+    </message>
+    <message>
+        <source>&amp;Position:</source>
+        <translation>&amp;Положення:</translation>
     </message>
 </context>
 </TS>

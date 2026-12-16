@@ -79,7 +79,7 @@ class History:
         doc = self.doc
         quick = doc.quick_mask.copy() if doc.quick_mask is not None else None
         return ([layer.copy(sparse=True) for layer in doc.layers], doc.width, doc.height, doc.active,
-                doc.selection, quick, (doc.global_angle, doc.global_altitude))
+                doc.selection, quick, (doc.global_angle, doc.global_altitude), list(doc.guides))
 
     def _restore(self, state) -> None:
         self._put_state(self.doc, state)
@@ -90,6 +90,8 @@ class History:
         layers, w, h, active, selection, quick = state[:6]
         if len(state) > 6:
             doc.global_angle, doc.global_altitude = state[6]
+        if len(state) > 7:
+            doc.guides = list(state[7])
         doc.layers = [layer.copy(sparse=True) for layer in layers]
         doc.quick_mask = quick.copy() if quick is not None else None
         doc.width, doc.height = w, h
@@ -125,11 +127,12 @@ class History:
         oldest = self.steps.pop(0)
         if self._base is None:
             self._base = self._copy_of(self._snapshot)
-        layers, width, height, active, selection, quick, light = self._base
+        layers, width, height, active, selection, quick, light, guides = self._base
         temp = Document("", width, height)
         temp.layers = list(layers)
         temp.active, temp.selection, temp.quick_mask = active, selection, quick
         temp.global_angle, temp.global_altitude = light
+        temp.guides = list(guides)
         oldest.do(temp)
         owned = {id(layer) for layer in layers}   # layers тримає їх живими: id не повториться
         temp_layers = [layer if id(layer) in owned else layer.copy(sparse=True)
@@ -138,7 +141,7 @@ class History:
         if temp_quick is not None and temp_quick is not quick:
             temp_quick = temp_quick.copy()
         self._base = (temp_layers, temp.width, temp.height, temp.active, temp.selection,
-                      temp_quick, (temp.global_angle, temp.global_altitude))
+                      temp_quick, (temp.global_angle, temp.global_altitude), list(temp.guides))
         self.position -= 1
         if self._saved_position is not None:
             self._saved_position = self._saved_position - 1 if self._saved_position > 0 else None
@@ -149,7 +152,8 @@ class History:
         light = state[6] if len(state) > 6 else (Document("", 0, 0).global_angle,
                                                  Document("", 0, 0).global_altitude)
         return ([layer.copy(sparse=True) for layer in layers], width, height, active,
-                selection, quick.copy() if quick is not None else None, light)
+                selection, quick.copy() if quick is not None else None, light,
+                list(state[7]) if len(state) > 7 else [])
 
     def can_undo(self) -> bool:
         return self.position > 0

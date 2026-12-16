@@ -123,7 +123,7 @@ class ImageSizeDialog(QDialog):
         self.method.setObjectName("method")
         for key, name in rs.METHODS:
             self.method.addItem(QApplication.translate("Resize", name), key)
-        # Типовий метод — «Інтерполяція зображення» з «Установок», як у CS5
+        # Типовий метод — «Інтерполяція зображення» з «Налаштувань», як у CS5
         method = self.method.findData(app_preferences.stored().interpolation)
         self.method.setCurrentIndex(method if method >= 0 else self.method.findData(rs.BICUBIC))
 

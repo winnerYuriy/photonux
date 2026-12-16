@@ -16,6 +16,7 @@
 Вибраний шар — поле "active" (номер шару знизу), вибрані разом із ним — "picked"
 (номери шарів; поле необов'язкове, старіші версії його просто пропускають).
 Зв'язок маски з шаром — "mask_linked" у полі "mask" шару (версія 2).
+Напрямні — "guides": [["h" чи "v", положення в пікселях], …] (поле необов'язкове).
 
 Правило сумісності: нова версія Photonux завжди відкриває файли
 старих версій. Якщо формат зміниться, збільшуємо FORMAT_VERSION
@@ -40,6 +41,7 @@ from photonux.core.adjust_layer import Adjustment
 from photonux.core.blend import BLEND_MODES
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.groups import is_valid
+from photonux.core.guides import HORIZONTAL, VERTICAL, Guide
 from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
 from photonux.core.layer_style import LayerStyle
 
@@ -81,6 +83,7 @@ def save(doc: Document, path: Path, thumbnail: bool = True) -> None:
         "active": doc.active,
         "picked": picked if len(picked := doc.selected_indices()) > 1 else [],
         "global_light": [doc.global_angle, doc.global_altitude],
+        "guides": [[g.orientation, g.position] for g in doc.guides],
         "layers": [],
     }
     # Спершу пишемо у тимчасовий файл, щоб при збої не зіпсувати старий
@@ -229,6 +232,7 @@ def load(path: Path) -> Document:
             picked = sorted({int(i) for i in picked if 0 <= int(i) < len(doc.layers)})
             if len(picked) > 1 and doc.active in picked:
                 doc.select_layers(picked, active=doc.active)
+            doc.guides = _read_guides(meta.get("guides") or [])
             if "exif.bin" in z.namelist():
                 doc.exif = _read(z, "exif.bin", MAX_EXIF_BYTES)
             doc.import_notes = list(dict.fromkeys(notes))
@@ -239,6 +243,20 @@ def load(path: Path) -> Document:
         # OSError охоплює і PIL.UnidentifiedImageError (шар — не зображення)
         raise FormatError(f"Файл пошкоджено: {error}") from error
     return doc
+
+
+def _read_guides(items) -> list[Guide]:
+    if not isinstance(items, list):
+        raise FormatError("Файл пошкоджено: неправильний список напрямних")
+    guides = []
+    for item in items:
+        orientation, position = item
+        if orientation not in (HORIZONTAL, VERTICAL):
+            raise FormatError("Файл пошкоджено: неправильна напрямна")
+        position = float(position)
+        if math.isfinite(position):
+            guides.append(Guide(orientation, position))
+    return guides
 
 
 def _read(z: zipfile.ZipFile, name: str, limit: int) -> bytes:

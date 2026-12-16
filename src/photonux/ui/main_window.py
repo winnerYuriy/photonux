@@ -78,6 +78,7 @@ from photonux.ui.menus import (
 )
 from photonux.ui.toolbox import ToolboxWidget, tool_name
 from photonux.ui.window_files import FilesMixin
+from photonux.ui.window_view import ViewMixin
 
 # Інструменти, для яких цифри 1–0 задають непрозорість самого інструмента, а не шару
 PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
@@ -94,7 +95,7 @@ def tr(text: str) -> str:
     return QCoreApplication.translate(TR, text)
 
 
-class MainWindow(FilesMixin, QMainWindow):
+class MainWindow(FilesMixin, ViewMixin, QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self._busy = False   # іде робота з файлом у фоновому потоці (див. run_task)
@@ -1821,6 +1822,7 @@ class MainWindow(FilesMixin, QMainWindow):
         quick = self.menu_actions["quick_mask_menu"]
         quick.setCheckable(True)
         quick.setChecked(doc is not None and doc.quick_mask is not None)
+        self._update_view_checks()
         for menu in self._menus:
             self._update_submenus(menu)
 
@@ -1932,7 +1934,7 @@ class MainWindow(FilesMixin, QMainWindow):
         QMessageBox.about(self, self.tr("About Photonux"), self.about_text())
 
     def preferences(self, section: str = "general") -> None:
-        """Редагування → Установки (Ctrl+K — «Основні»), див. ui/preferences_dialog.py."""
+        """Редагування → Налаштування (Ctrl+K — «Основні»), див. ui/preferences_dialog.py."""
         from photonux.ui.preferences_dialog import show_preferences
         show_preferences(self, section)
 
