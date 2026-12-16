@@ -18,7 +18,7 @@ def _reset_modifiers():
     щоб тести не впливали один на одного."""
     yield
     widget = QWidget()
-    QApplication.sendEvent(widget, QKeyEvent(QEvent.KeyPress, Qt.Key_A, Qt.NoModifier))
+    QApplication.sendEvent(widget, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier))
     widget.deleteLater()
 
 
@@ -202,15 +202,15 @@ def new_canvas(window):
     return canvas
 
 
-def move_to(canvas, x, y, modifiers=Qt.NoModifier, kind=QEvent.MouseMove,
-            buttons=Qt.NoButton):
+def move_to(canvas, x, y, modifiers=Qt.KeyboardModifier.NoModifier, kind=QEvent.Type.MouseMove,
+            buttons=Qt.MouseButton.NoButton):
     pos = canvas.mapFromScene(QPointF(x - 0.5, y - 0.5))
     event = QMouseEvent(kind, QPointF(pos), QPointF(canvas.viewport().mapToGlobal(pos)),
-                        Qt.LeftButton, buttons, modifiers)
+                        Qt.MouseButton.LeftButton, buttons, modifiers)
     QApplication.sendEvent(canvas.viewport(), event)
 
 
-def key(kind, k, modifiers=Qt.NoModifier, target=None):
+def key(kind, k, modifiers=Qt.KeyboardModifier.NoModifier, target=None):
     # Як від системи: натискання Ctrl приходить без прапорця, відпускання — з ним
     # (Qt сам перевертає прапорець клавіші-модифікатора)
     QApplication.sendEvent(target or QApplication.instance(), QKeyEvent(kind, k, modifiers))
@@ -233,29 +233,29 @@ def test_modifier_keys_change_cursor_anywhere(window):
     move_to(canvas, 50, 30)
     assert canvas.cursor_spec.shape == "brush_tip"
     # Alt натиснуто, коли фокус деінде (панель шарів) — курсор усе одно міняється
-    key(QEvent.KeyPress, Qt.Key_Alt, target=window.layers_panel)
+    key(QEvent.Type.KeyPress, Qt.Key.Key_Alt, target=window.layers_panel)
     assert canvas.cursor_spec.shape == "eyedropper"
-    key(QEvent.KeyRelease, Qt.Key_Alt, Qt.AltModifier, target=window.layers_panel)
+    key(QEvent.Type.KeyRelease, Qt.Key.Key_Alt, Qt.KeyboardModifier.AltModifier, target=window.layers_panel)
     assert canvas.cursor_spec.shape == "brush_tip"
-    key(QEvent.KeyPress, Qt.Key_Control, target=canvas)
+    key(QEvent.Type.KeyPress, Qt.Key.Key_Control, target=canvas)
     assert canvas.cursor_spec.shape == "move"
-    key(QEvent.KeyRelease, Qt.Key_Control, Qt.ControlModifier, target=canvas)
+    key(QEvent.Type.KeyRelease, Qt.Key.Key_Control, Qt.KeyboardModifier.ControlModifier, target=canvas)
     assert canvas.cursor_spec.shape == "brush_tip"
 
 
 def test_modifiers_ignored_when_mouse_is_elsewhere(window):
     canvas = new_canvas(window)
     window.toolbox.select("eyedropper")
-    key(QEvent.KeyPress, Qt.Key_Control)
+    key(QEvent.Type.KeyPress, Qt.Key.Key_Control)
     assert canvas.cursor_spec.shape == "eyedropper"
-    key(QEvent.KeyRelease, Qt.Key_Control, Qt.ControlModifier)
+    key(QEvent.Type.KeyRelease, Qt.Key.Key_Control, Qt.KeyboardModifier.ControlModifier)
 
 
 def test_brush_circle_hidden_with_alt(window):
     canvas = new_canvas(window)
     window.toolbox.select("brush")
     window.tool_settings.brush_for("brush").size = 30
-    move_to(canvas, 50, 30, Qt.AltModifier)
+    move_to(canvas, 50, 30, Qt.KeyboardModifier.AltModifier)
     assert canvas.cursor_spec.shape == "eyedropper"
     move_to(canvas, 50, 30)
     assert canvas.cursor_spec.shape == "brush_tip"
@@ -265,16 +265,16 @@ def test_space_hand_cursor_and_drag(window):
     canvas = new_canvas(window)
     window.toolbox.select("lasso")
     move_to(canvas, 50, 30)
-    key(QEvent.KeyPress, Qt.Key_Space, target=canvas)
-    assert QApplication.keyboardModifiers() == Qt.NoModifier
+    key(QEvent.Type.KeyPress, Qt.Key.Key_Space, target=canvas)
+    assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier
     assert canvas.cursor_spec.shape == "hand_open"
-    move_to(canvas, 50, 30, kind=QEvent.MouseButtonPress, buttons=Qt.LeftButton)
+    move_to(canvas, 50, 30, kind=QEvent.Type.MouseButtonPress, buttons=Qt.MouseButton.LeftButton)
     assert canvas.cursor_spec.shape == "hand_closed"
     # Qt ставить свою руку під час перетягування — у нас лишається наша
     assert canvas.viewport().cursor().shape() == Qt.CursorShape.BitmapCursor
-    move_to(canvas, 50, 30, kind=QEvent.MouseButtonRelease)
+    move_to(canvas, 50, 30, kind=QEvent.Type.MouseButtonRelease)
     assert canvas.cursor_spec.shape == "hand_open"
-    key(QEvent.KeyRelease, Qt.Key_Space, target=canvas)
+    key(QEvent.Type.KeyRelease, Qt.Key.Key_Space, target=canvas)
     assert canvas.cursor_spec.shape == "lasso"
 
 
@@ -284,7 +284,7 @@ def test_marquee_over_selection_and_modes(window):
     window.select_all()
     move_to(canvas, 50, 30)
     assert canvas.cursor_spec.shape == "move_selection"
-    move_to(canvas, 50, 30, Qt.ShiftModifier)
+    move_to(canvas, 50, 30, Qt.KeyboardModifier.ShiftModifier)
     assert canvas.cursor_spec == Cursor("crosshair", "add")
     window.tool_settings.selection_op = "intersect"
     move_to(canvas, 50, 30)
@@ -302,9 +302,9 @@ def test_zoom_tool_limit(window):
 def test_crop_handles_on_canvas(window):
     canvas = new_canvas(window)
     window.toolbox.select("crop")
-    for kind, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseMove, Qt.LeftButton),
-                          (QEvent.MouseButtonRelease, Qt.NoButton)):
-        x, y = (10, 10) if kind == QEvent.MouseButtonPress else (80, 50)
+    for kind, buttons in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton), (QEvent.Type.MouseMove, Qt.MouseButton.LeftButton),
+                          (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
+        x, y = (10, 10) if kind == QEvent.Type.MouseButtonPress else (80, 50)
         move_to(canvas, x, y, kind=kind, buttons=buttons)
     assert window.tool_controller.cropping.active()
     move_to(canvas, 40, 30)
