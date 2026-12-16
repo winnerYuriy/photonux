@@ -18,7 +18,6 @@ from typing import ClassVar
 
 import numpy as np
 from PySide6.QtCore import QEvent, QObject, QPointF, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
     QApplication, QBoxLayout, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QRadioButton,
@@ -31,6 +30,7 @@ from photonux.core.compositor import composite_region
 from photonux.core.mask import current_mask
 from photonux.core.render import Preview
 from photonux.core.sample import SAMPLE_SIZES, sample_color
+from photonux.ui import app_preferences, cursors
 from photonux.ui.icons import icon
 
 # Через скільки після останньої зміни в палітрі «Коригування» записати крок «Історії»
@@ -245,7 +245,7 @@ class AdjustDialog(QDialog):
         self.options_button = QPushButton(self.tr("Options..."), self)
         self.options_button.clicked.connect(self.auto_options)
         self.preview_check = QCheckBox(self.tr("Preview"), self)
-        self.preview_check.setChecked(True)
+        self.preview_check.setChecked(app_preferences.stored().preview)
         self.preview_check.toggled.connect(lambda _on: self.update_preview())
         self.buttons = QVBoxLayout()
         for w in (self.ok_button, self.cancel_button):
@@ -343,7 +343,8 @@ class AdjustDialog(QDialog):
             return
         self._picker = CanvasPicker(self)
         QApplication.instance().installEventFilter(self._picker)
-        self.canvas.viewport().setCursor(QCursor(Qt.CursorShape.CrossCursor))
+        # Над фото — піпетка, як у CS5, поки діалог відкритий
+        self.canvas.set_cursor_override(cursors.cursor("eyedropper", self.canvas.devicePixelRatioF()))
         self.finished.connect(self._cleanup)
         self.show_settings()
         self.update_preview()
@@ -366,7 +367,7 @@ class AdjustDialog(QDialog):
             self._picker = None
         if self.layer_mode:
             return
-        self.canvas.viewport().unsetCursor()
+        self.canvas.set_cursor_override(None)
         self.canvas.document_item.renderer.preview = None
         self.canvas.viewport().update()
 

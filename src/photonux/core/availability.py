@@ -26,8 +26,10 @@ from photonux.core import style_commands as sc
 from photonux.core.fade import can_fade
 from photonux.core.layer_style import EFFECT_KEYS, NEEDS_STAGE_12
 
-# Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux»
-ALWAYS = ("new_document", "open_document", "close", "show_about")
+# Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux», «Установки»
+ALWAYS = ("new_document", "open_document", "close", "show_about",
+          "preferences:general", "preferences:file_handling", "preferences:performance",
+          "preferences:print")
 
 # Під час вільного трансформування чи рамки (ще не застосованих) лишаються лише
 # «Скасувати» (скасовує трансформування), масштаб, «Вихід» і «Довідка».

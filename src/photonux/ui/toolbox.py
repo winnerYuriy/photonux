@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 
 from photonux.core.colors import ColorPair
 from photonux.core.tools import TR_CONTEXT, Tool, ToolBox
+from photonux.ui import app_preferences
 from photonux.ui.icons import icon
 
 
@@ -85,6 +86,7 @@ class ToolboxWidget(QWidget):
     def __init__(self, toolbox: ToolBox, colors: ColorPair, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.toolbox = toolbox
+        toolbox.shift_switch = app_preferences.stored().shift_tool_switch
         self.columns = 1
         self._buttons: dict[int, QToolButton] = {}   # номер групи → кнопка
         self._group = QButtonGroup(self)

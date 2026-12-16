@@ -27,8 +27,11 @@ def enabled(result):
 
 def test_no_document_only_new_open_exit_about():
     # Як на скріншоті CS5: без документа активні «Створити», «Відкрити», «Вихід», «Довідка»
+    # і «Редагування → Установки»
     assert enabled(states()) == set(ALWAYS)
-    assert {"new_document", "open_document", "close", "show_about"} == set(ALWAYS)
+    assert {"new_document", "open_document", "close", "show_about",
+            "preferences:general", "preferences:file_handling", "preferences:performance",
+            "preferences:print"} == set(ALWAYS)
 
 
 def test_no_document_everything_else_off():
@@ -143,7 +146,9 @@ def test_busy_transform_leaves_only_undo_view_and_exit():
     doc, hist = make(2)
     doc.selection = Selection.rect(1, 1, 5, 5, 40, 30)
     result = states(doc, hist, clipboard=True, busy=True)
-    assert enabled(result) == set(ALWAYS) - {"new_document", "open_document"} | {
+    # «Установки» теж сірі, поки трансформування не застосоване
+    preferences = {key for key in ALWAYS if key.startswith("preferences:")}
+    assert enabled(result) == set(ALWAYS) - {"new_document", "open_document"} - preferences | {
         "toggle_undo", "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels"}
 
 

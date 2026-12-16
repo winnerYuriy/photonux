@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from photonux.core import filters as fl
 from photonux.core.adjust import blend_selected
 from photonux.core.fade import fade_command
+from photonux.ui import app_preferences
 from photonux.ui.decimal_spin import DecimalSpinBox
 from photonux.ui.tool_options import blend_combo
 
@@ -172,7 +173,7 @@ class FilterDialog(QDialog):
         self.cancel_button = QPushButton(self.tr("Cancel"), self)
         self.cancel_button.clicked.connect(self.reject)
         self.preview_check = QCheckBox(self.tr("Preview"), self)
-        self.preview_check.setChecked(True)
+        self.preview_check.setChecked(app_preferences.stored().preview)
         self.preview_check.toggled.connect(lambda _on: self._schedule_canvas())
         buttons = QVBoxLayout()
         buttons.addWidget(self.ok_button)
@@ -437,7 +438,7 @@ class FadeDialog(QDialog):
         self.cancel_button = QPushButton(self.tr("Cancel"), self)
         self.cancel_button.clicked.connect(self.reject)
         self.preview_check = QCheckBox(self.tr("Preview"), self)
-        self.preview_check.setChecked(True)
+        self.preview_check.setChecked(app_preferences.stored().preview)
         self.preview_check.toggled.connect(lambda _on: self.update_canvas())
         buttons = QVBoxLayout()
         for w in (self.ok_button, self.cancel_button):

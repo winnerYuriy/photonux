@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/libexec/photonux-thumbnailer
+Exec=/usr/libexec/photonux-thumbnailer %i %o
+MimeType=application/x-photonux;
