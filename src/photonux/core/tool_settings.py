@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from photonux.core.brush import MAX_SIZE, BrushSettings
 from photonux.core.clone import SAMPLE_CURRENT, CloneSources
 from photonux.core.fill import FillSettings
+from photonux.core.gradient_tool import GradientToolSettings
 from photonux.core.heal import PATCH_SOURCE, PROXIMITY
 from photonux.core.retouch import TOOLS as RETOUCH_TOOLS
 from photonux.core.retouch import RetouchOptions
@@ -81,6 +82,8 @@ class ToolSettings:
     burn_options: RetouchOptions = field(default_factory=RetouchOptions)
     sponge_options: RetouchOptions = field(default_factory=RetouchOptions)
     fill: FillSettings = field(default_factory=FillSettings)
+    # «Градієнт» (етап 12а): градієнт, тип, режим, непрозорість, прапорці
+    gradient: GradientToolSettings = field(default_factory=GradientToolSettings)
     # Чарівна паличка (етап 13б); її допуск беруть і «Розширити», «Подібні відтінки»
     wand: WandSettings = field(default_factory=WandSettings)
     sample_size: str = "point"
@@ -166,5 +169,8 @@ class ToolSettings:
             return True
         if tool_id == "paint_bucket":
             self.fill.opacity = value
+            return True
+        if tool_id == "gradient":
+            self.gradient.opacity = value
             return True
         return False

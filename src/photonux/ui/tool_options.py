@@ -737,6 +737,80 @@ class FillOptions(ToolOptions):
         _set_check(self.all_layers, fill.all_layers)
 
 
+class GradientOptions(ToolOptions):
+    """«Градієнт», як у CS5: зразок і вибір градієнта, п'ять типів, «Режим»,
+    «Непрозорість», «Інверсія», «Дизеринг», «Прозорість»."""
+
+    TYPES = ("linear", "radial", "angle", "reflected", "diamond")
+
+    def build(self) -> None:
+        from photonux.ui.gradient_widgets import TYPE_TITLES, type_icon
+        g = self.settings.gradient
+        self.picker = None
+        self.picker_slot = QHBoxLayout()
+        self.row.addLayout(self.picker_slot)
+        self.type_buttons = {}
+        for kind in self.TYPES:
+            button = QToolButton(self)
+            button.setCheckable(True)
+            button.setAutoRaise(True)
+            button.setIcon(type_icon(kind))
+            button.setToolTip(QCoreApplication.translate("ToolOptions", TYPE_TITLES[kind]))
+            button.clicked.connect(lambda _c=False, k=kind: self._set_kind(k))
+            self.row.addWidget(button)
+            self.type_buttons[kind] = button
+        self._label(self.tr("Mode:"))
+        self.mode = blend_combo(self)
+        self.mode.activated.connect(lambda i: setattr(g, "mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self.opacity = SliderPopupField(self.tr("Opacity:"), 1, 100, "%", self)
+        self.opacity.value_changed.connect(lambda v: setattr(g, "opacity", v / 100))
+        self.row.addWidget(self.opacity)
+        self.reverse = QCheckBox(self.tr("Reverse"), self)
+        self.reverse.toggled.connect(self._set_reverse)
+        self.dither = QCheckBox(self.tr("Dither"), self)
+        self.dither.toggled.connect(lambda on: setattr(g, "dither", on))
+        self.transparency = QCheckBox(self.tr("Transparency"), self)
+        self.transparency.toggled.connect(lambda on: setattr(g, "transparency", on))
+        for check in (self.reverse, self.dither, self.transparency):
+            self.row.addWidget(check)
+
+    def attach(self, library, colors, ask_color) -> None:
+        """Набір градієнтів і кольори головного вікна (після побудови панелі)."""
+        from photonux.ui.gradient_widgets import GradientPicker
+        self.picker = GradientPicker(library, colors, ask_color, self)
+        self.picker.set_gradient(self.settings.gradient.gradient)
+        self.picker.changed.connect(self._gradient_changed)
+        self.picker_slot.addWidget(self.picker)
+        self.refresh()
+
+    def _gradient_changed(self) -> None:
+        self.settings.gradient.gradient = self.picker.gradient().copy()
+
+    def _set_kind(self, kind: str) -> None:
+        self.settings.gradient.kind = kind
+        self.refresh()
+
+    def _set_reverse(self, on: bool) -> None:
+        self.settings.gradient.reverse = on
+        if self.picker is not None:
+            self.picker.reverse = on
+            self.picker.refresh()
+
+    def refresh(self) -> None:
+        g = self.settings.gradient
+        for kind, button in self.type_buttons.items():
+            button.setChecked(kind == g.kind)
+        _set_combo(self.mode, g.mode)
+        self.opacity.set_value(round(g.opacity * 100))
+        _set_check(self.reverse, g.reverse)
+        _set_check(self.dither, g.dither)
+        _set_check(self.transparency, g.transparency)
+        if self.picker is not None:
+            self.picker.reverse = g.reverse
+            self.picker.refresh()
+
+
 class EyedropperOptions(ToolOptions):
     """Піпетка: розмір зразка і джерело (поточний шар / усі шари)."""
 
@@ -1149,6 +1223,7 @@ OPTIONS_CLASSES = {
     "red_eye": RedEyeOptions,
     "eraser": EraserOptions,
     "paint_bucket": FillOptions,
+    "gradient": GradientOptions,
     "blur": FocusOptions,
     "sharpen": FocusOptions,
     "smudge": FocusOptions,

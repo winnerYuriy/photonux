@@ -20,6 +20,7 @@ from photonux.core.selection import SelectCommand, snap_45
 from photonux.core.sample import sample_color
 from photonux.ui.cloning import CLONE_TOOLS, CloneHandler
 from photonux.ui.cropping import CropHandler
+from photonux.ui.gradienting import GradientHandler
 from photonux.ui.healing import HealingHandler
 from photonux.ui.selecting import SELECTION_TOOLS, SelectionHandler
 from photonux.ui.transforming import TransformHandler
@@ -47,7 +48,8 @@ BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing",
 # Група J без пензля: латка й червоні очі
 CLICK_TOOLS = ("patch", "red_eye", "magic_wand")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
-TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "eyedropper",
+TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "gradient",
+                   "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
                    "spot_healing", "healing_brush", "patch", "red_eye",
                    "magic_wand") + rt.TOOLS
@@ -73,6 +75,7 @@ class ToolController:
         self.transforming = TransformHandler(window)
         self.cloning = CloneHandler(window)
         self.healing = HealingHandler(window, self.cloning, self.selecting)
+        self.gradient = GradientHandler(window)
         self.mover = None          # тягнемо інструментом «Переміщення»
         self._move_start: tuple[float, float] | None = None
         # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
@@ -88,7 +91,7 @@ class ToolController:
     def handles(self, tool_id: str | None = None) -> bool:
         if self.transforming.active():
             return True
-        return (tool_id or self.tool_id) in (PAINT_TOOLS + ("eyedropper", "move", "crop")
+        return (tool_id or self.tool_id) in (PAINT_TOOLS + ("eyedropper", "move", "crop", "gradient")
                                              + SELECTION_TOOLS + CLICK_TOOLS)
 
     def brush_size(self) -> int | None:
@@ -132,7 +135,8 @@ class ToolController:
             if self._can_paint(canvas):
                 self.healing.red_eye(canvas, x, y)
             return
-        if tool == "eyedropper" or (alt and tool in PAINT_TOOLS and tool not in rt.TOOLS):
+        if tool == "eyedropper" or (alt and (tool in PAINT_TOOLS or tool == "gradient")
+                                    and tool not in rt.TOOLS):
             # Alt з пензлем чи заливкою — тимчасова піпетка (як у CS5).
             # Піпеткою Alt+клік бере фоновий колір.
             self.sampling = True
@@ -140,6 +144,10 @@ class ToolController:
             return
         if tool == "paint_bucket":
             self._fill(canvas, x, y)
+            return
+        if tool == "gradient":
+            if self._can_paint(canvas):
+                self.gradient.press(canvas, x, y)
             return
         if tool in rt.TOOLS:
             # Alt: освітлювач ↔ затемнювач, розмиття ↔ різкість, палець — «Малювання пальцем»
@@ -168,6 +176,9 @@ class ToolController:
             return
         if not pressed:
             return
+        if self.gradient.active():
+            self.gradient.move(canvas, x, y, bool(modifiers & Qt.KeyboardModifier.ShiftModifier))
+            return
         if self.sampling:
             tool = self.tool_id
             self._sample(canvas, x, y,
@@ -195,6 +206,9 @@ class ToolController:
             return
         if self.tool_id == "patch":
             self.healing.patch_release(canvas, x, y, modifiers)
+            return
+        if self.gradient.active():
+            self.gradient.release(canvas, x, y, bool(modifiers & Qt.KeyboardModifier.ShiftModifier))
             return
         self.sampling = False
         self.airbrush_timer.stop()
@@ -315,6 +329,7 @@ class ToolController:
         if self.tool_id == "patch":
             self.selecting.draw_overlay(canvas, painter, "lasso", modifiers)
             self.healing.draw_patch_overlay(canvas, painter)
+        self.gradient.draw_overlay(canvas, painter)
 
     def needs_full_repaint(self) -> bool:
         """Рух миші змінює не лише коло пензля (накладання й хрестик штампа)."""
@@ -325,6 +340,7 @@ class ToolController:
         застосовується (відхилення: CS5 питає)."""
         self.transforming.commit()
         self.selecting.reset()
+        self.gradient.cancel()
         if self.cropping.active():
             self.cropping.cancel()   # відхилення: CS5 питає, чи обрізати
 

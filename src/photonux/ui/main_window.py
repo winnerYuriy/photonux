@@ -42,6 +42,7 @@ from photonux.core.selection import SelectCommand, Selection
 from photonux.core.document import Document
 from photonux.core.brush_presets import PresetList, parse_presets
 from photonux.core import style_commands as sc
+from photonux.core.gradient_presets import GradientLibrary
 from photonux.core.style_library import StyleLibrary
 from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
@@ -123,6 +124,10 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         self.fill_options = FillOptions()   # останні значення «Виконати заливку»
         self.brush_presets = load_saved_presets()
         self.brush_presets.add_listener(lambda: save_presets_setting(self.brush_presets))
+        # Набір градієнтів (етап 12а): спільний для інструмента, шарів-заливок і стилів
+        self.gradient_library = load_saved_gradients()
+        self.gradient_library.add_listener(
+            lambda: save_gradients_setting(self.gradient_library))
         self.tool_controller = ToolController(self)
         self._untitled_counter = 0
 
@@ -161,6 +166,8 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             if picker is not None:
                 picker.set_presets(self.brush_presets)
                 picker.changed.connect(self._brush_changed)
+        self.options_bar.panels["gradient"].attach(
+            self.gradient_library, self.current_colors, self.ask_color)
         crop = self.options_bar.panels["crop"]
         crop.is_active = lambda: self.tool_controller.cropping.active()
         crop.document = self._document
@@ -508,6 +515,10 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
 
     def current_canvas(self) -> CanvasView | None:
         return self.tabs.currentWidget()
+
+    def current_colors(self) -> tuple:
+        """Основний і фоновий кольори (для градієнтів з такими точками)."""
+        return tuple(self.colors.foreground), tuple(self.colors.background)
 
     def ask_color(self, color: tuple[int, int, int], title: str):
         """Діалог «Вибір кольору». None — скасовано."""
@@ -2029,6 +2040,21 @@ def load_saved_styles() -> StyleLibrary:
 
 def save_styles_setting(library: StyleLibrary) -> None:
     QSettings().setValue("styles/library", library.to_json())
+
+
+def load_saved_gradients() -> GradientLibrary:
+    """Набір градієнтів з налаштувань (або власний набір за замовчуванням)."""
+    text = QSettings().value("gradients/library", "")
+    if text:
+        try:
+            return GradientLibrary.from_json(str(text))
+        except (ValueError, KeyError, TypeError, IndexError):
+            pass
+    return GradientLibrary()
+
+
+def save_gradients_setting(library: GradientLibrary) -> None:
+    QSettings().setValue("gradients/library", library.to_json())
 
 
 def load_saved_presets() -> PresetList:

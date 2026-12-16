@@ -13,7 +13,7 @@ def test_tools_follow_cs5_order():
     first_in_groups = [group.tools[0].id for group in box.groups]
     assert first_in_groups == [
         "move", "rect_marquee", "lasso", "quick_selection", "crop", "eyedropper", "spot_healing",
-        "brush", "clone_stamp", "eraser", "paint_bucket", "blur", "dodge", "hand", "zoom",
+        "brush", "clone_stamp", "eraser", "gradient", "blur", "dodge", "hand", "zoom",
     ]
 
 

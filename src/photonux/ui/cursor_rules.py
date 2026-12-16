@@ -136,10 +136,12 @@ def resolve(state: CursorState, prefs: CursorPrefs = DEFAULT_PREFS) -> Cursor:
         return _tip(state, prefs)
     if state.alt and tool in CLONE_TOOLS:
         return Cursor("target")       # Alt+клік — точка джерела
-    if state.alt and tool in PAINT_TOOLS and tool not in rt.TOOLS:
+    if state.alt and (tool in PAINT_TOOLS or tool == "gradient") and tool not in rt.TOOLS:
         return Cursor("precise" if precise_other else "eyedropper")   # тимчасова піпетка
     if tool in BRUSH_TOOLS:
         return _tip(state, prefs)
+    if tool == "gradient":
+        return Cursor("crosshair")       # як у CS5: хрестик
     if tool in ("paint_bucket", "patch", "red_eye"):
         return Cursor("precise" if precise_other else tool)
     return Cursor("arrow")
