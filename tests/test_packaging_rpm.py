@@ -72,3 +72,65 @@ def test_metainfo_is_valid():
     result = subprocess.run(["appstreamcli", "validate", "--no-net", str(METAINFO)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def spec_section(name: str) -> list[str]:
+    """Рядки розділу spec (%install, %files…) без коментарів і порожніх рядків."""
+    lines: list[str] = []
+    inside = False
+    for raw in SPEC.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line.startswith("%") and line.split()[0] in {
+                "%prep", "%build", "%install", "%check", "%files", "%changelog",
+                "%description", "%post", "%postun", "%pre", "%preun"}:
+            inside = line.split()[0] == name
+            continue
+        if inside and line and not line.startswith("#"):
+            lines.append(line)
+    return lines
+
+
+def test_install_section_has_no_bare_paths():
+    # У %install кожен рядок — команда оболонки. Голий шлях на кшталт
+    # %{_libexecdir}/photonux-thumbnailer rpmbuild спробує виконати й впаде
+    # (так зламалася збірка випуску 0.1.8). Шляхам місце в %files.
+    bare = [line for line in spec_section("%install")
+            if line.startswith(("%{_", "/")) and " " not in line]
+    assert bare == []
+
+
+def test_every_packaged_path_is_installed():
+    # Кожен шлях із %files має з'явитися в %{buildroot} у розділі %install
+    install = "\n".join(spec_section("%install"))
+    for path in spec_section("%files"):
+        prefix = path.split("*")[0].rstrip("/")
+        assert "%{buildroot}" + prefix in install, path
+
+
+@pytest.mark.skipif(shutil.which("rpmbuild") is None,
+                    reason="немає rpmbuild (пакет rpm)")
+def test_spec_builds_with_stub_sources(tmp_path):
+    # Справжній rpmbuild на заглушках замість теки PyInstaller: ловить помилки
+    # у spec ще до випуску, а не на кроці «Збірка RPM» у release.yml
+    src = tmp_path / "SOURCES"
+    (src / "photonux").mkdir(parents=True)
+    (src / "icons").mkdir()
+    app = src / "photonux" / "photonux"
+    app.write_text("#!/bin/sh\n")
+    app.chmod(0o755)
+    shutil.copy(DESKTOP, src)
+    shutil.copy(ROOT / "packaging" / "appimage" / "photonux-mime.xml", src)
+    shutil.copy(METAINFO, src)
+    for name in ("photonux-thumbnailer", "photonux.thumbnailer"):
+        shutil.copy(ROOT / "packaging" / "thumbnailer" / name, src)
+    shutil.copy(ROOT / "src" / "photonux" / "resources" / "icons" / "photonux.svg",
+                src / "icons")
+    (src / "icons" / "64.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (src / "requires.inc").write_text("Requires: libc.so.6()(64bit)\n")
+    result = subprocess.run(
+        ["rpmbuild", "-bb", "--target", "x86_64",
+         "--define", f"_topdir {tmp_path}", "--define", "pkg_version 0.0.0",
+         str(SPEC)],
+        capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-3000:]
+    assert (tmp_path / "RPMS" / "x86_64" / "photonux-0.0.0-1.x86_64.rpm").is_file()
