@@ -147,3 +147,110 @@ def read_type(item, default: str = gr.LINEAR) -> str:
 
 def write_type(kind: str) -> Enumerated:
     return Enumerated(b"GrdT", TYPES.get(kind, b"Lnr "))
+
+
+# --- розміщення градієнта: «Накладання градієнта», обведення, шар-заливка ----------------
+
+def read_placement(desc) -> dict:
+    """Стиль, кут, масштаб (%), «Інверсія», «Вирівняти по шару», зсув (частки рамки)
+    і «Дизеринг» з дескриптора ефекту чи шару-заливки («GrFl», «FrFX», «GdFl»)."""
+    offset = desc.get(b"Ofst")
+    ox = oy = 0.0
+    if offset is not None and hasattr(offset, "get"):
+        ox = min(1.0, max(-1.0, _number(offset.get(b"Hrzn"), 0.0) / 100))
+        oy = min(1.0, max(-1.0, _number(offset.get(b"Vrtc"), 0.0) / 100))
+    return {
+        "gradient": read_gradient(desc.get(b"Grad")),
+        "style": read_type(desc.get(b"Type")),
+        "angle": int(round(_number(desc.get(b"Angl"), 90.0))),
+        "scale": int(round(_number(desc.get(b"Scl "), 100.0))),
+        "reverse": bool(_value(desc.get(b"Rvrs", False))),
+        "align": bool(_value(desc.get(b"Algn", True))),
+        "offset": (ox, oy),
+        "dither": bool(_value(desc.get(b"Dthr", False))),
+    }
+
+
+def write_placement(desc, params: dict, dither: bool | None = None,
+                    order=(b"Grad", b"Angl", b"Type", b"Rvrs", b"Dthr", b"Algn", b"Scl ",
+                           b"Ofst")) -> None:
+    """Записати градієнт і його розміщення в desc у порядку order (як пише CS5).
+    dither None — ключа «Дизеринг» немає (у «Накладанні градієнта» CS5 його немає)."""
+    ox, oy = params.get("offset", (0.0, 0.0))
+    point = new_descriptor(b"Pnt ")
+    point[b"Hrzn"] = UnitFloat(unit=Unit.Percent, value=float(ox * 100))
+    point[b"Vrtc"] = UnitFloat(unit=Unit.Percent, value=float(oy * 100))
+    values = {
+        b"Grad": write_gradient(params["gradient"]),
+        b"Angl": UnitFloat(unit=Unit.Angle, value=float(params.get("angle", 90))),
+        b"Type": write_type(params.get("style", gr.LINEAR)),
+        b"Rvrs": Bool(bool(params.get("reverse"))),
+        b"Dthr": None if dither is None else Bool(bool(dither)),
+        b"Algn": Bool(bool(params.get("align", True))),
+        b"Scl ": UnitFloat(unit=Unit.Percent, value=float(params.get("scale", 100))),
+        b"Ofst": point,
+    }
+    for key in order:
+        if values.get(key) is not None:
+            desc[key] = values[key]
+
+
+# --- шари-заливки: блоки «SoCo» і «GdFl» ------------------------------------------------
+
+def read_fill(tagged_blocks):
+    """FillContent шару-заливки з блоків запису PSD; None — не заливка кольором чи
+    градієнтом (візерунок — етап 12б)."""
+    from psd_tools.constants import Tag
+
+    from photonux.core import fill_layer as fl
+
+    solid = tagged_blocks.get_data(Tag.SOLID_COLOR_SHEET_SETTING)
+    if solid is not None:
+        return fl.FillContent(fl.SOLID, _read_color(solid.get(b"Clr ")) or (0, 0, 0))
+    desc = tagged_blocks.get_data(Tag.GRADIENT_FILL_SETTING)
+    if desc is None:
+        return None
+    p = read_placement(desc)
+    style = p["style"] if p["style"] in gr.TYPES else gr.LINEAR
+    return fl.FillContent(fl.GRADIENT, gradient=p["gradient"], style=style,
+                          angle=float(p["angle"]), scale=p["scale"] / 100,
+                          reverse=p["reverse"], dither=p["dither"], align=p["align"],
+                          offset=p["offset"])
+
+
+def fill_block(content) -> tuple[bytes, bytes]:
+    """Блок шару-заливки («SoCo» чи «GdFl», версія 16) — як пише CS5: значення
+    за замовчуванням («Інверсія», «Вирівняти», масштаб 100 %) не записуються."""
+    import io
+
+    from psd_tools.psd.descriptor import DescriptorBlock
+
+    from photonux.core import fill_layer as fl
+    from photonux.io.psd_styles import CLASS_NAME
+
+    root = DescriptorBlock(version=16, name=CLASS_NAME, classID=b"null")
+    if content.kind == fl.SOLID:
+        root[b"Clr "] = _write_color(content.color)
+        key = b"SoCo"
+    else:
+        key = b"GdFl"
+        if content.dither:
+            root[b"Dthr"] = Bool(True)
+        if content.reverse:
+            root[b"Rvrs"] = Bool(True)
+        root[b"Angl"] = UnitFloat(unit=Unit.Angle, value=float(content.angle))
+        root[b"Type"] = write_type(content.style)
+        root[b"Grad"] = write_gradient(content.gradient)
+        if abs(content.scale - 1.0) > 1e-6:
+            root[b"Scl "] = UnitFloat(unit=Unit.Percent, value=float(round(content.scale * 100)))
+        if not content.align:
+            root[b"Algn"] = Bool(False)
+        ox, oy = content.offset
+        if ox or oy:
+            point = new_descriptor(b"Pnt ")
+            point[b"Hrzn"] = UnitFloat(unit=Unit.Percent, value=float(ox * 100))
+            point[b"Vrtc"] = UnitFloat(unit=Unit.Percent, value=float(oy * 100))
+            root[b"Ofst"] = point
+    out = io.BytesIO()
+    root.write(out)
+    return key, out.getvalue()

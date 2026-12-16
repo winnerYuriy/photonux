@@ -171,3 +171,80 @@ def test_layers_panel_menu_has_fill_items(window, monkeypatch):
     monkeypatch.setattr(window, "new_fill_layer", lambda kind, ask=True: called.append((kind, ask)))
     names["new_fill_gradient"].trigger()
     assert called == [("gradient", False)]
+
+
+# --- PSD ---------------------------------------------------------------------------
+
+
+def test_psd_round_trip_fill_layers(tmp_path):
+    from psd_tools import PSDImage
+    from psd_tools.constants import Tag
+
+    from photonux.io import psd
+
+    doc = make_doc()
+    content = gradient_content()
+    content.style, content.angle, content.scale = gr.RADIAL, 30.0, 0.5
+    content.reverse, content.dither, content.offset = True, True, (0.1, -0.2)
+    fl.NewFillLayerCommand(content).do(doc)
+    fl.NewFillLayerCommand(fl.FillContent(fl.SOLID, (1, 2, 3))).do(doc)
+    path = tmp_path / "fill.psd"
+    psd.save(doc, path)
+    again = psd.load(path)
+    assert again.layers[1].fill == content and again.layers[2].fill.color == (1, 2, 3)
+    assert again.layers[1].edit_mask and not again.import_notes
+    layers = list(PSDImage.open(path))
+    assert type(layers[1]).__name__ == "GradientFill"
+    assert type(layers[2]).__name__ == "SolidColorFill"
+    block = layers[1].tagged_blocks.get_data(Tag.GRADIENT_FILL_SETTING)
+    assert block[b"Scl "].value == 50.0 and block[b"Rvrs"] and block[b"Dthr"]
+
+
+def test_psd_default_gradient_fill_written_short(tmp_path):
+    """Як у CS5: значення за замовчуванням у «GdFl» не пишуться."""
+    from psd_tools import PSDImage
+    from psd_tools.constants import Tag
+
+    from photonux.io import psd
+
+    doc = make_doc()
+    fl.NewFillLayerCommand(gradient_content()).do(doc)
+    path = tmp_path / "f.psd"
+    psd.save(doc, path)
+    block = list(PSDImage.open(path))[1].tagged_blocks.get_data(Tag.GRADIENT_FILL_SETTING)
+    assert list(block.keys()) == [b"Angl", b"Type", b"Grad"]
+
+
+def test_psd_gradient_map_layer(tmp_path):
+    from psd_tools import PSDImage
+    from psd_tools.constants import Tag
+
+    from photonux.core import adjust_layer as al
+    from photonux.core.gradient_map import GradientMap
+    from photonux.io import psd
+
+    doc = make_doc()
+    settings = GradientMap(gr.two_color("Карта", (10, 20, 30), (200, 210, 220)), True, True)
+    settings.gradient.colors[0].midpoint = 0.3
+    al.NewAdjustmentLayerCommand(al.GRADIENT_MAP, settings=settings).do(doc)
+    path = tmp_path / "m.psd"
+    psd.save(doc, path)
+    again = psd.load(path)
+    assert again.layers[1].adjustment.settings == settings
+    block = list(PSDImage.open(path))[1].tagged_blocks.get_data(Tag.GRADIENT_MAP)
+    assert block.version == 1 and block.is_reversed and block.is_dithered
+    assert [s.location for s in block.color_stops] == [0, 4096]
+    assert block.color_stops[0].midpoint == 30
+    assert tuple(block.color_stops[1].color[:3]) == (200 * 257, 210 * 257, 220 * 257)
+
+
+def test_psd_noise_gradient_fill_note(tmp_path):
+    from photonux.io import psd
+
+    doc = make_doc()
+    fl.NewFillLayerCommand(fl.FillContent(fl.GRADIENT, gradient=gr.Gradient("Ш", gr.NOISE))).do(doc)
+    path = tmp_path / "n.psd"
+    psd.save(doc, path)
+    again = psd.load(path)
+    assert again.layers[1].fill.gradient.kind == gr.NOISE
+    assert any("noise" in n.lower() or "шум" in n.lower() for n in again.import_notes)

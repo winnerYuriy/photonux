@@ -75,7 +75,7 @@ def test_pnx_thumbnail_does_not_change_format_version(tmp_path):
     path = tmp_path / "v.pnx"
     pnx.save(wide_doc(), path)
     with zipfile.ZipFile(path) as z:
-        assert json.loads(z.read("document.json"))["version"] == 5
+        assert json.loads(z.read("document.json"))["version"] == pnx.FORMAT_VERSION
 
 
 def test_psd_has_thumbnail_resource(tmp_path):

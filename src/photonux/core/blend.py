@@ -453,12 +453,16 @@ def _content_of(content, shape) -> tuple[np.ndarray, np.ndarray]:
 def _piece_over(rgb, alpha, piece, weight=None, atop: bool = False,
                 dense: bool = False) -> None:
     _place, a8, color, mode, opacity = piece
+    if a8.ndim == 3:
+        # Шматок з градієнтом: свій колір у кожному пікселі (RGBA uint8)
+        color = a8[..., :3]
+        a8 = a8[..., 3]
     if dense:
         a = a8[..., None].astype(np.float32) * np.float32(opacity / 255)
         if weight is not None:
             a *= weight
         src = np.empty(rgb.shape, np.float32)
-        src[...] = np.array(color, np.float32) / 255
+        src[...] = np.asarray(color, np.float32) / 255
         if atop:
             _atop_arrays(rgb, alpha, src, a, mode)
         else:
@@ -475,7 +479,8 @@ def _piece_over(rgb, alpha, piece, weight=None, atop: bool = False,
         sub_a = alpha[where]
         sub_w = None if weight is None or not isinstance(weight, np.ndarray) \
             else weight[where]
-        _piece_over(sub_rgb, sub_a, (_place, a8[where], color, mode, opacity),
+        sub_color = color[where] if isinstance(color, np.ndarray) else color
+        _piece_over(sub_rgb, sub_a, (_place, a8[where], sub_color, mode, opacity),
                     sub_w if weight is not None else None, atop, dense=True)
         rgb[where] = sub_rgb
         alpha[where] = sub_a
@@ -484,7 +489,7 @@ def _piece_over(rgb, alpha, piece, weight=None, atop: bool = False,
     a *= np.float32(opacity / 255)
     if weight is not None:
         a *= weight
-    src = np.broadcast_to(np.array(color, np.float32) / 255, rgb.shape)
+    src = np.broadcast_to(np.asarray(color, np.float32) / 255, rgb.shape)
     if atop:
         _atop_arrays(rgb, alpha, np.ascontiguousarray(src), a, mode)
     else:

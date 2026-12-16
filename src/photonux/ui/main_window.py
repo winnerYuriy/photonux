@@ -1672,7 +1672,9 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         """Показати вікно «Стиль шару»; (стиль, властивості, світло) або None."""
         from photonux.ui.layer_style_dialog import LayerStyleDialog
         dialog = LayerStyleDialog(layer, page, apply_preview, self.ask_color,
-                                  self.style_library, light, self)
+                                  self.style_library, light, self,
+                                  gradients=self.gradient_library, colors=self.current_colors,
+                                  canvas=self.current_canvas())
         self.layer_style_dialog = dialog
         try:
             if not self.exec_dialog(dialog):

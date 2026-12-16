@@ -192,7 +192,7 @@ def test_layer_style_rules():
     result = action_states(EditorState(doc, hist))
     # Звичайний шар без стилю: вікно є, копіювати / очищати / масштабувати нічого
     assert result["layer_style:drop_shadow"] and result["layer_style:stroke"]
-    assert not result["layer_style:gradient_overlay"]      # етап 12
+    assert result["layer_style:gradient_overlay"]          # етап 12а
     assert not result["layer_style:pattern_overlay"]
     assert not result["copy_layer_style"] and not result["clear_layer_style"]
     assert not result["scale_effects"] and not result["create_layers"]

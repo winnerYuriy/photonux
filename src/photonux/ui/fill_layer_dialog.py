@@ -17,16 +17,23 @@ from photonux.ui.gradient_map_dialog import resolved
 from photonux.ui.gradient_widgets import STYLE_TITLES, GradientPicker
 
 
-class _ImageDrag(QObject):
-    """Перетягування по зображенню, поки відкрите вікно: зсув центру градієнта."""
+class ImageDrag(QObject):
+    """Перетягування по зображенню, поки відкрите вікно: зсув центру градієнта
+    (у частках полотна). get() — поточний зсув, put(зсув) — новий."""
 
-    def __init__(self, dialog: "GradientFillDialog") -> None:
-        super().__init__(dialog)
-        self.dialog = dialog
+    def __init__(self, parent, canvas, get, put) -> None:
+        super().__init__(parent)
+        self.canvas = canvas
+        self.get = get
+        self.put = put
         self.start = None
+        QApplication.instance().installEventFilter(self)
+
+    def remove(self) -> None:
+        QApplication.instance().removeEventFilter(self)
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
-        canvas = self.dialog.canvas
+        canvas = self.canvas
         if canvas is None or obj is not canvas.viewport():
             return False
         kind = event.type()
@@ -36,13 +43,11 @@ class _ImageDrag(QObject):
         inverse, _ok = canvas.viewportTransform().inverted()
         pos = inverse.map(event.position() + QPointF(0.5, 0.5))
         if kind == QEvent.Type.MouseButtonPress:
-            self.start = (pos.x(), pos.y(), tuple(self.dialog.content.offset))
+            self.start = (pos.x(), pos.y(), tuple(self.get()))
         elif kind == QEvent.Type.MouseMove and self.start is not None:
             x0, y0, (ox, oy) = self.start
             doc = canvas.document
-            self.dialog.content.offset = (ox + (pos.x() - x0) / doc.width,
-                                          oy + (pos.y() - y0) / doc.height)
-            self.dialog.changed()
+            self.put((ox + (pos.x() - x0) / doc.width, oy + (pos.y() - y0) / doc.height))
         elif kind == QEvent.Type.MouseButtonRelease:
             self.start = None
         return True
@@ -107,13 +112,13 @@ class GradientFillDialog(QDialog):
         layout.addWidget(buttons)
         self._drag = None
         if canvas is not None:
-            self._drag = _ImageDrag(self)
-            QApplication.instance().installEventFilter(self._drag)
+            self._drag = ImageDrag(self, canvas, lambda: self.content.offset,
+                                   lambda offset: self._set("offset", offset))
             self.finished.connect(self._cleanup)
 
     def _cleanup(self) -> None:
         if self._drag is not None:
-            QApplication.instance().removeEventFilter(self._drag)
+            self._drag.remove()
             self._drag = None
 
     def _gradient_changed(self) -> None:

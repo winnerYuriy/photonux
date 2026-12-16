@@ -256,8 +256,11 @@ class CreateLayersCommand(Command):
         for piece in render.pieces:
             info = piece.info
             pixels = np.zeros((doc.height, doc.width, 4), np.uint8)
-            pixels[..., :3] = info.color
-            pixels[..., 3] = piece.alpha
+            if piece.alpha.ndim == 3:   # градієнт: колір у кожному пікселі
+                pixels[...] = piece.alpha
+            else:
+                pixels[..., :3] = info.color
+                pixels[..., 3] = piece.alpha
             name = QCoreApplication.translate(
                 "LayerStyle", PIECE_NAMES.get((info.key, info.part),
                                               "%1's " + effect_name(info.key)))

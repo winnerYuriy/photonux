@@ -8,7 +8,8 @@
 - «Рівні»: `levl` (як `.alv`);
 - «Криві»: `curv` (як `.acv`, але лише змінені канали);
 - «Відтінок/насиченість»: `hue2`;
-- «Інверсія»: `nvrt` (без даних).
+- «Інверсія»: `nvrt` (без даних);
+- «Карта градієнта» (етап 12а): `grdm`.
 
 Читання бере вже розібрані psd-tools блоки, запис — власний код (як і весь
 запис PSD у Photonux).
@@ -22,8 +23,10 @@ import numpy as np
 from psd_tools.constants import Tag
 
 from photonux.core import adjust as aj
+from photonux.core import gradient as gr
 from photonux.core import adjust_layer as al
 from photonux.core import hue_sat as hs
+from photonux.core.gradient_map import GradientMap
 
 # Канали в PSD: 0 — зведена крива (RGB), 1, 2, 3 — R, G, B
 _CHANNEL_KEYS = aj.CHANNELS            # ("rgb", "r", "g", "b")
@@ -54,7 +57,46 @@ def read(tagged_blocks) -> al.Adjustment | None:
             data(Tag.BRIGHTNESS_AND_CONTRAST), data(Tag.CONTENT_GENERATOR_EXTRA_DATA)))
     if Tag.INVERT in tagged_blocks:
         return al.Adjustment(al.INVERT, None)
+    if data(Tag.GRADIENT_MAP) is not None:
+        return al.Adjustment(al.GRADIENT_MAP, _read_gradient_map(data(Tag.GRADIENT_MAP)))
     return None
+
+
+# Модель кольору шумового градієнта в «grdm». 3 (RGB) видно у файлах Photoshop;
+# 4 і 6 — припущення за порядком у дескрипторі, звіримо з CS5 (psd-test/gradient-check/)
+_GRDM_MODELS = {3: gr.MODEL_RGB, 4: gr.MODEL_HSB, 6: gr.MODEL_LAB}
+_GRDM_MODELS_TO = {v: k for k, v in _GRDM_MODELS.items()}
+
+
+def _read_gradient_map(block) -> GradientMap:
+    """Блок «grdm»: точки (положення 0…4096, середня точка 0…100, колір 16 біт,
+    непрозорість 0…255), «Гладкість» 0…4096; шумовий — зерно, «Шорсткість» 0…4096,
+    межі каналів 0…32768."""
+    name = str(block.name or "").rstrip("\x00")
+    if int(block.mode) == 1:
+        noise = gr.NoiseSettings(
+            roughness=min(1.0, int(block.roughness) / 4096),
+            model=_GRDM_MODELS.get(int(block.color_model), gr.MODEL_RGB),
+            minimum=tuple(int(round(v / 327.68)) for v in (list(block.minimum_color) + [0] * 4)[:4]),
+            maximum=tuple(int(round(v / 327.68)) for v in (list(block.maximum_color) + [32768] * 4)[:4]),
+            restrict=bool(block.use_vector_color), transparency=bool(block.show_transparency),
+            seed=int(block.random_seed))
+        gradient = gr.Gradient(name, gr.NOISE, noise=noise)
+    else:
+        colors, opacities = [], []
+        for stop in block.color_stops:
+            rgb = tuple(int(round(c / 257)) for c in list(stop.color)[:3])
+            colors.append(gr.ColorStop(stop.location / 4096, rgb))
+        for stop in block.transparency_stops:
+            opacities.append(gr.OpacityStop(stop.location / 4096, min(1.0, stop.opacity / 255)))
+        for stops, raw in ((colors, block.color_stops), (opacities, block.transparency_stops)):
+            for i, stop in enumerate(stops):
+                stop.midpoint = min(0.95, max(0.05, raw[i].midpoint / 100))
+        gradient = gr.Gradient(name, gr.SOLID, min(1.0, int(block.interpolation) / 4096),
+                               colors or [gr.ColorStop(0.0, (0, 0, 0)),
+                                          gr.ColorStop(1.0, (255, 255, 255))],
+                               opacities or [gr.OpacityStop(0.0, 1.0), gr.OpacityStop(1.0, 1.0)])
+    return GradientMap(gradient, bool(block.is_dithered), bool(block.is_reversed))
 
 
 def _read_curves(block) -> aj.Curves:
@@ -137,6 +179,8 @@ def blocks(adjustment: al.Adjustment) -> list[tuple[bytes, bytes]]:
         return [(b"brit", struct.pack(">hhHBx", 0, 0, 0, 0)), (b"CgEd", _brightness(s))]
     if kind == al.INVERT:
         return [(b"nvrt", b"")]
+    if kind == al.GRADIENT_MAP:
+        return [(b"grdm", _gradient_map(s))]
     raise ValueError(f"unknown adjustment: {kind}")
 
 
@@ -200,6 +244,39 @@ def _hue_saturation(s: hs.HueSaturation) -> bytes:
         middle = int(round(r.b + ((r.c - r.b) % 360) / 2)) % 360
         middles += struct.pack(">3h", middle, 100, 50)
     return data + middles
+
+
+def _unicode(text: str) -> bytes:
+    data = (text + "\x00").encode("utf-16-be")
+    return struct.pack(">I", len(data) // 2) + data
+
+
+def _gradient_map(m: GradientMap) -> bytes:
+    """Блок «grdm» версії 1 (так пише CS5). Точки основного / фонового кольору
+    записуються вже кольорами (вони підставлені, коли шар створювали)."""
+    g = m.gradient
+    data = struct.pack(">H2B", 1, int(m.reverse), int(m.dither))
+    data += _unicode(g.name or "Photonux")
+    colors = sorted(g.colors, key=lambda s: s.location) if g.kind == gr.SOLID else []
+    opacities = sorted(g.opacities, key=lambda s: s.location) if g.kind == gr.SOLID else []
+    data += struct.pack(">H", len(colors))
+    for stop in colors:
+        r, gg, b = (int(c) * 257 for c in stop.color)
+        data += struct.pack(">2IH4H2x", int(round(stop.location * 4096)),
+                            int(round(stop.midpoint * 100)), 0, r, gg, b, 0)
+    data += struct.pack(">H", len(opacities))
+    for stop in opacities:
+        data += struct.pack(">2IH", int(round(stop.location * 4096)),
+                            int(round(stop.midpoint * 100)), int(round(stop.opacity * 255)))
+    n = g.noise
+    noise = g.kind == gr.NOISE
+    data += struct.pack(">4HI2HIH", 2, int(round(g.smoothness * 4096)), 32, int(noise),
+                        int(n.seed) & 0xFFFFFFFF, int(n.transparency), int(n.restrict),
+                        int(round(n.roughness * 4096)), _GRDM_MODELS_TO.get(n.model, 3))
+    data += struct.pack(">4H", *(min(32768, int(round(v * 327.68))) for v in n.minimum))
+    data += struct.pack(">4H", *(min(32768, int(round(v * 327.68))) for v in n.maximum))
+    data += b"\0\0"
+    return data + b"\0" * (-len(data) % 4)
 
 
 def _key(name: bytes) -> bytes:
