@@ -113,7 +113,7 @@ class CropHandler:
         if not pressed or self._drag is None:
             return
         sx, sy = self._start
-        shift = bool(modifiers & Qt.ShiftModifier)
+        shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
         if self._drag == "new":
             ratio = self._ratio() or (1.0 if shift else None)
             rect = normalize((sx, sy), (x, y), ratio)
@@ -142,10 +142,10 @@ class CropHandler:
     def key(self, canvas, key: int) -> bool:
         if self.rect is None:
             return False
-        if key in (Qt.Key_Return, Qt.Key_Enter):
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.commit(canvas)
             return True
-        if key == Qt.Key_Escape:
+        if key == Qt.Key.Key_Escape:
             self.cancel(canvas)
             return True
         return False
@@ -196,7 +196,7 @@ class CropHandler:
         pen = QPen(QColor(255, 255, 255), 1)
         pen.setCosmetic(True)
         painter.setPen(pen)
-        painter.setBrush(Qt.NoBrush)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(crop)
         size = HANDLE / max(canvas.transform().m11(), 1e-6)
         dark = QPen(QColor(0, 0, 0), 1)

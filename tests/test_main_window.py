@@ -22,20 +22,20 @@ def test_title(window):
 
 
 def test_key_selects_tool_and_updates_options_bar(window, qtbot):
-    QTest.keyClick(window, Qt.Key_B)
+    QTest.keyClick(window, Qt.Key.Key_B)
     assert window.toolbox.current.id == "brush"
     assert window.options_bar.tool_name() == "Пензель"
 
 
 def test_shift_key_cycles_group(window):
-    QTest.keyClick(window, Qt.Key_M)
-    QTest.keyClick(window, Qt.Key_M, Qt.ShiftModifier)
+    QTest.keyClick(window, Qt.Key.Key_M)
+    QTest.keyClick(window, Qt.Key.Key_M, Qt.KeyboardModifier.ShiftModifier)
     assert window.toolbox.current.id == "elliptical_marquee"
 
 
 def test_click_on_tool_button(window, qtbot):
     button = window.toolbox_widget.button_for("eraser")
-    qtbot.mouseClick(button, Qt.LeftButton)
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
     assert window.toolbox.current.id == "eraser"
     assert button.isChecked()
 
@@ -45,9 +45,9 @@ def test_tool_button_tooltip_has_key(window):
 
 
 def test_colors_swap_and_reset(window):
-    QTest.keyClick(window, Qt.Key_X)
+    QTest.keyClick(window, Qt.Key.Key_X)
     assert window.colors.foreground == WHITE
-    QTest.keyClick(window, Qt.Key_D)
+    QTest.keyClick(window, Qt.Key.Key_D)
     assert window.colors.foreground == BLACK
 
 

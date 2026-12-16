@@ -27,8 +27,8 @@ def test_without_source_shows_message(window, monkeypatch):
 
 def test_alt_click_sets_source_and_stroke_clones(window):
     canvas, layer = photo(window)
-    mouse(canvas, "press", 20.5, 30.5, Qt.AltModifier)
-    mouse(canvas, "release", 20.5, 30.5, Qt.AltModifier)
+    mouse(canvas, "press", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
+    mouse(canvas, "release", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
     src = window.tool_settings.clone_sources.active
     assert src.is_set and (src.x, src.y) == (20.5, 30.5)
     assert "1" in window.clone_panel.source_label.text()
@@ -43,8 +43,8 @@ def test_alt_click_sets_source_and_stroke_clones(window):
 
 def test_panel_offset_moves_where_clone_takes_pixels(window):
     canvas, layer = photo(window)
-    mouse(canvas, "press", 20.5, 30.5, Qt.AltModifier)
-    mouse(canvas, "release", 20.5, 30.5, Qt.AltModifier)
+    mouse(canvas, "press", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
+    mouse(canvas, "release", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
     window.clone_panel.offset_x.setValue(30)     # джерело на 30 px лівіше мазка
     drag(canvas, [(75.5, 30.5)])                 # бере з x=45 — червоне
     assert tuple(layer.pixels[30, 75]) == (255, 0, 0, 255)
@@ -52,8 +52,8 @@ def test_panel_offset_moves_where_clone_takes_pixels(window):
 
 def test_second_source_button_keeps_own_point(window):
     canvas, _ = photo(window)
-    mouse(canvas, "press", 20.5, 30.5, Qt.AltModifier)
-    mouse(canvas, "release", 20.5, 30.5, Qt.AltModifier)
+    mouse(canvas, "press", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
+    mouse(canvas, "release", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
     window.clone_panel.source_buttons[1].click()
     sources = window.tool_settings.clone_sources
     assert sources.current == 1 and not sources.active.is_set
@@ -92,8 +92,8 @@ def test_options_button_toggles_clone_panel(window):
 def test_overlay_draws_without_errors(window):
     canvas, _ = photo(window)
     window.show()
-    mouse(canvas, "press", 20.5, 30.5, Qt.AltModifier)
-    mouse(canvas, "release", 20.5, 30.5, Qt.AltModifier)
+    mouse(canvas, "press", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
+    mouse(canvas, "release", 20.5, 30.5, Qt.KeyboardModifier.AltModifier)
     mouse(canvas, "move", 70.5, 30.5)
     canvas.viewport().repaint()
     window.tool_settings.clone_overlay_clipped = False

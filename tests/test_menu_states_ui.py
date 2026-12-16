@@ -89,14 +89,14 @@ def test_disabled_shortcut_does_nothing(window, qtbot):
     canvas = new_canvas(window)
     QApplication.clipboard().clear()
     canvas.setFocus()
-    QTest.keyClick(window, Qt.Key_C, Qt.ControlModifier)   # копіювати без виділення
-    QTest.keyClick(window, Qt.Key_A, Qt.ControlModifier)   # виділити все — працює
+    QTest.keyClick(window, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)   # копіювати без виділення
+    QTest.keyClick(window, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)   # виділити все — працює
     assert canvas.document.selection is not None
     assert canvas.history.names()[-1] == "Виділити все"
 
 
 def put_image_in_clipboard():
-    image = QImage(4, 3, QImage.Format_RGBA8888)
+    image = QImage(4, 3, QImage.Format.Format_RGBA8888)
     image.fill(0xFF00FF00)
     mime = QMimeData()
     mime.setImageData(image)

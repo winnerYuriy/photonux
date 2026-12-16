@@ -32,12 +32,12 @@ def test_layer_properties_buttons_accept_and_reject(qtbot):
     dialog = LayerPropertiesDialog("Шар 1", "none")
     qtbot.addWidget(dialog)
     box = dialog.findChild(QDialogButtonBox)
-    box.button(QDialogButtonBox.Ok).click()
-    assert dialog.result() == QDialog.Accepted
+    box.button(QDialogButtonBox.StandardButton.Ok).click()
+    assert dialog.result() == QDialog.DialogCode.Accepted
     dialog = LayerPropertiesDialog("Шар 1", "none")
     qtbot.addWidget(dialog)
-    dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Cancel).click()
-    assert dialog.result() == QDialog.Rejected
+    dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Cancel).click()
+    assert dialog.result() == QDialog.DialogCode.Rejected
 
 
 # --- «Заблокувати всі шари в групі» -------------------------------------------------
@@ -104,7 +104,7 @@ def test_quick_mask_color_from_picker(qtbot, monkeypatch):
             assert title == "Виберіть колір швидкої маски:"
 
         def exec(self):
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
 
         def color(self):
             return (10.0, 20.0, 30.0, 255)
@@ -128,7 +128,7 @@ def test_quick_mask_color_picker_cancel_keeps_color(qtbot, monkeypatch):
             pass
 
         def exec(self):
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
 
     monkeypatch.setattr(color_picker, "ColorPickerDialog", Picker)
     dialog = QuickMaskDialog(_settings())

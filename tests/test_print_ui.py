@@ -105,9 +105,9 @@ def test_cancel_keeps_settings_done_remembers(window, photo, monkeypatch):
         def fake_exec(self):
             self.scale.setValue(50)
             if action == "cancel":
-                return QDialog.Rejected
+                return QDialog.DialogCode.Rejected
             self.action = action
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
         monkeypatch.setattr(pd.PrintDialog, "exec", fake_exec)
         window.print_document()
 

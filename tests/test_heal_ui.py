@@ -44,8 +44,8 @@ def test_healing_brush_alt_click_and_stroke_heals(window):
     window.toolbox.select("healing_brush")
     window.tool_settings.healing_brush.size = 24
     window.tool_settings.healing_brush.hardness = 1.0
-    mouse(canvas, "press", 25.5, 35.5, Qt.AltModifier)
-    mouse(canvas, "release", 25.5, 35.5, Qt.AltModifier)
+    mouse(canvas, "press", 25.5, 35.5, Qt.KeyboardModifier.AltModifier)
+    mouse(canvas, "release", 25.5, 35.5, Qt.KeyboardModifier.AltModifier)
     assert window.tool_settings.clone_sources.active.is_set
     drag(canvas, [(85.5, 35.5)])
     assert no_spot(layer)
@@ -62,8 +62,8 @@ def test_healing_brush_on_empty_layer_with_all_layers(window):
     window.tool_settings.healing_sample = "all"
     window.tool_settings.healing_brush.size = 24
     window.tool_settings.healing_brush.hardness = 1.0
-    mouse(canvas, "press", 25.5, 35.5, Qt.AltModifier)
-    mouse(canvas, "release", 25.5, 35.5, Qt.AltModifier)
+    mouse(canvas, "press", 25.5, 35.5, Qt.KeyboardModifier.AltModifier)
+    mouse(canvas, "release", 25.5, 35.5, Qt.KeyboardModifier.AltModifier)
     drag(canvas, [(85.5, 35.5)])
     top = canvas.document.layers[1]
     assert top.pixels[35, 85, 3] == 255

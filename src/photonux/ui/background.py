@@ -113,7 +113,7 @@ def run_in_background(parent: QWidget | None, label: str, func: Callable[..., T]
 @contextmanager
 def busy_cursor():
     """Курсор «зачекайте» на час короткої операції, яку не варто виносити в потік."""
-    QApplication.setOverrideCursor(Qt.WaitCursor)
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
         yield
     finally:

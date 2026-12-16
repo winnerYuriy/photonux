@@ -22,8 +22,8 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     QCoreApplication.setOrganizationName("PhotonuxTests")
     QCoreApplication.setApplicationName("PhotonuxTests")
-    QSettings.setDefaultFormat(QSettings.IniFormat)
-    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path))
+    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path))
     yield tmp_path
 
 
@@ -35,7 +35,7 @@ def window(qtbot):
 
     # Вікна попередніх тестів закрито з deleteLater(): видаляємо їх зараз, інакше
     # це станеться посеред тесту, в першому ж очікуванні, і забере кілька секунд
-    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     win = MainWindow()
     # У тестах ніколи не показуємо модальні вікна: вони б зупинили тест
     win.ask_save_changes = lambda name: "discard"

@@ -93,8 +93,8 @@ def test_eyedropper_clicked_on_image(window):
 def test_ctrl_click_on_image_adds_point(window):
     canvas, _ = gray_canvas(window, 90)
     dialog = window.curves()
-    mouse(canvas, "press", 10.5, 10.5, Qt.ControlModifier)
-    mouse(canvas, "release", 10.5, 10.5, Qt.ControlModifier)
+    mouse(canvas, "press", 10.5, 10.5, Qt.KeyboardModifier.ControlModifier)
+    mouse(canvas, "release", 10.5, 10.5, Qt.KeyboardModifier.ControlModifier)
     assert any(x == 90 for x, _ in dialog.settings.points["rgb"])
     dialog.reject()
 

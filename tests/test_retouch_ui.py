@@ -25,7 +25,7 @@ def test_dodge_stroke_is_one_history_step(window):
 def test_alt_swaps_dodge_to_burn(window):
     canvas = _gray_canvas(window)
     window.toolbox.select("dodge")
-    drag(canvas, [(20.5, 30.5), (50.5, 30.5)], Qt.AltModifier)
+    drag(canvas, [(20.5, 30.5), (50.5, 30.5)], Qt.KeyboardModifier.AltModifier)
     assert canvas.document.layers[0].pixels[30, 30, 0] < 128
     assert canvas.history.names()[-1] == "Затемнювач"
     # Alt не вмикає піпетку, як у пензля
@@ -40,7 +40,7 @@ def test_alt_swaps_blur_to_sharpen(window):
     canvas.document.layers[0].touch()
     window.toolbox.select("blur")
     window.tool_settings.sharpen_options.protect_detail = False
-    drag(canvas, [(50.5, 10.5), (50.5, 50.5)], Qt.AltModifier)
+    drag(canvas, [(50.5, 10.5), (50.5, 50.5)], Qt.KeyboardModifier.AltModifier)
     assert canvas.history.names()[-1] == "Різкість"
 
 

@@ -151,7 +151,7 @@ def test_layer_row_shows_kind_icon_and_double_click_opens_panel(window, qtbot):
     window.adjustments_dock.hide()
     row = window.layers_panel.row_widget(0)
     assert row.adjustment
-    qtbot.mouseDClick(row.thumb, Qt.LeftButton)
+    qtbot.mouseDClick(row.thumb, Qt.MouseButton.LeftButton)
     assert window.adjustments_dock.isVisible()
     assert p.editing()
     assert row.editor is None   # подвійний клік по значку не перейменовує шар

@@ -89,8 +89,8 @@ class TransformHandler:
     def move(self, canvas, x: float, y: float, modifiers, pressed: bool) -> None:
         if not pressed or self._drag is None:
             return
-        shift = bool(modifiers & Qt.ShiftModifier)
-        alt = bool(modifiers & Qt.AltModifier)
+        shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+        alt = bool(modifiers & Qt.KeyboardModifier.AltModifier)
         start = self._start_box
         if self._drag == "inside":
             self.box.cx = start.cx + x - self._press[0]

@@ -64,9 +64,9 @@ def test_space_gives_temporary_hand(doc_window):
     canvas = doc_window.current_canvas()
     canvas.setFocus()
     assert not canvas.hand_active()
-    QTest.keyPress(canvas, Qt.Key_Space)
+    QTest.keyPress(canvas, Qt.Key.Key_Space)
     assert canvas.hand_active()
-    QTest.keyRelease(canvas, Qt.Key_Space)
+    QTest.keyRelease(canvas, Qt.Key.Key_Space)
     assert not canvas.hand_active()
 
 
