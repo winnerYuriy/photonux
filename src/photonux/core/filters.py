@@ -325,6 +325,13 @@ class FilterSpec:
             return 0
         return 4
 
+    def work_copies(self) -> int:
+        """Скільки масивів float32 розміром зі смугу фільтр тримає водночас.
+
+        Виміряно на всіх фільтрах, з прозорістю і без (INFO-3 аудиту): медіана
+        складає зсунуті копії, тож їй потрібно більше за інших."""
+        return 12 if self.run is _median else 6
+
     def _sigma(self, params: dict) -> float:
         """Радіус розмиття за Гаусом, яким користується фільтр (0 — без нього)."""
         if self.run in (_gaussian_blur, _unsharp_mask):
@@ -386,8 +393,7 @@ def apply_filter(key: str, data: np.ndarray, params: dict | None = None) -> np.n
     h, w = data.shape[:2]
     reach = spec.reach(params)
     align = spec.row_align(params)
-    rows = max(MIN_STRIPE_ROWS, -(-STRIPE_PIXELS // max(1, w)), 2 * reach)
-    rows = -(-rows // align) * align
+    rows = _stripe_rows(spec, params, w)
     out = np.empty_like(data)
     for y0 in range(0, h, rows):
         y1 = min(h, y0 + rows)
@@ -397,6 +403,13 @@ def apply_filter(key: str, data: np.ndarray, params: dict | None = None) -> np.n
         result = _apply(spec, data[a0:a1], params, premultiply)
         out[y0:y1] = result[y0 - a0:y1 - a0]
     return out
+
+
+def _stripe_rows(spec: FilterSpec, params: dict, width: int) -> int:
+    """Скільки рядків шару фільтр обробляє за раз (без перекриття)."""
+    rows = max(MIN_STRIPE_ROWS, -(-STRIPE_PIXELS // max(1, width)), 2 * spec.reach(params))
+    align = spec.row_align(params)
+    return -(-rows // align) * align
 
 
 def _apply(spec: FilterSpec, data: np.ndarray, params: dict, premultiply: bool) -> np.ndarray:
@@ -443,6 +456,35 @@ def target_pixels(doc: Document) -> np.ndarray:
     return doc.layers[doc.active].pixels if mask is None else mask.mask
 
 
+def _source_rect(doc: Document, spec: FilterSpec, params: dict,
+                 rect: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """Прямокутник, який читає фільтр: змінювана частина й поле навколо неї."""
+    x, y, w, h = rect
+    m = spec.margin(params)
+    return max(0, x - m), max(0, y - m), min(doc.width, x + w + m), min(doc.height, y + h + m)
+
+
+def memory_needed(doc: Document, key: str, params: dict | None = None) -> int:
+    """Скільки байтів пам'яті візьме filter_command на піку.
+
+    Результат на весь прочитаний прямокутник, пікселі «до» для «Історії»
+    (і «після» з виділенням) та робочі масиви однієї смуги (див. apply_filter)."""
+    spec = FILTERS[key]
+    params = {**spec.defaults, **(params or {})}
+    x, y, w, h = _target_rect(doc)
+    if w <= 0 or h <= 0:
+        return 0
+    channels = 1 if target_pixels(doc).ndim == 2 else 4
+    x0, y0, x1, y1 = _source_rect(doc, spec, params, (x, y, w, h))
+    width, height = x1 - x0, y1 - y0
+    rows = min(height, _stripe_rows(spec, params, width) + 2 * spec.reach(params))
+    copies = 2 if doc.selection is not None else 1
+    pixels = (width * height + copies * w * h) * channels
+    # На масці робочих масивів на канал виходить удвічі більше (виміряно)
+    stripe = rows * width * 4 * spec.work_copies() * (channels if channels > 1 else 2)
+    return pixels + stripe
+
+
 def filter_command(doc: Document, key: str, params: dict | None = None):
     """Крок «Історії» для фільтра на вибраному шарі чи масці (ще не виконаний).
 
@@ -454,9 +496,7 @@ def filter_command(doc: Document, key: str, params: dict | None = None):
     if w <= 0 or h <= 0:
         return None
     source = target_pixels(doc)
-    m = spec.margin(params)
-    x0, y0 = max(0, x - m), max(0, y - m)
-    x1, y1 = min(doc.width, x + w + m), min(doc.height, y + h + m)
+    x0, y0, x1, y1 = _source_rect(doc, spec, params, (x, y, w, h))
     result = apply_filter(key, source[y0:y1, x0:x1], params)
     after = result[y - y0:y - y0 + h, x - x0:x - x0 + w]
     before = source[y:y + h, x:x + w].copy()

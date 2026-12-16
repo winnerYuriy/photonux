@@ -44,17 +44,41 @@ def _gb(size: int) -> str:
     return f"{size / 2**30:.1f}".replace(".", ",")
 
 
-def check_size(width: int, height: int, layers: int) -> None:
+# Поки шар розкодовується, він тимчасово займає ще кілька копій: розкодоване
+# зображення, перетворення в RGBA, масив NumPy. Виміряний пік відкриття фото 8K
+# — трохи більше за 5 розмірів шару (INFO-3 аудиту): шар, зведення, три копії
+# і ще одна про запас на сторонні бібліотеки.
+DECODE_COPIES = 4
+
+
+def memory_needed(width: int, height: int, layers: int, extra: int = 0) -> int:
+    """Скільки байтів пам'яті потрібно, щоб відкрити документ.
+
+    Шари, одна копія на зведене зображення і тимчасові копії на розкодування
+    одного шару; extra — що ще тримається в пам'яті під час читання (напр. файл PSD)."""
+    layer = width * height * BYTES_PER_PIXEL
+    return layer * (max(layers, 1) + 1 + DECODE_COPIES) + max(0, extra)
+
+
+def check_size(width: int, height: int, layers: int, extra: int = 0) -> None:
     """Кинути TooLargeError, якщо документ не вміститься в пам'ять.
 
-    layers — кількість шарів; ще одну копію рахуємо на зведене зображення.
-    """
+    layers — кількість шарів; extra — додаткові байти (див. memory_needed)."""
     if width > MAX_SIDE or height > MAX_SIDE or width * height > MAX_PIXELS:
         raise TooLargeError(f"Зображення завелике: {width}×{height} пікселів. "
                             f"Photonux відкриває до {MAX_PIXELS // 10**6} Мп.")
-    need = width * height * BYTES_PER_PIXEL * (max(layers, 1) + 1)
+    need = memory_needed(width, height, layers, extra)
     free = available_memory()
     if free is not None and need > free:
         raise TooLargeError(f"Для документа {width}×{height} із шарами ({layers}) потрібно "
                             f"близько {_gb(need)} ГБ пам'яті, а вільно лише {_gb(free)} ГБ. "
+                            f"Закрийте інші документи чи програми й спробуйте ще раз.")
+
+
+def check_memory(need: int, what: str) -> None:
+    """Кинути TooLargeError, якщо для дії what («фільтра») забракне вільної пам'яті."""
+    free = available_memory()
+    if free is not None and need > free:
+        raise TooLargeError(f"Для {what} потрібно близько {_gb(need)} ГБ пам'яті, "
+                            f"а вільно лише {_gb(free)} ГБ. "
                             f"Закрийте інші документи чи програми й спробуйте ще раз.")

@@ -46,6 +46,7 @@ from photonux.core.style_library import StyleLibrary
 from photonux.core.swatches import SwatchList, parse_swatches
 from photonux.core.tool_settings import ToolSettings
 from photonux.core.tools import Tool, ToolBox
+from photonux.io import limits
 
 from photonux.ui.autosave import Autosaver
 from photonux.ui.background import Cancelled, busy_cursor, run_in_background
@@ -839,7 +840,13 @@ class MainWindow(FilesMixin, QMainWindow):
         """Порахувати фільтр у фоновому потоці (ще не виконаний крок «Історії»).
 
         Вікно тим часом не зависає, а довгий фільтр можна скасувати:
-        тоді виняток Cancelled, і документ лишається як був."""
+        тоді виняток Cancelled, і документ лишається як був. Так само, коли
+        фільтру забракне пам'яті: тоді спершу зрозуміле повідомлення."""
+        try:
+            limits.check_memory(fl.memory_needed(doc, key, params), "фільтра")
+        except limits.TooLargeError as error:
+            self.show_error(str(error))
+            raise Cancelled from error
         self._busy = True
         try:
             return run_in_background(self, self.tr("Applying filter…"), fl.filter_command,
