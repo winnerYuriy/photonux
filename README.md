@@ -269,6 +269,7 @@ rm -rf squashfs-root
 ### Запуск з коду (Fedora)
 
 ```bash
+sudo dnf install gcc python3-devel   # для швидкої медіани (модуль на C)
 git clone git@github.com:winnerYuriy/photonux.git
 cd photonux
 python3 -m venv .venv
@@ -277,6 +278,7 @@ python3 -m venv .venv
 ```
 
 - **Тести:** `.venv/bin/pytest` (CI ганяє їх на Python 3.11, 3.12 і 3.13)
+- **Модуль на C:** `pip install -e .` компілює `src/photonux/core/_median.c` (медіана ковзною гістограмою). Якщо компілятора немає, Photonux ставиться й без нього і рахує медіану на NumPy — той самий результат, лише повільніше; тест `test_median_native_module_is_built` тоді нагадає про це. Після зміни `.c` повторіть `pip install --no-deps -e .`.
 - **Точно ті версії, що в CI і збірці:** `.venv/bin/pip install --require-hashes -r requirements/dev.txt`, потім `.venv/bin/pip install --no-deps -e .`. Версії закріплено з хешами в `requirements/*.txt`, їх щотижня оновлює Dependabot; після зміни залежностей у `pyproject.toml` запустіть `scripts/update_requirements.sh` (потрібен `pip install pip-tools`).
 - **Перевірки коду:** `ruff check` (правила — у `pyproject.toml`).
 - **Типи:** `.venv/bin/mypy` перевіряє модулі зі списку `[tool.mypy] files` у `pyproject.toml`. Решта ще має зауваження; виправивши модуль, додайте його до списку.

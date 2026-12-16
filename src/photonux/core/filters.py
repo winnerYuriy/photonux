@@ -27,6 +27,11 @@ from photonux.core.commands import PatchCommand
 from photonux.core.document import Document
 from photonux.core.mask import MaskPatchCommand, QuickMaskPatchCommand, current_mask
 
+try:    # медіана з ковзною гістограмою (C); без компілятора Photonux ставиться й без неї
+    from photonux.core import _median as _median_native
+except ImportError:     # pragma: no cover — залежить від збірки
+    _median_native = None
+
 # --- назви (крок «Історії» і пункт меню без «...») -----------------------------
 
 BLUR = "blur"
@@ -65,10 +70,13 @@ THRESHOLD = (0, 255)
 MEDIAN_RADIUS = (1, 100)
 NOISE_AMOUNT = (0.1, 400.0)
 
-# Медіана: до цього радіуса — усі пікселі вікна; далі — сітка 7 × 7 вибірок
-# по вікну (інакше радіус 100 рахувався б хвилини)
-MEDIAN_EXACT_RADIUS = 3
-MEDIAN_SAMPLES = 7
+# Медіана рахується точно, по всіх пікселях вікна, за будь-якого радіуса:
+# ковзною гістограмою (модуль _median на C, вертикальні смуги в кількох потоках).
+# Без зібраного модуля — NumPy: до цього радіуса сортування вибірок вікна,
+# далі — та сама ковзна гістограма, лише повільніша. Результат однаковий.
+MEDIAN_SORT_RADIUS = 3
+# Найвужча вертикальна смуга медіани на один потік (пікселів)
+MEDIAN_MIN_STRIP = 128
 
 _THREADS = max(1, min(8, os.cpu_count() or 1))
 
@@ -197,23 +205,57 @@ def _per_channel(a: np.ndarray, func) -> np.ndarray:
 
 # --- медіана --------------------------------------------------------------------------
 
-def _offsets(radius: int) -> list[int]:
-    if radius <= MEDIAN_EXACT_RADIUS:
-        return list(range(-radius, radius + 1))
-    return [int(v) for v in np.unique(np.rint(np.linspace(-radius, radius, MEDIAN_SAMPLES)))]
-
-
 def median(a: np.ndarray, radius: int) -> np.ndarray:
     """Медіана у квадратному вікні радіуса radius (кожен канал окремо).
 
-    Рахується смугами рядків у кількох потоках, щоб не тримати в пам'яті
-    всі вибірки 24 Мп одразу."""
+    Точна за будь-якого радіуса: елемент із номером (2r+1)²//2 у впорядкованому
+    вікні, за краєм — крайні пікселі. Рахується ковзною гістограмою (як у
+    PhotoPictura): ціна пікселя майже не залежить від радіуса."""
+    if int(radius) < 1:
+        return a
+    data = np.rint(np.clip(a, 0, 255)).astype(np.uint8)
+    return median_u8(data, radius).astype(np.float32)
+
+
+def median_u8(data: np.ndarray, radius: int) -> np.ndarray:
+    """Те саме, що median, над uint8 «висота × ширина × канали» (без копій у float32)."""
     radius = int(radius)
     if radius < 1:
-        return a
-    offsets = _offsets(radius)
+        return data
+    data = np.ascontiguousarray(data, np.uint8)
+    if _median_native is not None:
+        return _median_strips(data, radius)
+    if radius <= MEDIAN_SORT_RADIUS:
+        return _median_sorted(data, radius)
+    return _median_histogram(data, radius)
+
+
+def _median_strips(data: np.ndarray, radius: int) -> np.ndarray:
+    """Медіана модулем _median: вертикальні смуги, кожна у своєму потоці
+    (модуль відпускає GIL)."""
+    h, w, channels = data.shape
+    strips = max(1, min(_THREADS, w // MEDIAN_MIN_STRIP))
+    edges = [w * i // strips for i in range(strips + 1)]
+    out = np.empty_like(data)
+
+    def run(i: int) -> None:
+        _median_native.median_strip(data, out, h, w, channels, radius,
+                                    edges[i], edges[i + 1])
+
+    if strips == 1:
+        run(0)
+    else:
+        with ThreadPoolExecutor(strips) as pool:
+            list(pool.map(run, range(strips)))
+    return out
+
+
+def _median_sorted(data: np.ndarray, radius: int) -> np.ndarray:
+    """Медіана на NumPy для малих радіусів: усі (2r+1)² пікселів вікна поруч
+    і часткове сортування. Смугами рядків у кількох потоках, щоб не тримати
+    в пам'яті всі вибірки 24 Мп одразу."""
+    offsets = range(-radius, radius + 1)
     count = len(offsets) ** 2
-    data = np.rint(np.clip(a, 0, 255)).astype(np.uint8)
     h, w, channels = data.shape
     padded = np.pad(data, ((radius, radius), (radius, radius), (0, 0)), mode="edge")
     band = max(1, int(40_000_000 // max(1, w * channels * count)))
@@ -234,7 +276,44 @@ def median(a: np.ndarray, radius: int) -> np.ndarray:
 
     with ThreadPoolExecutor(_THREADS) as pool:
         list(pool.map(run, range(0, h, band)))
-    return out.astype(np.float32)
+    return out
+
+
+def _median_histogram(data: np.ndarray, radius: int) -> np.ndarray:
+    """Медіана на NumPy ковзною гістограмою (коли модуль _median не зібрано).
+
+    Для кожного стовпця — гістограма його відрізка висотою 2r+1; на новому
+    рядку в ній один піксель виходить і один входить. Гістограми вікон усього
+    рядка — різниці накопичених сум цих гістограм."""
+    h, w, channels = data.shape
+    width = 2 * radius + 1
+    target = width * width // 2
+    columns = np.clip(np.arange(-radius, w + radius), 0, w - 1)
+    index = np.arange(w)
+    out = np.empty_like(data)
+    rows = max(16, -(-h // _THREADS))
+
+    def run(job: tuple[int, int]) -> None:
+        c, y0 = job
+        y1 = min(h, y0 + rows)
+        plane = data[..., c]
+        bands = np.zeros((w, 256), np.int32)
+        for dy in range(-radius, radius + 1):
+            np.add.at(bands, (index, plane[min(max(y0 + dy, 0), h - 1)]), 1)
+        sums = np.zeros((w + 2 * radius + 1, 256), np.int32)
+        for y in range(y0, y1):
+            np.cumsum(bands[columns], axis=0, out=sums[1:])
+            window = sums[width:] - sums[:w]
+            np.cumsum(window, axis=1, out=window)
+            out[y, :, c] = (window <= target).sum(axis=1)
+            if y + 1 < y1:
+                bands[index, plane[max(y - radius, 0)]] -= 1
+                bands[index, plane[min(y + radius + 1, h - 1)]] += 1
+
+    jobs = [(c, y0) for c in range(channels) for y0 in range(0, h, rows)]
+    with ThreadPoolExecutor(_THREADS) as pool:
+        list(pool.map(run, jobs))
+    return out
 
 
 # --- самі фільтри ----------------------------------------------------------------------
@@ -292,6 +371,21 @@ def _dust_and_scratches(a, p):
     return np.where(np.abs(a - med) > threshold, med, a)
 
 
+# Ті самі два фільтри просто над uint8: результат той самий, без копій у float32
+
+def _median_u8(data, p):
+    return median_u8(data, int(p["radius"]))
+
+
+def _dust_and_scratches_u8(data, p):
+    med = median_u8(data, int(p["radius"]))
+    threshold = int(p["threshold"])
+    if threshold <= 0 or int(p["radius"]) < 1:
+        return med
+    far = np.abs(data.astype(np.int16) - med) > threshold
+    return np.where(far, med, data)
+
+
 def _add_noise(a, p):
     # Смуги беруть шум з одного генератора по черзі — як для всього шару одразу
     rng = p.get("_rng") or np.random.default_rng(int(p.get("seed", 0)))
@@ -313,6 +407,7 @@ class FilterSpec:
     defaults: dict = field(default_factory=dict)
     blur: bool = False        # розмиття: працює з кольором, помноженим на прозорість
     dialog: bool = False      # має вікно параметрів («...» у меню)
+    run_u8: object = None     # та сама дія просто над uint8 (без копій у float32), якщо є
 
     def margin(self, params: dict) -> int:
         """Скільки пікселів навколо ділянки потрібно фільтру."""
@@ -328,9 +423,15 @@ class FilterSpec:
     def work_copies(self) -> int:
         """Скільки масивів float32 розміром зі смугу фільтр тримає водночас.
 
-        Виміряно на всіх фільтрах, з прозорістю і без (INFO-3 аудиту): медіана
-        складає зсунуті копії, тож їй потрібно більше за інших."""
-        return 12 if self.run is _median else 6
+        Виміряно на всіх фільтрах, з прозорістю і без (INFO-3 аудиту). Медіана
+        й «Пил і подряпини» рахуються просто над uint8 (run_u8), тож їм
+        вистачає кількох байтів на піксель смуги. Без модуля _median медіана
+        на NumPy складає зсунуті копії, тож їй потрібно більше за інших."""
+        if self.run_u8 is not None:
+            if _median_native is None:
+                return 12
+            return 2 if self.run is _dust_and_scratches else 1
+        return 6
 
     def _sigma(self, params: dict) -> float:
         """Радіус розмиття за Гаусом, яким користується фільтр (0 — без нього)."""
@@ -368,8 +469,8 @@ FILTERS: dict[str, FilterSpec] = {
     UNSHARP_MASK: FilterSpec(_unsharp_mask, {"amount": 50, "radius": 1.0, "threshold": 0},
                              dialog=True),
     DUST_AND_SCRATCHES: FilterSpec(_dust_and_scratches, {"radius": 1, "threshold": 0},
-                                   dialog=True),
-    MEDIAN: FilterSpec(_median, {"radius": 1}, dialog=True),
+                                   dialog=True, run_u8=_dust_and_scratches_u8),
+    MEDIAN: FilterSpec(_median, {"radius": 1}, dialog=True, run_u8=_median_u8),
     ADD_NOISE: FilterSpec(_add_noise, {"amount": 12.5, "distribution": UNIFORM,
                                        "monochromatic": False}, dialog=True),
 }
@@ -408,12 +509,22 @@ def apply_filter(key: str, data: np.ndarray, params: dict | None = None) -> np.n
 def _stripe_rows(spec: FilterSpec, params: dict, width: int) -> int:
     """Скільки рядків шару фільтр обробляє за раз (без перекриття)."""
     rows = max(MIN_STRIPE_ROWS, -(-STRIPE_PIXELS // max(1, width)), 2 * spec.reach(params))
+    if spec.run_u8 is not None:
+        # Над uint8 смуга займає в рази менше пам'яті, тож беремо вищу, щоб
+        # перекриття (по reach рядків згори й знизу) було не більше чверті
+        rows = max(rows, 8 * spec.reach(params))
     align = spec.row_align(params)
     return -(-rows // align) * align
 
 
 def _apply(spec: FilterSpec, data: np.ndarray, params: dict, premultiply: bool) -> np.ndarray:
     """Фільтр над усім масивом data одразу (uint8 → uint8)."""
+    if spec.run_u8 is not None and not premultiply:
+        if data.ndim == 2:
+            return spec.run_u8(data[..., None], params)[..., 0]
+        out = data.copy()
+        out[..., :3] = spec.run_u8(data[..., :3], params)
+        return out
     if data.ndim == 2:
         out = spec.run(data[..., None].astype(np.float32), params)[..., 0]
         return np.clip(np.rint(out), 0, 255).astype(np.uint8)
