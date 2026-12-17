@@ -16,6 +16,7 @@ import itertools
 
 from PySide6.QtCore import QCoreApplication
 
+from photonux.core import gradient as gr
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 
 # Порядок ефектів у вікні «Стиль шару», як у CS5
@@ -33,8 +34,8 @@ EFFECTS = [
 ]
 EFFECT_KEYS = [key for key, _ in EFFECTS]
 
-# Ефекти, яким потрібні градієнти чи візерунки (етап 12): поки сірі
-NEEDS_STAGE_12 = ("gradient_overlay", "pattern_overlay")
+# Ефекти, яким потрібні візерунки (етап 12б): поки сірі
+NEEDS_STAGE_12 = ("pattern_overlay",)
 
 # Глобальне освітлення документа за замовчуванням (CS5)
 GLOBAL_ANGLE = 120
@@ -45,6 +46,16 @@ LINEAR = [(0, 0), (255, 255)]
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 GLOW = (255, 255, 190)   # світло-жовтий колір світіння CS5
+
+
+def _glow_gradient() -> gr.Gradient:
+    """Градієнт світіння за замовчуванням: колір світіння → прозорий."""
+    return gr.Gradient("Custom", colors=[gr.ColorStop(0.0, GLOW), gr.ColorStop(1.0, GLOW)],
+                       opacities=[gr.OpacityStop(0.0, 1.0), gr.OpacityStop(1.0, 0.0)])
+
+
+def _black_white() -> gr.Gradient:
+    return gr.two_color("Custom", BLACK, WHITE)
 
 # Значення CS5 за замовчуванням для кожного ефекту
 DEFAULTS: dict[str, dict] = {
@@ -60,11 +71,13 @@ DEFAULTS: dict[str, dict] = {
     },
     "outer_glow": {
         "mode": "screen", "opacity": 75, "noise": 0, "fill_type": "color", "color": GLOW,
+        "gradient": _glow_gradient(),
         "technique": "softer", "spread": 0, "size": 5, "contour": LINEAR,
         "anti_alias": False, "range": 50, "jitter": 0,
     },
     "inner_glow": {
         "mode": "screen", "opacity": 75, "noise": 0, "fill_type": "color", "color": GLOW,
+        "gradient": _glow_gradient(),
         "technique": "softer", "source": "edge", "choke": 0, "size": 5,
         "contour": LINEAR, "anti_alias": False, "range": 50, "jitter": 0,
     },
@@ -86,8 +99,10 @@ DEFAULTS: dict[str, dict] = {
     },
     "color_overlay": {"mode": "normal", "color": (255, 0, 0), "opacity": 100},
     "gradient_overlay": {
-        "mode": "normal", "opacity": 100, "gradient": None, "reverse": False,
+        "mode": "normal", "opacity": 100, "gradient": _black_white(), "reverse": False,
         "style": "linear", "align": True, "angle": 90, "scale": 100,
+        # Зсув центру (частки рамки): перетягування по зображенню, поки вікно відкрите
+        "offset": (0.0, 0.0),
     },
     "pattern_overlay": {
         "mode": "normal", "opacity": 100, "pattern": None, "scale": 100, "link": True,
@@ -95,6 +110,9 @@ DEFAULTS: dict[str, dict] = {
     "stroke": {
         "size": 3, "position": "outside", "mode": "normal", "opacity": 100,
         "fill_type": "color", "color": (255, 0, 0),
+        # Тип заливки «Градієнт» (стиль ще й «Розрив форми»)
+        "gradient": _black_white(), "reverse": False, "style": "linear", "align": True,
+        "angle": 90, "scale": 100, "offset": (0.0, 0.0),
     },
 }
 
@@ -260,7 +278,7 @@ class LayerStyle:
                     low, high = LIMITS.get(name, (0, 30000))
                     value = round(effect.params[name] * factor)
                     effect.params[name] = int(min(high, max(low, value)))
-            if effect.key == "pattern_overlay" or effect.key == "gradient_overlay":
+            if effect.key in ("pattern_overlay", "gradient_overlay", "stroke"):
                 effect.params["scale"] = int(min(1000, max(1, round(
                     effect.params["scale"] * factor))))
         out.touch()
@@ -303,7 +321,9 @@ _BLENDING = ("visible", "knockout", "channels", "blend_interior", "blend_clipped
 
 
 def _plain(value):
-    """Значення для JSON і порівняння: кортежі → списки."""
+    """Значення для JSON і порівняння: кортежі → списки, градієнт → словник."""
+    if isinstance(value, gr.Gradient):
+        return value.to_dict()
     if isinstance(value, dict):
         return {k: _plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -312,6 +332,10 @@ def _plain(value):
 
 
 def _from_plain(name: str, value):
+    if name == "gradient" and isinstance(value, dict):
+        return gr.Gradient.from_dict(value)
+    if name == "offset" and isinstance(value, list):
+        return tuple(float(v) for v in value)
     if name.endswith("color") and isinstance(value, list):
         return tuple(int(v) for v in value)
     if name.endswith("contour") and isinstance(value, list):

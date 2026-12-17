@@ -90,7 +90,10 @@ def _default_groups() -> list[ToolGroup]:
         ]),
         ToolGroup([t("clone_stamp", QT_TRANSLATE_NOOP("Tools", "Clone Stamp Tool"), "S")]),
         ToolGroup([t("eraser", QT_TRANSLATE_NOOP("Tools", "Eraser Tool"), "E")]),
-        ToolGroup([t("paint_bucket", QT_TRANSLATE_NOOP("Tools", "Paint Bucket Tool"), "G")]),
+        ToolGroup([
+            t("gradient", QT_TRANSLATE_NOOP("Tools", "Gradient Tool"), "G"),
+            t("paint_bucket", QT_TRANSLATE_NOOP("Tools", "Paint Bucket Tool"), "G"),
+        ]),
         # Група розмиття: у CS5 без клавіші (R — «Поворот вигляду»)
         ToolGroup([
             t("blur", QT_TRANSLATE_NOOP("Tools", "Blur Tool"), ""),

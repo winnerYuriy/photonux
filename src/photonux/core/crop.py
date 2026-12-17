@@ -16,7 +16,7 @@ from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.document import Document
-from photonux.core.layer import empty_pixels
+from photonux.core.layer import blank_pixels
 
 CROP_NAME = QT_TRANSLATE_NOOP("Commands", "Crop")
 
@@ -76,7 +76,7 @@ class CropCommand(Command):
             outside, layer.outside = layer.outside, None
             mask_outside, layer.mask_outside = layer.mask_outside, None
             if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
-                layer.pixels = empty_pixels(*(self.size or (w, h)))
+                layer.pixels = blank_pixels(layer, *(self.size or (w, h)))
             else:
                 arr, ax, ay = offcanvas.full(layer.pixels, outside)
                 pixels = crop_pixels(arr, x - ax, y - ay, w, h, fill)

@@ -48,14 +48,16 @@ from photonux.core.blend import BLEND_MODES
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.groups import is_valid
 from photonux.core.guides import HORIZONTAL, VERTICAL, Guide
+from photonux.core.fill_layer import FillContent
 from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
 from photonux.core.layer_style import LayerStyle
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 6  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
+FORMAT_VERSION = 7  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
 # 4 — групи шарів, обтравлювальні маски й колір шару (етап 10),
 # 5 — стилі шару, «Заливка» і глобальне освітлення (етап 11),
 # 6 — пікселі шару й маски за межами полотна
+# 7 — шари-заливки й «Карта градієнта» (етап 12а)
 EXTENSION = ".pnx"
 
 # Найбільший document.json: опис навіть тисяч шарів зі стилями займає кілька мегабайтів
@@ -120,6 +122,8 @@ def save(doc: Document, path: Path, thumbnail: bool = True) -> None:
                 info["expanded"] = layer.expanded
             if layer.is_adjustment:
                 info["adjustment"] = layer.adjustment.to_dict()
+            if layer.is_fill:
+                info["fill"] = layer.fill.to_dict()
             if layer.fill_opacity < 1.0:
                 info["fill_opacity"] = layer.fill_opacity
             if layer.style is not None:
@@ -189,6 +193,9 @@ def load(path: Path) -> Document:
                     pixels = empty_pixels(doc.width, doc.height)
                 elif info.get("group"):      # з'явилося у версії 4
                     pixels = empty_pixels(doc.width, doc.height)
+                elif info.get("fill"):       # з'явилося у версії 6
+                    fill = FillContent.from_dict(info["fill"])
+                    pixels = fill.render(doc.width, doc.height)
                 else:
                     data = _read(z, info["file"], _png_limit(width, height, 4))
                     with Image.open(io.BytesIO(data)) as img:
@@ -217,6 +224,9 @@ def load(path: Path) -> Document:
                 if adjustment is not None:
                     layer.adjustment = adjustment
                     layer.edit_mask = True   # на коригувальному шарі малюємо лише в маску
+                if info.get("fill"):
+                    layer.fill = fill
+                    layer.edit_mask = True   # і на шарі-заливці теж
                 mask_info = info.get("mask")  # з'явилося у версії 2
                 if mask_info:
                     data = _read(z, mask_info["file"], _png_limit(width, height, 1))

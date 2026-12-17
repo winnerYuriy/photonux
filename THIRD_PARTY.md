@@ -66,6 +66,20 @@ Imagine, у свою чергу, переніс ці правила з [PhotoCra
 (`crates/algo/src/retouch.rs`, `crates/engine-paint/src/cmd/retouch_cmds/dab.rs`).
 Обидва проєкти поширюються за ліцензією MIT або Apache-2.0 на вибір; Photonux користується MIT.
 
+Етап 12а (градієнти) — з Imagine коміт 55e2a54, переписано на NumPy:
+- «Гладкість» градієнта (лише «Класичний» метод) — `src/core/gradientbake.cpp` →
+  `src/photonux/core/gradient.py`;
+- розміщення градієнта в шарах-заливках і «Накладанні градієнта» (рамка, кут, масштаб,
+  зсув) — `src/core/filllayer.cpp` → `gradient.frame_positions`;
+- шум «Дизерингу» — `fillDither` (з PhotoCraft) → `gradient.dither_noise`;
+- «Карта градієнта» (яскравість, дизеринг Баєра) — `src/core/adjust.cpp` →
+  `src/photonux/core/gradient_map.py`;
+- світіння й обведення градієнтом, таблиці «Розриву форми» (виміряні в PhotoCraft) —
+  `src/core/effects.cpp` → `src/photonux/core/effects.py`.
+
+Значення середньої точки в дескрипторах градієнта звірено з Krita
+(`kis_asl_xml_writer.cpp`, GPL) — лише як довідку, код Krita не перенесено.
+
 ```
 Copyright (c) 2026 Antidote1911 et les contributeurs d'Imagine
 Copyright (c) 2026 ArtCraft Team and the PhotoCraft contributors

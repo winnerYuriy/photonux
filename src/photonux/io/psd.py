@@ -54,8 +54,10 @@ NOTE_SHAPES = QT_TRANSLATE_NOOP("PsdImport", "Shape and fill layers were rasteri
 NOTE_ADJUSTMENTS = QT_TRANSLATE_NOOP(
     "PsdImport", "Adjustment layers that Photonux does not support yet were skipped.")
 NOTE_PATTERN_EFFECTS = QT_TRANSLATE_NOOP(
-    "PsdImport", "Gradient and pattern layer effects are not shown yet (they are kept "
-                 "in the file).")
+    "PsdImport", "Pattern layer effects are not shown yet (they are kept in the file).")
+NOTE_NOISE = QT_TRANSLATE_NOOP(
+    "PsdImport", "Noise gradients are drawn by Photonux's own generator and may look "
+                 "different.")
 NOTE_VECTOR_MASKS = QT_TRANSLATE_NOOP("PsdImport", "Vector masks are not shown.")
 NOTE_CLIPPING = QT_TRANSLATE_NOOP("PsdImport", "Clipping masks are not applied.")
 NOTE_BLEND = QT_TRANSLATE_NOOP(
@@ -255,6 +257,15 @@ def _convert(record, width: int, height: int, notes: list[str],
         notes.append(note)
     if action == "skip":
         return None
+    fill_content = None
+    if action == "raster" and not record.has_vector_mask():
+        # Шар-заливка кольором чи градієнтом (етап 12а); фігури й візерунки — растр
+        from photonux.io.psd_gradient import read_fill
+        fill_content = read_fill(record.tagged_blocks)
+        if fill_content is not None:
+            if notes and notes[-1] == note:
+                notes.pop()   # шар не раструється
+            action = "fill"
     adjustment = None
     if action == "adjustment":
         # Коригувальний шар (етап 8б): параметри з блоку шару; невідомі види — пропускаємо
@@ -265,6 +276,8 @@ def _convert(record, width: int, height: int, notes: list[str],
 
     if adjustment is not None:
         pixels = empty_pixels(width, height)
+    elif fill_content is not None:
+        pixels = fill_content.render(width, height)
     else:
         pixels = np.zeros((height, width, 4), np.uint8)
     left, top, right, bottom = record.bbox
@@ -272,7 +285,7 @@ def _convert(record, width: int, height: int, notes: list[str],
     if huge:
         notes.append(NOTE_HUGE_LAYERS)
     image = (_layer_image(record) if record.has_pixels() and adjustment is None and not huge
-             else None)
+             and fill_content is None else None)
     if image is None and action == "raster" and not huge:
         image = _composite_without_effects(record)
         if image is not None:
@@ -314,13 +327,37 @@ def _convert(record, width: int, height: int, notes: list[str],
         layer.adjustment = adjustment
         layer.edit_mask = layer.mask is not None
         layer.lock_transparency = False   # у коригувального шару пікселів немає
+    if fill_content is not None:
+        layer.fill = fill_content
+        layer.edit_mask = layer.mask is not None
+        layer.lock_transparency = False
 
     if fill is not None:
         layer.fill_opacity = int(fill) / 255
     layer.style = _read_style(record, notes)
     if record.has_vector_mask():
         notes.append(NOTE_VECTOR_MASKS)
+    if _uses_noise_gradient(layer):
+        notes.append(NOTE_NOISE)
     return layer
+
+
+def _uses_noise_gradient(layer: Layer) -> bool:
+    """Шумовий градієнт у шарі-заливці, «Карті градієнта» чи ефектах шару."""
+    from photonux.core import adjust_layer as al
+    from photonux.core.gradient import NOISE
+
+    found = []
+    if layer.fill is not None:
+        found.append(layer.fill.gradient)
+    adjustment = layer.adjustment
+    if adjustment is not None and adjustment.kind == al.GRADIENT_MAP:
+        found.append(adjustment.settings.gradient)
+    if layer.style is not None:
+        found += [e.params["gradient"] for key, e in layer.style.effects.items()
+                  if e.present and (key == "gradient_overlay"
+                                    or e.params.get("fill_type") == "gradient")]
+    return any(g.kind == NOISE for g in found)
 
 
 def _far_larger_than_canvas(bbox, width: int, height: int) -> bool:
@@ -845,6 +882,9 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
         if layer.is_adjustment:
             flags |= 16                  # як у Photoshop: пікселі шару не впливають на вигляд
         blocks = list(psd_adjust.blocks(layer.adjustment)) if layer.is_adjustment else []
+        if layer.is_fill:
+            from photonux.io.psd_gradient import fill_block
+            blocks.append(fill_block(layer.fill))
         blocks += [(b"luni", _unicode(layer.name)), (b"lyid", layer_id),
                    (b"lspf", struct.pack(">I", locks)), (b"lclr", _color_block(layer))]
         blocks += psd_styles.blocks(layer.style, layer.fill_opacity)

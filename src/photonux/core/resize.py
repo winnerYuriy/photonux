@@ -20,7 +20,7 @@ from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.crop import crop_pixels
 from photonux.core.document import Document
-from photonux.core.layer import empty_pixels
+from photonux.core.layer import blank_pixels
 from photonux.core.selection import Selection
 
 IMAGE_SIZE_NAME = QT_TRANSLATE_NOOP("Commands", "Image Size")
@@ -136,7 +136,7 @@ class ImageSizeCommand(_WholeDocumentCommand):
             old_w, old_h = doc.width, doc.height
             for layer in doc.layers:
                 if not layer.has_pixels:
-                    layer.pixels = empty_pixels(w, h)
+                    layer.pixels = blank_pixels(layer, w, h)
                 elif layer.outside is None:
                     layer.pixels = resize_pixels(layer.pixels, w, h, self.method)
                 else:
@@ -215,7 +215,7 @@ class CanvasSizeCommand(_WholeDocumentCommand):
         for layer in doc.layers:
             fill = (*self.color, 255) if layer.is_background else (0, 0, 0, 0)
             if not layer.has_pixels:
-                layer.pixels = empty_pixels(w, h)
+                layer.pixels = blank_pixels(layer, w, h)
             elif not offcanvas.keeps_outside(layer):
                 layer.pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
             else:

@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from photonux.core import gradient as gr
 from photonux.core.blend import position_noise
 from photonux.core.contours import apply_contour, is_linear
 from photonux.core.filters import gaussian
@@ -188,6 +189,31 @@ def _inner_shadow(shape, clip, p, light, origin):
     return [("", a * clip)]
 
 
+def _gradient_rgba(p, t):
+    """Колір і непрозорість градієнта ефекту в положеннях t (0…1)."""
+    rgb_t, a_t = gr.table(p["gradient"])
+    return gr.lookup(rgb_t, a_t, t, bool(p.get("reverse")))
+
+
+def _glow_gradient(p, v, strength, origin, jitter_seed=None):
+    """Світіння градієнтом (як paintGlow з Imagine): положення 1 − v, сила —
+    strength. «Коливання» зсуває положення кожного пікселя (лише зовнішнє світіння
+    в режимі «Звичайний» без «Розмаху», шуму й контуру — як виміряно в PhotoCraft)."""
+    t = 1 - np.clip(v, 0, 1)
+    if jitter_seed is not None and p.get("jitter", 0) > 0:
+        y0, x0 = origin
+        n = position_noise(y0, x0, t.shape[0], t.shape[1], jitter_seed)
+        t = np.clip(t + np.float32(p["jitter"] / 100) * (2 * n - 1), 0, 1)
+    rgb, alpha = _gradient_rgba(p, t)
+    return [("", strength * alpha, rgb)]
+
+
+def _glow_gain(p) -> np.float32:
+    """Сила градієнтного світіння: повна вже з v = «Діапазон»² (Imagine)."""
+    r = min(1.0, max(0.01, p["range"] / 100))
+    return np.float32(1 / (r * r))
+
+
 def _outer_glow(shape, clip, p, light, origin):
     size = p["size"]
     if p["technique"] == "precise":
@@ -198,6 +224,12 @@ def _outer_glow(shape, clip, p, light, origin):
         t = np.maximum(t, shape)
     else:
         t = spread(shape, size, p["spread"])
+    if p.get("fill_type") == "gradient":
+        v = _noise(_contour(t, p), p["noise"], origin, 3)
+        scatter = (p["mode"] == "normal" and p["spread"] <= 0 and p["noise"] <= 0
+                   and is_linear(p.get("contour") or [(0, 0), (255, 255)]))
+        strength = np.minimum(v * _glow_gain(p), 1) * (1 - shape)
+        return _glow_gradient(p, v, strength, origin, 13 if scatter else None)
     t = _contour(_range(t, p["range"]), p)
     t = _noise(t, p["noise"], origin, 3)
     return [("", t * (1 - shape))]
@@ -214,6 +246,10 @@ def _inner_glow(shape, clip, p, light, origin):
         t = spread(1 - shape, size, p["choke"])
     if p["source"] == "center":
         t = 1 - t
+    if p.get("fill_type") == "gradient":
+        # Градієнт внутрішнього світіння фарбує всю форму (Imagine: whole)
+        v = _noise(_contour(t, p), p["noise"], origin, 4)
+        return _glow_gradient(p, v, clip, origin)
     t = _contour(_range(t, p["range"]), p)
     t = _noise(t, p["noise"], origin, 4)
     return [("", t * clip)]
@@ -235,8 +271,78 @@ def _stroke_alpha(shape, size: float, position: str) -> np.ndarray:
     return np.clip(out, 0, 1)
 
 
-def _stroke(shape, clip, p, light, origin):
-    return [("", _stroke_alpha(shape, p["size"], p["position"]))]
+# «Розрив форми» обведення: положення градієнта за відстанню до краю контуру
+# (таблиці виміряно в PhotoCraft, перенесено з Imagine: shapeBurstT)
+_BURST_RUN = np.array([[0.5, 0], [1.5, 2], [2.5, 6], [3.5, 16], [4.5, 27], [5.5, 39],
+                       [6.5, 53], [7.5, 66], [8.5, 79], [9.5, 93], [10.5, 106], [11.5, 121],
+                       [12.5, 136], [13.5, 152], [14.5, 168], [15.5, 184], [16.5, 200],
+                       [17.5, 215], [18.5, 230], [19.5, 243]], np.float32)
+_BURST_CENTER = np.array([[0.5, 0], [1.5, 1], [2.5, 5], [3.5, 14], [4.5, 24], [5.5, 36],
+                          [6.5, 48], [7.5, 60], [8.5, 74], [9.5, 86]], np.float32)
+
+
+def shape_burst_t(e: np.ndarray, width: float, center: bool) -> np.ndarray:
+    """Положення 0…1 для відстані e від зовнішнього краю контуру шириною width."""
+    table = _BURST_CENTER if center else _BURST_RUN
+    at = np.maximum(0, e / max(width, 1e-3) * 20)
+    xs, ys = table[:, 0], table[:, 1]
+    t = np.interp(at, xs, ys)
+    # За останньою точкою — продовжуємо останній відрізок (як в Imagine)
+    slope = (ys[-1] - ys[-2]) / (xs[-1] - xs[-2])
+    t = np.where(at > xs[-1], ys[-1] + slope * (at - xs[-1]), t)
+    return np.clip(t / 255, 0, 1).astype(np.float32)
+
+
+def _stroke(shape, clip, p, light, origin, frame=None):
+    alpha = _stroke_alpha(shape, p["size"], p["position"])
+    if p.get("fill_type") != "gradient":
+        return [("", alpha)]
+    size = float(p["size"])
+    if p["style"] == gr.SHAPE_BURST:
+        outside_w = {"outside": size, "inside": 0.0, "center": size / 2}[p["position"]]
+        inside_w = size - outside_w
+        center = p["position"] == "center"
+        limit = int(math.ceil(size)) + 2
+        t = np.zeros_like(shape)
+        inside = shape >= 0.5
+        if inside_w > 0:
+            d_in = distance_inside(shape, limit)
+            t = np.where(inside, shape_burst_t(inside_w - d_in if center else d_in, size, center), t)
+        if outside_w > 0:
+            d_out = distance_outside(shape, limit)
+            t = np.where(inside, t, shape_burst_t(outside_w - d_out, size, center))
+    else:
+        t = _frame_t(p, _stroke_frame(p, frame), origin, shape.shape, overlay=False)
+    rgb, g_alpha = _gradient_rgba(p, t)
+    return [("", alpha * g_alpha, rgb)]
+
+
+def _stroke_frame(p, frame):
+    """Рамка градієнта обведення: межі шару, розширені на зовнішню ширину (Imagine)."""
+    if frame is None or frame[0] is None or not p.get("align", True):
+        return frame
+    size = float(p["size"])
+    outside_w = {"outside": size, "inside": 0.0, "center": size / 2}[p["position"]]
+    grow = max(int(math.ceil(outside_w)) - 1, 0)
+    x, y, w, h = frame[0]
+    return (x - grow, y - grow, w + 2 * grow, h + 2 * grow), frame[1]
+
+
+def _frame_t(p, frame, origin, shape, overlay: bool) -> np.ndarray:
+    """Положення градієнта ефекту: рамка — межі шару («Вирівняти по шару») чи полотно."""
+    box, canvas = frame if frame is not None else (None, None)
+    if box is None or not p.get("align", True):
+        box = canvas if canvas is not None else (0, 0, shape[1], shape[0])
+    y0, x0 = origin
+    return gr.frame_positions(p["style"], float(p["angle"]), p["scale"] / 100, box, x0, y0,
+                              shape[1], shape[0], tuple(p.get("offset", (0.0, 0.0))),
+                              overlay=overlay)
+
+
+def _gradient_overlay(shape, clip, p, light, origin, frame=None):
+    t = _frame_t(p, frame, origin, shape.shape, overlay=True)
+    rgb, alpha = _gradient_rgba(p, t)
+    return [("", clip * alpha, rgb)]
 
 
 def _satin(shape, clip, p, light, origin):
@@ -335,13 +441,17 @@ _RENDERERS = {
     "bevel": _bevel,
     "satin": _satin,
     "color_overlay": _color_overlay,
+    "gradient_overlay": _gradient_overlay,
     "stroke": _stroke,
 }
+
+# Ефекти, яким потрібна рамка (межі шару) — градієнт «Вирівняти по шару»
+_FRAMED = ("gradient_overlay", "stroke")
 
 # Порядок малювання знизу вгору (як у CS5): під шаром, над вмістом, над усім
 ORDER = [
     ("drop_shadow", UNDER), ("outer_glow", UNDER),
-    ("color_overlay", INNER), ("satin", INNER), ("inner_glow", INNER),
+    ("gradient_overlay", INNER), ("color_overlay", INNER), ("satin", INNER), ("inner_glow", INNER),
     ("inner_shadow", INNER), ("bevel", INNER), ("stroke", OVER),
 ]
 
@@ -371,6 +481,7 @@ class PieceInfo:
     color: tuple
     mode: str
     opacity: float    # 0…1
+    colored: bool = False   # свій колір у кожному пікселі (градієнт): RGBA замість прозорості
 
 
 def pieces_info(style) -> list[PieceInfo]:
@@ -390,16 +501,33 @@ def pieces_info(style) -> list[PieceInfo]:
                                  p["highlight_mode"], p["highlight_opacity"] / 100))
         else:
             color = tuple(p.get("color", (0, 0, 0)))
-            out.append(PieceInfo(key, "", place, color, p["mode"], p["opacity"] / 100))
+            out.append(PieceInfo(key, "", place, color, p["mode"], p["opacity"] / 100,
+                                 _colored(key, p)))
     return out
 
 
-def render_region(shape_of, clip_of, style, light, rect, width: int, height: int):
+def _colored(key: str, p: dict) -> bool:
+    return key == "gradient_overlay" or (
+        key in ("outer_glow", "inner_glow", "stroke") and p.get("fill_type") == "gradient")
+
+
+def needs_frame(style) -> bool:
+    """Чи залежать ефекти від меж шару (градієнт «Вирівняти по шару»)."""
+    for key in _FRAMED:
+        if key in style.active_keys() and _colored(key, style.effects[key].params):
+            return True
+    return False
+
+
+def render_region(shape_of, clip_of, style, light, rect, width: int, height: int,
+                  frame=None):
     """Прозорості всіх шматків стилю в прямокутнику rect = (x0, y0, x1, y1).
 
     shape_of(x0, y0, x1, y1) / clip_of(...) — форма й межа внутрішніх ефектів
-    (float32 0…1) у будь-якому прямокутнику в межах полотна. Повертає список
-    масивів float32 у порядку pieces_info(style)."""
+    (float32 0…1) у будь-якому прямокутнику в межах полотна. frame — межі вмісту
+    шару (x, y, ш, в) для градієнтів «Вирівняти по шару». Повертає список масивів
+    float32 у порядку pieces_info(style): прозорість (в × ш) або, для шматків з
+    градієнтом, RGBA (в × ш × 4)."""
     x0, y0, x1, y1 = rect
     margin = style.reach() + 2
     px0, py0 = x0 - margin, y0 - margin
@@ -426,14 +554,23 @@ def render_region(shape_of, clip_of, style, light, rect, width: int, height: int
                 sp = style.effects["stroke"].params
                 stroke_alpha = _stroke_alpha(shape, sp["size"], sp["position"])
             results[key] = _bevel(shape, clip, p, light, origin, stroke_alpha)
+        elif key in _FRAMED:
+            results[key] = _RENDERERS[key](shape, clip, p, light, origin,
+                                           (frame, (0, 0, width, height)))
         else:
             results[key] = _RENDERERS[key](shape, clip, p, light, origin)
     out = []
     inner = (slice(y0 - py0, y1 - py0), slice(x0 - px0, x1 - px0))
     for info in pieces_info(style):
-        for part, alpha in results[info.key]:
-            if part == info.part:
-                out.append(np.clip(alpha[inner], 0, 1).astype(np.float32))
+        for part, alpha, *rgb in results[info.key]:
+            if part != info.part:
+                continue
+            a = np.clip(alpha[inner], 0, 1).astype(np.float32)
+            if info.colored:
+                color = rgb[0][inner] if rgb else np.broadcast_to(
+                    np.array(info.color, np.float32) / 255, a.shape + (3,))
+                a = np.concatenate([np.clip(color, 0, 1), a[..., None]], axis=2).astype(np.float32)
+            out.append(a)
     return out
 
 
@@ -445,7 +582,9 @@ class Piece:
 
     def __init__(self, info: PieceInfo, width: int, height: int) -> None:
         self.info = info
-        self.alpha = np.zeros((height, width), np.uint8)
+        # Прозорість (в × ш) або RGBA (в × ш × 4) для шматків з градієнтом
+        shape = (height, width, 4) if info.colored else (height, width)
+        self.alpha = np.zeros(shape, np.uint8)
         self.levels: dict[int, np.ndarray] = {}
         self.pending: list = []
 
@@ -460,13 +599,12 @@ class Piece:
             else:
                 self._update_levels(rects)
         if level not in self.levels:
-            from photonux.core.render import downsample_mask
             source = self.alpha if level == 1 else self.level(level - 1)
-            self.levels[level] = downsample_mask(source)
+            self.levels[level] = _downsample(source)
         return self.levels[level]
 
     def _update_levels(self, rects) -> None:
-        from photonux.core.render import downsample_mask
+        downsample_mask = _downsample
         for x, y, w, h in rects:
             level = 1
             while level in self.levels:
@@ -481,6 +619,11 @@ class Piece:
                 level += 1
 
 
+def _downsample(a: np.ndarray) -> np.ndarray:
+    from photonux.core.render import downsample, downsample_mask
+    return downsample(a) if a.ndim == 3 else downsample_mask(a)
+
+
 @dataclass
 class StyleRender:
     """Ефекти одного шару (чи групи) на весь розмір: шматки й те, з чого їх намальовано."""
@@ -490,6 +633,7 @@ class StyleRender:
     height: int
     pieces: list = field(default_factory=list)
     seen: dict = field(default_factory=dict)     # id(шар) → остання врахована revision
+    frame: tuple | None = None   # межі вмісту для градієнтів «Вирівняти по шару»
     lock: object = field(default_factory=threading.Lock)
 
 
@@ -510,7 +654,7 @@ def _paint(render: StyleRender, shape_of, clip_of, style, light, rect) -> None:
     for band in range(y0, y1, BAND_ROWS):
         b1 = min(y1, band + BAND_ROWS)
         alphas = render_region(shape_of, clip_of, style, light, (x0, band, x1, b1),
-                               render.width, render.height)
+                               render.width, render.height, render.frame)
         for piece, alpha in zip(render.pieces, alphas, strict=True):
             piece.alpha[band:b1, x0:x1] = np.rint(alpha * 255).astype(np.uint8)
     for piece in render.pieces:
@@ -551,6 +695,9 @@ def update_render(owner, key: tuple, sources: list, shape_full_of, shape_of, cli
                     full = True
                     break
                 rects.extend(changed)
+            if not full and rects and needs_frame(style):
+                # Межі шару змінилися — градієнт «Вирівняти по шару» зсувається весь
+                full = _frame_of(shape_full_of) != render.frame
             if full:
                 _full_paint(render, shape_full_of, shape_of, clip_of, style, light)
             elif rects:
@@ -567,7 +714,17 @@ def update_render(owner, key: tuple, sources: list, shape_full_of, shape_of, cli
     return render
 
 
+def _frame_of(shape_full_of):
+    box = _bbox(shape_full_of())
+    if box is None:
+        return None
+    x0, y0, x1, y1 = box
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
 def _full_paint(render, shape_full_of, shape_of, clip_of, style, light) -> None:
+    if needs_frame(style):
+        render.frame = _frame_of(shape_full_of)
     for piece in render.pieces:
         piece.alpha[...] = 0
         piece.pending.append(None)

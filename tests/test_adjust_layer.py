@@ -5,10 +5,12 @@ import pytest
 
 from photonux.core import adjust as aj
 from photonux.core import adjust_layer as al
+from photonux.core import gradient as gr
 from photonux.core import hue_sat as hs
 from photonux.core import layer_commands as lc
 from photonux.core.blend import blend_rgb
 from photonux.core.document import Document
+from photonux.core.gradient_map import GradientMap
 from photonux.core.history import History
 from photonux.core.render import TILE, TileRenderer
 from photonux.core.selection import Selection
@@ -54,7 +56,8 @@ def test_composite_matches_image_adjustment(kind):
     settings = {al.CURVES: curves_up(), al.LEVELS: aj.Levels(),
                 al.BRIGHTNESS_CONTRAST: aj.BrightnessContrast(30, 20),
                 al.HUE_SATURATION: hs.HueSaturation(hs.HueAdjust(40, 20, 0)),
-                al.INVERT: None}[kind]
+                al.INVERT: None,
+                al.GRADIENT_MAP: GradientMap(gr.two_color("т", (20, 0, 80), (255, 200, 0)))}[kind]
     if kind == al.LEVELS:
         settings.channels["rgb"].gamma = 1.6
     before = doc.composite().copy()

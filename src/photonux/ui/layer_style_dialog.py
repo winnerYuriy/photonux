@@ -5,8 +5,10 @@
 Поки вікно відкрите, зміни одразу видно на полотні («Перегляд»); «Скасувати»
 повертає все як було, «Так» — один крок «Історії» «Стиль шару».
 
-«Накладання градієнта», «Накладання візерунка», «Текстура» й варіанти
-«Градієнт» / «Візерунок» сірі: їм потрібні градієнти й візерунки (етап 12).
+Градієнти в «Накладанні градієнта», світіннях і «Обведенні» — з етапу 12а;
+«Накладання візерунка», «Текстура» й варіант «Візерунок» сірі до етапу 12б.
+Поки відкрите «Накладання градієнта», перетягування по зображенню зсуває
+градієнт (як у CS5).
 """
 
 from __future__ import annotations
@@ -420,8 +422,14 @@ class LayerStyleDialog(QDialog):
     глобального світла в одному ефекті діє на всі)."""
 
     def __init__(self, layer, start: str = BLEND_PAGE, apply_preview=None, ask_color=None,
-                 library=None, light=(120, 30), parent=None) -> None:
+                 library=None, light=(120, 30), parent=None, gradients=None, colors=None,
+                 canvas=None) -> None:
         super().__init__(parent)
+        from photonux.core.gradient_presets import GradientLibrary
+
+        # Набір градієнтів (палітра інструмента «Градієнт») і основний / фоновий кольори
+        self.gradients = gradients if gradients is not None else GradientLibrary()
+        self.colors = colors
         self.setWindowTitle(self.tr("Layer Style"))
         self.setObjectName("layer_style_dialog")
         self.layer = layer
@@ -482,6 +490,13 @@ class LayerStyleDialog(QDialog):
         self.show_page(start)
         self._refresh_list()
         self._update_swatch()
+        self._drag = None
+        if canvas is not None:
+            # Перетягування по зображенню зсуває «Накладання градієнта», як у CS5
+            from photonux.ui.fill_layer_dialog import ImageDrag
+            overlay = self.style.effects["gradient_overlay"].params
+            self._drag = ImageDrag(self, canvas, lambda: overlay["offset"],
+                                   self._drag_overlay)
 
     # --- список ліворуч --------------------------------------------------------------
 
@@ -597,7 +612,20 @@ class LayerStyleDialog(QDialog):
 
     def done(self, code: int) -> None:  # noqa: D401
         self._timer.stop()
+        if self._drag is not None:
+            self._drag.remove()
+            self._drag = None
         super().done(code)
+
+    def _drag_overlay(self, offset) -> None:
+        """Зсув «Накладання градієнта» перетягуванням (лише коли відкрита його сторінка)."""
+        key = self.list.currentItem().data(Qt.ItemDataRole.UserRole) \
+            if self.list.currentItem() is not None else None
+        if key != "gradient_overlay":
+            return
+        params = self.style.effects["gradient_overlay"].params
+        params["offset"] = (max(-1.0, min(1.0, offset[0])), max(-1.0, min(1.0, offset[1])))
+        self._changed()
 
     def _new_style(self) -> None:
         if self.library is None:
@@ -775,29 +803,100 @@ class LayerStyleDialog(QDialog):
         field.changed.connect(changed)
         return field
 
-    def _fill_type_row(self, params: dict, name: str) -> QWidget:
-        """«Колір» / «Градієнт» (сірий до етапу 12)."""
+    def _gradient_picker(self, params: dict, name: str):
+        """Зразок градієнта ефекту (клік — «Редактор градієнтів», стрілка — набір).
+        Точки основного / фонового кольору підставляються кольорами, як у CS5."""
+        from photonux.ui.gradient_map_dialog import resolved
+        from photonux.ui.gradient_widgets import GradientPicker
+
+        picker = GradientPicker(self.gradients, self.colors, self.ask_color, self,
+                                width=120, height=20)
+        picker.setObjectName(name)
+        picker.set_gradient(params["gradient"])
+        picker.reverse = bool(params.get("reverse"))
+        picker.refresh()
+
+        def changed() -> None:
+            params["gradient"] = resolved(picker.gradient(), self.colors) \
+                if self.colors is not None else picker.gradient().copy()
+            self._changed()
+        picker.changed.connect(changed)
+        return picker
+
+    def _fill_type_row(self, params: dict, name: str, on_change=None) -> QWidget:
+        """Світіння: «Колір» (зразок) або «Градієнт» (зразок градієнта)."""
         box = QWidget(self)
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
+        group = QButtonGroup(box)
         color = QRadioButton(box)
-        color.setChecked(True)
+        color.setObjectName(name + "_fill_color")
         swatch = ColorSwatch(params["color"], self.ask_color, self.tr("Select color"), box)
         swatch.setObjectName(name + "_color")
         swatch.changed.connect(lambda c: self._set(params, "color", tuple(c)))
         gradient = QRadioButton(box)
-        gradient.setEnabled(False)
-        gradient_box = QToolButton(box)
-        gradient_box.setFixedSize(QSize(90, 20))
-        gradient_box.setEnabled(False)
-        gradient_box.setToolTip(self.tr("Needs gradients and patterns (coming in a later stage)"))
+        gradient.setObjectName(name + "_fill_gradient")
+        picker = self._gradient_picker(params, name + "_gradient")
+        for radio in (color, gradient):
+            group.addButton(radio)
+        (gradient if params.get("fill_type") == "gradient" else color).setChecked(True)
+
+        def toggled(on: bool, kind: str) -> None:
+            if on:
+                self._set(params, "fill_type", kind)
+                if on_change is not None:
+                    on_change()
+        color.toggled.connect(lambda on: toggled(on, "color"))
+        gradient.toggled.connect(lambda on: toggled(on, "gradient"))
+        # Клік по зразку вибирає й сам варіант, як у CS5
+        swatch.clicked.connect(lambda: color.setChecked(True))
+        picker.changed.connect(lambda: gradient.setChecked(True))
         row.addWidget(color)
         row.addWidget(swatch)
         row.addSpacing(12)
         row.addWidget(gradient)
-        row.addWidget(gradient_box)
+        row.addWidget(picker)
         row.addStretch(1)
         return box
+
+    def _gradient_fields(self, params: dict, key: str, burst: bool) -> list[QWidget]:
+        """Поля градієнта «Накладання градієнта» й «Обведення»: градієнт з
+        «Інверсією», стиль з «Вирівняти по шару», кут, масштаб."""
+        from photonux.core import gradient as gr
+        from PySide6.QtCore import QCoreApplication
+
+        from photonux.ui.gradient_widgets import STYLE_TITLES
+
+        line = QWidget(self)
+        row = QHBoxLayout(line)
+        row.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(self.tr("Gradient:"), line)
+        label.setMinimumWidth(LABEL_WIDTH)
+        picker = self._gradient_picker(params, f"{key}_gradient")
+        reverse = QCheckBox(self.tr("Reverse"), line)
+        reverse.setObjectName(f"{key}_reverse")
+        reverse.setChecked(bool(params.get("reverse")))
+
+        def reversed_(on: bool) -> None:
+            picker.reverse = on
+            picker.refresh()
+            self._set(params, "reverse", on)
+        reverse.toggled.connect(reversed_)
+        row.addWidget(label)
+        row.addWidget(picker)
+        row.addWidget(reverse)
+        row.addStretch(1)
+        styles = [(kind, QCoreApplication.translate("Gradients", STYLE_TITLES[kind]))
+                  for kind in gr.TYPES]
+        if burst:
+            styles.append((gr.SHAPE_BURST, self.tr("Shape Burst")))
+        style_line = self._combo_row(params, "style", self.tr("Style:"), styles, f"{key}_style")
+        align = self._check(params, "align", self.tr("Align with Layer"), f"{key}_align")
+        style_line.layout().addWidget(align)
+        return [line, style_line,
+                self._angle_row(params, self.tr("Angle:"), f"{key}_angle", False),
+                self._slider(params, "scale", self.tr("Scale:"), "%", f"{key}_scale",
+                             low=10, high=150)]
 
     @staticmethod
     def _group(title: str, widgets) -> QGroupBox:
@@ -1028,11 +1127,15 @@ class LayerStyleDialog(QDialog):
                                            "drop_shadow_knockout"))
             return self._page(title, [structure, self._group(self.tr("Quality"), quality)])
         if key in ("outer_glow", "inner_glow"):
+            jitter = self._slider(p, "jitter", self.tr("Jitter:"), "%", f"{key}_jitter")
+            # «Коливання» діє лише на градієнт (як у CS5)
+            jitter.setEnabled(p.get("fill_type") == "gradient")
             structure = self._group(self.tr("Structure"), [
                 self._mode_row(p, "mode", None, self.tr("Blend Mode:"), f"{key}_mode"),
                 self._slider(p, "opacity", self.tr("Opacity:"), "%", f"{key}_opacity"),
                 self._slider(p, "noise", self.tr("Noise:"), "%", f"{key}_noise"),
-                self._fill_type_row(p, key),
+                self._fill_type_row(p, key, lambda: jitter.setEnabled(
+                    p.get("fill_type") == "gradient")),
             ])
             spread_key = "spread" if key == "outer_glow" else "choke"
             elements = [
@@ -1048,8 +1151,6 @@ class LayerStyleDialog(QDialog):
                              else self.tr("Choke:"), "%", f"{key}_{spread_key}"),
                 self._slider(p, "size", self.tr("Size:"), "px", f"{key}_size"),
             ]
-            jitter = self._slider(p, "jitter", self.tr("Jitter:"), "%", f"{key}_jitter")
-            jitter.setEnabled(False)    # лише для градієнта (етап 12)
             quality = [self._contour(p, "contour", "anti_alias", self.tr("Contour:"),
                                      f"{key}_contour"),
                        self._slider(p, "range", self.tr("Range:"), "%", f"{key}_range"), jitter]
@@ -1102,6 +1203,13 @@ class LayerStyleDialog(QDialog):
                 self._slider(p, "opacity", self.tr("Opacity:"), "%", "color_overlay_opacity"),
             ])
             return self._page(title, [color])
+        if key == "gradient_overlay":
+            gradient = self._group(self.tr("Gradient"), [
+                self._mode_row(p, "mode", None, self.tr("Blend Mode:"), "gradient_overlay_mode"),
+                self._slider(p, "opacity", self.tr("Opacity:"), "%", "gradient_overlay_opacity"),
+                *self._gradient_fields(p, "gradient_overlay", burst=False),
+            ])
+            return self._page(title, [gradient])
         if key == "stroke":
             structure = self._group(self.tr("Structure"), [
                 self._slider(p, "size", self.tr("Size:"), "px", "stroke_size", low=1),
@@ -1116,8 +1224,8 @@ class LayerStyleDialog(QDialog):
             fill_type.addItem(self.tr("Color"), "color")
             fill_type.addItem(self.tr("Gradient"), "gradient")
             fill_type.addItem(self.tr("Pattern"), "pattern")
-            for row in (1, 2):
-                fill_type.model().item(row).setEnabled(False)   # етап 12
+            fill_type.model().item(2).setEnabled(False)   # візерунки — етап 12б
+            fill_type.setCurrentIndex(max(0, fill_type.findData(p.get("fill_type", "color"))))
             fill_line = QWidget(self)
             fl_row = QHBoxLayout(fill_line)
             fl_row.setContentsMargins(0, 0, 0, 0)
@@ -1137,7 +1245,22 @@ class LayerStyleDialog(QDialog):
             cl_row.addWidget(clabel)
             cl_row.addWidget(swatch)
             cl_row.addStretch(1)
-            return self._page(title, [structure, self._group("", [fill_line, color_line])])
+            gradient_box = QWidget(self)
+            gb = QVBoxLayout(gradient_box)
+            gb.setContentsMargins(0, 0, 0, 0)
+            for w in self._gradient_fields(p, "stroke", burst=True):
+                gb.addWidget(w)
+            fill_pages = QStackedWidget(self)
+            fill_pages.setObjectName("stroke_fill_pages")
+            fill_pages.addWidget(color_line)
+            fill_pages.addWidget(gradient_box)
+            fill_pages.setCurrentIndex(1 if p.get("fill_type") == "gradient" else 0)
+
+            def fill_changed(index: int) -> None:
+                fill_pages.setCurrentIndex(1 if fill_type.itemData(index) == "gradient" else 0)
+                self._set(p, "fill_type", fill_type.itemData(index))
+            fill_type.activated.connect(fill_changed)
+            return self._page(title, [structure, self._group("", [fill_line, fill_pages])])
         return self._disabled_page(title)
 
     def _bevel_contour_page(self) -> QWidget:

@@ -91,8 +91,8 @@ def test_written_like_cs5(tmp_path):
     lfx2 = blocks.get_data(Tag.OBJECT_BASED_EFFECTS_LAYER_INFO)
     assert lfx2.version == 0 and lfx2.data_version == 16
     assert set(lfx2.keys()) >= {b"Scl ", b"masterFXSwitch", b"DrSh", b"IrSh", b"OrGl",
-                                b"IrGl", b"ebbl", b"ChFX", b"SoFi", b"FrFX"}
-    assert b"GrFl" not in lfx2 and b"patternFill" not in lfx2   # не додані — не пишемо
+                                b"IrGl", b"ebbl", b"ChFX", b"SoFi", b"GrFl", b"FrFX"}
+    assert b"patternFill" not in lfx2   # не додано — не пишемо
     legacy = blocks.get_data(Tag.EFFECTS_LAYER)
     assert legacy is not None and len(legacy) == 7      # cmnS + 6 старих ефектів
     names = [type(e).__name__ for e in layer.effects]
@@ -164,28 +164,28 @@ def test_group_style_round_trip(tmp_path):
     assert groups[0].style.effects["stroke"].present
 
 
-def test_unknown_gradient_effect_kept_raw(tmp_path):
-    """Накладання градієнта з PSD (до етапу 12) — параметри не губляться при збереженні."""
+def test_unknown_pattern_effect_kept_raw(tmp_path):
+    """Накладання візерунка з PSD (до етапу 12б) — параметри не губляться при збереженні."""
     from psd_tools.psd.descriptor import Bool, Descriptor, Enumerated, UnitFloat
     from psd_tools.terminology import Unit
 
-    raw = Descriptor(classID=b"GrFl")
+    raw = Descriptor(classID=b"patternFill")
     raw[b"enab"] = Bool(True)
     raw[b"Md  "] = Enumerated(b"BlnM", b"Nrml")
     raw[b"Opct"] = UnitFloat(unit=Unit.Percent, value=80.0)
     raw[b"Angl"] = UnitFloat(unit=Unit.Angle, value=33.0)
     style = LayerStyle()
-    effect = style.effects["gradient_overlay"]
+    effect = style.effects["pattern_overlay"]
     effect.enabled = effect.present = True
     effect.params["psd_raw"] = ps.descriptor_hex(raw)
     style.touch()
     again, path = round_trip(shape_doc(style), tmp_path)
-    got = again.layers[1].style.effects["gradient_overlay"]
+    got = again.layers[1].style.effects["pattern_overlay"]
     assert got.present and got.enabled
     lfx2 = list(PSDImage.open(path))[1]._record.tagged_blocks.get_data(
         Tag.OBJECT_BASED_EFFECTS_LAYER_INFO)
-    assert lfx2[b"GrFl"][b"Angl"].value == 33.0
-    assert any("gradient" in n.lower() for n in again.import_notes)
+    assert lfx2[b"patternFill"][b"Angl"].value == 33.0
+    assert any("pattern" in n.lower() for n in again.import_notes)
 
 
 def test_layer_without_style_has_no_effect_blocks(tmp_path):

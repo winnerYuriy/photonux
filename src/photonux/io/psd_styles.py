@@ -126,17 +126,22 @@ FIELDS = {
               ("contour", b"MpgS", "contour")],
     "color_overlay": [("mode", b"Md  ", "mode"), ("color", b"Clr ", "color"),
                       ("opacity", b"Opct", "pct")],
+    "gradient_overlay": [("mode", b"Md  ", "mode"), ("opacity", b"Opct", "pct"),
+                         (None, b"Grad", "gradient")],
     "stroke": [("position", b"Styl", "enum:position"), (None, b"PntT", "filltype"),
                ("mode", b"Md  ", "mode"), ("opacity", b"Opct", "pct"),
-               ("size", b"Sz  ", "px"), ("color", b"Clr ", "color")],
+               ("size", b"Sz  ", "px"), ("color", b"Clr ", "color"),
+               (None, b"Grad", "gradient")],
 }
 # Параметр, що стоїть за ключем «Ckmt» (розмах чи стягування)
 _CHOKE = {"drop_shadow": "spread", "outer_glow": "spread", "inner_shadow": "choke",
           "inner_glow": "choke"}
 
-# Ці ефекти (і заливки градієнтом / візерунком) Photonux ще не малює (етап 12):
+# Ці ефекти (і обведення візерунком) Photonux ще не малює (етап 12б):
 # дескриптор зберігаємо як є, щоб записати назад без втрат
-RAW_ONLY = ("gradient_overlay", "pattern_overlay")
+RAW_ONLY = ("pattern_overlay",)
+# Ефекти, що бувають залиті градієнтом (етап 12а)
+GRADIENT_EFFECTS = ("outer_glow", "inner_glow", "gradient_overlay", "stroke")
 _RAW = "psd_raw"
 
 _UNITS = {"pct": Unit.Percent, "px": Unit.Pixels, "ang": Unit.Angle}
@@ -252,11 +257,22 @@ def read_effects(lfx, style: LayerStyle) -> list[str]:
 
 
 def _read_params(key: str, desc) -> dict:
+    from photonux.io.psd_gradient import read_placement
+
     params = default_params(key)
-    if key in RAW_ONLY or _gradient_or_pattern(desc):
-        # Ефект із градієнтом чи візерунком — малюємо (якщо можемо) кольором, а сам
-        # дескриптор зберігаємо, щоб записати назад без втрат
+    if key in RAW_ONLY or _pattern_fill(desc):
+        # Ефект із візерунком — малюємо (якщо можемо) кольором, а сам дескриптор
+        # зберігаємо, щоб записати назад без втрат
         params[_RAW] = descriptor_hex(desc)
+    elif key in GRADIENT_EFFECTS and _gradient_fill(desc):
+        placement = read_placement(desc)
+        placement.pop("dither")   # «Дизеринг» ефектів — з CS6
+        if key in ("outer_glow", "inner_glow"):
+            params["gradient"] = placement["gradient"]
+        else:
+            params.update(placement)
+        if key != "gradient_overlay":
+            params["fill_type"] = "gradient"
     for name, tag, kind in FIELDS.get(key, []):
         if tag not in desc:
             continue
@@ -283,12 +299,18 @@ def _read_params(key: str, desc) -> dict:
     return params
 
 
-def _gradient_or_pattern(desc) -> bool:
-    """Світіння чи обведення, залиті градієнтом або візерунком."""
+def _pattern_fill(desc) -> bool:
+    """Обведення, залите візерунком (етап 12б)."""
     fill = desc.get(b"PntT")
-    if fill is not None and bytes(getattr(fill, "enum", b"")) != b"SClr":
-        return True
-    return b"Grad" in desc and b"Clr " not in desc
+    return fill is not None and bytes(getattr(fill, "enum", b"")) == b"Ptrn"
+
+
+def _gradient_fill(desc) -> bool:
+    """Світіння чи обведення, залиті градієнтом (і «Накладання градієнта»)."""
+    fill = desc.get(b"PntT")
+    if fill is not None:
+        return bytes(getattr(fill, "enum", b"")) == b"GrFl"
+    return b"Grad" in desc
 
 
 def _read_blending(blocks, style: LayerStyle) -> None:
@@ -404,11 +426,27 @@ def _effect_descriptor(key: str, effect) -> Descriptor:
     else:
         desc = new_descriptor(EFFECT_TAGS[key])
         desc[b"enab"] = Bool(bool(effect.enabled))
+    from photonux.io.psd_gradient import write_placement
+
+    gradient = _RAW not in params and (
+        key == "gradient_overlay" or params.get("fill_type") == "gradient")
     for name, tag, kind in FIELDS[key]:
         name = name or _CHOKE.get(key)
         if kind == "filltype":
             if _RAW not in params:
-                desc[tag] = Enumerated(b"FrFl", b"SClr")
+                desc[tag] = Enumerated(b"FrFl", b"GrFl" if gradient else b"SClr")
+            continue
+        if kind == "gradient":
+            if gradient:   # «Накладання градієнта» й обведення: як пише CS5
+                write_placement(desc, params, order=(
+                    b"Grad", b"Angl", b"Type", b"Rvrs", b"Algn", b"Scl ", b"Ofst")
+                    if key == "gradient_overlay" else (
+                    b"Grad", b"Angl", b"Type", b"Rvrs", b"Scl ", b"Algn", b"Ofst"))
+            continue
+        if kind == "color" and name == "color" and gradient and key in (
+                "outer_glow", "inner_glow"):
+            # Світіння градієнтом: «Grad» на місці кольору (так у файлах CS5)
+            write_placement(desc, params, order=(b"Grad",))
             continue
         if name is None or name not in params:
             continue

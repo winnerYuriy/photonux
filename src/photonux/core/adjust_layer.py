@@ -18,6 +18,7 @@ from PySide6.QtCore import QCoreApplication
 
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import adjust as aj
+from photonux.core import gradient_map as gm
 from photonux.core import hue_sat as hs
 from photonux.core.commands import Command
 from photonux.core.document import Document
@@ -29,6 +30,7 @@ LEVELS = "levels"
 CURVES = "curves"
 HUE_SATURATION = "hue_saturation"
 INVERT = "invert"
+GRADIENT_MAP = "gradient_map"
 
 # Корекції, які вже вміють коригувальні шари: ключ → назва (як у CS5)
 KINDS = {
@@ -37,6 +39,7 @@ KINDS = {
     CURVES: QT_TRANSLATE_NOOP("AdjustmentLayers", "Curves"),
     HUE_SATURATION: QT_TRANSLATE_NOOP("AdjustmentLayers", "Hue/Saturation"),
     INVERT: QT_TRANSLATE_NOOP("AdjustmentLayers", "Invert"),
+    GRADIENT_MAP: QT_TRANSLATE_NOOP("AdjustmentLayers", "Gradient Map"),
 }
 
 # Назви кроків «Історії», як у CS5
@@ -46,6 +49,7 @@ NEW_NAMES = {
     CURVES: QT_TRANSLATE_NOOP("Commands", "New Curves Layer"),
     HUE_SATURATION: QT_TRANSLATE_NOOP("Commands", "New Hue/Saturation Layer"),
     INVERT: QT_TRANSLATE_NOOP("Commands", "New Invert Layer"),
+    GRADIENT_MAP: QT_TRANSLATE_NOOP("Commands", "New Gradient Map Layer"),
 }
 MODIFY_NAMES = {
     BRIGHTNESS_CONTRAST: QT_TRANSLATE_NOOP("Commands", "Modify Brightness/Contrast Layer"),
@@ -53,6 +57,7 @@ MODIFY_NAMES = {
     CURVES: QT_TRANSLATE_NOOP("Commands", "Modify Curves Layer"),
     HUE_SATURATION: QT_TRANSLATE_NOOP("Commands", "Modify Hue/Saturation Layer"),
     INVERT: QT_TRANSLATE_NOOP("Commands", "Modify Invert Layer"),
+    GRADIENT_MAP: QT_TRANSLATE_NOOP("Commands", "Modify Gradient Map Layer"),
 }
 
 _DEFAULTS = {
@@ -61,6 +66,7 @@ _DEFAULTS = {
     CURVES: aj.Curves,
     HUE_SATURATION: hs.HueSaturation,
     INVERT: lambda: None,
+    GRADIENT_MAP: gm.GradientMap,
 }
 
 
@@ -96,8 +102,9 @@ class Adjustment:
         self.stamp = next(_stamps)
 
     def luts(self) -> np.ndarray | None:
-        """LUT 3 × 256 для корекцій-таблиць; None — «Відтінок/насиченість»."""
-        if self.kind == HUE_SATURATION:
+        """LUT 3 × 256 для корекцій-таблиць; None — «Відтінок/насиченість» і
+        «Карта градієнта» (колір залежить від усіх каналів разом)."""
+        if self.kind in (HUE_SATURATION, GRADIENT_MAP):
             return None
         if self._luts is None:
             self._luts = aj.invert_luts() if self.kind == INVERT else self.settings.luts()
@@ -108,6 +115,8 @@ class Adjustment:
         luts = self.luts()
         if luts is not None:
             return aj.apply_luts(rgba, luts)
+        if self.kind == GRADIENT_MAP:
+            return self.settings.apply(rgba)
         return hs.apply(rgba, self.settings)
 
     def adjust_rgb(self, rgb: np.ndarray) -> np.ndarray:
@@ -136,6 +145,8 @@ class Adjustment:
             data = {"brightness": s.brightness, "contrast": s.contrast, "legacy": s.legacy}
         elif self.kind == HUE_SATURATION:
             data = hs.to_dict(s)
+        elif self.kind == GRADIENT_MAP:
+            data = s.to_dict()
         else:
             data = {}
         return {"kind": self.kind, "settings": data}
@@ -160,6 +171,8 @@ class Adjustment:
                                              bool(d["legacy"]))
         elif kind == HUE_SATURATION:
             settings = hs.from_dict(d)
+        elif kind == GRADIENT_MAP:
+            settings = gm.GradientMap.from_dict(d)
         else:
             settings = None
         return cls(kind, settings)
