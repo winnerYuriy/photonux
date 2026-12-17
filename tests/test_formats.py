@@ -164,6 +164,20 @@ def test_readme_lists_every_open_format():
     _mentions_all(line)
 
 
+def _mentions_all_saved(text):
+    missing = [fmt.short for fmt in formats.save_formats() if fmt.short not in text]
+    assert not missing, missing
+
+
+def test_readme_and_site_list_every_save_format():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    line = next(line for line in readme.splitlines() if "Зберігає в" in line)
+    assert f"Зберігає в {len(formats.save_formats())} форматів" in line
+    _mentions_all_saved(line.split("Зберігає в", 1)[1])
+    site = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    _mentions_all_saved(re.search(r"Зберігає в ([^<]*)</p>", site).group(1))
+
+
 def test_site_counter_matches_catalog():
     text = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
     counter = re.search(r"<b[^>]*>(\d+)</b><span>форматів на відкриття: ([^<]*)</span>", text)

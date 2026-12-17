@@ -1,12 +1,12 @@
 """Каталог форматів файлів — одне джерело для всього, що стосується форматів.
 
-З нього будуються фільтри вікна «Відкрити», перевірка перетягнутих файлів
-і вибір, чим читати файл. Тести звіряють із ним список MimeType у
+З нього будуються фільтри вікон «Відкрити» і «Зберегти як», перевірка
+перетягнутих файлів і вибір, чим читати файл. Тести звіряють із ним список MimeType у
 .desktop і перелік форматів у README та на сайті, щоб вони не розходилися.
 
 Ідея однієї таблиці форматів (не код) — з Kooka Pictura (GPL-3.0).
-Назви й порядок фільтрів — як у вікні «Відкрити» CS5: спершу «рідний»
-формат, далі за абеткою.
+Назви й порядок фільтрів — як у вікнах «Відкрити» і «Зберегти як» CS5:
+спершу «рідний» формат, далі за абеткою.
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ class FileFormat:
     extensions: tuple[str, ...]     # перше — основне
     mime_types: tuple[str, ...]
     reader: str
+    can_save: bool = True           # є у «Зберегти як»
 
     def pattern(self) -> str:
         """«*.jpg *.jpeg *.jpe» — для фільтра вікна."""
@@ -52,7 +53,7 @@ FORMATS: tuple[FileFormat, ...] = (
     FileFormat("jpeg", QT_TRANSLATE_NOOP("Formats", "JPEG"), "JPEG",
                (".jpg", ".jpeg", ".jpe"), ("image/jpeg",), READ_IMAGE),
     FileFormat("psb", QT_TRANSLATE_NOOP("Formats", "Large Document Format"), "PSB",
-               (".psb",), (PSB_MIME,), READ_PSD),
+               (".psb",), (PSB_MIME,), READ_PSD, can_save=False),
     FileFormat("png", QT_TRANSLATE_NOOP("Formats", "PNG"), "PNG",
                (".png",), ("image/png",), READ_IMAGE),
     FileFormat("tga", QT_TRANSLATE_NOOP("Formats", "Targa"), "Targa",
@@ -85,6 +86,16 @@ def can_open(path: Path | str) -> bool:
 def open_extensions() -> list[str]:
     """Усі розширення, які відкриває Photonux, у порядку каталогу."""
     return [ext for fmt in FORMATS for ext in fmt.extensions]
+
+
+def save_formats() -> list[FileFormat]:
+    """Формати «Зберегти як» у порядку вікна."""
+    return [fmt for fmt in FORMATS if fmt.can_save]
+
+
+def can_save(path: Path | str) -> bool:
+    fmt = format_for(path)
+    return fmt is not None and fmt.can_save
 
 
 def mime_types() -> list[str]:

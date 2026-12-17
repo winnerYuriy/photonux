@@ -19,10 +19,10 @@ from PySide6.QtCore import QCoreApplication
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
-from photonux.io import formats, images, open_file, pnx, psd, save_file
+from photonux.io import formats, images, open_file, psd, save_file
 
-# Розширення, у які «Зберегти» пише без «Зберегти як»
-SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
+# Розширення, у які «Зберегти» пише без «Зберегти як» (каталог форматів)
+SAVE_EXTENSIONS = tuple(ext for fmt in formats.save_formats() for ext in fmt.extensions)
 
 
 def _tr(text: str) -> str:
@@ -30,7 +30,7 @@ def _tr(text: str) -> str:
 
 
 def flattens(document: Document, path: Path) -> bool:
-    """Збереження у path зведе шари документа (PNG чи JPEG)."""
+    """Збереження у path зведе шари документа (PNG, JPEG, TIFF, BMP, GIF, Targa, WebP)."""
     return Path(path).suffix.lower() in images.SAVE_EXTENSIONS and images.loses_layers(document)
 
 
@@ -40,6 +40,7 @@ class FileUI(Protocol):
     def run_task(self, label: str, func: Callable[..., Any], *args: Any) -> Any: ...
     def ask_save_path(self, document: Document) -> Path | None: ...
     def ask_jpeg_quality(self) -> int | None: ...
+    def ask_save_options(self, key: str) -> images.SaveOptions | None: ...
     def ask_maximize_compatibility(self) -> bool | None: ...
     def confirm_lossy_save(self, name: str) -> bool: ...
     def ask_save_changes(self, name: str) -> str: ...
@@ -99,11 +100,19 @@ class FileController:
                 and not self.ui.confirm_lossy_save(document.name)):
             return False
         quality = images.DEFAULT_JPEG_QUALITY
-        if path.suffix.lower() in (".jpg", ".jpeg"):
+        options = None
+        fmt = formats.format_for(path)
+        key = fmt.key if fmt is not None else ""
+        if key == "jpeg":
             asked_quality = self.ui.ask_jpeg_quality()
             if asked_quality is None:
                 return False
             quality = asked_quality
+        elif key in images.OPTION_FORMATS:
+            # Вікно «Параметри TIFF / BMP / GIF / Targa / WebP», як у CS5
+            options = self.ui.ask_save_options(key)
+            if options is None:
+                return False
         maximize = True
         if path.suffix.lower() == psd.EXTENSION:
             asked_maximize = self.ui.ask_maximize_compatibility()
@@ -112,7 +121,7 @@ class FileController:
             maximize = asked_maximize
         try:
             self.ui.run_task(fill(_tr("Saving “%1”…"), path.name),
-                             save_file, document, path, quality, maximize)
+                             save_file, document, path, quality, maximize, options)
         except Exception as error:
             self.ui.show_error(fill(_tr("Could not save “%1”:\n%2"), path.name, error))
             return False
