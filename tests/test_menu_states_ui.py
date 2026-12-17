@@ -182,3 +182,15 @@ def test_layers_panel_buttons_off_without_document(window):
     panel = window.layers_panel
     assert not panel.delete_button.isEnabled()
     assert not panel.mask_button.isEnabled()
+
+
+def test_open_has_its_own_icon_and_other_items_none(window):
+    """Файл → Відкрити має іконку з resources/icons; інші пункти поки без іконок."""
+    from photonux.ui.icons import ICON_DIR
+    from photonux.ui.menus import MENU_ICONS
+    for name in MENU_ICONS.values():
+        assert (ICON_DIR / f"{name}.svg").is_file()
+    assert not window.menu_actions["open_document"].icon().isNull()
+    with_icons = {name for name, action in window.menu_actions.items()
+                  if not action.icon().isNull()}
+    assert with_icons == set(MENU_ICONS)

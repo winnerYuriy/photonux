@@ -57,7 +57,7 @@ from photonux.ui.color_panel import ColorPanel
 from photonux.ui.color_picker import ColorPickerDialog
 from photonux.ui.file_controller import FileController
 from photonux.ui.history_panel import HistoryPanel
-from photonux.ui.icons import app_icon
+from photonux.ui.icons import app_icon, icon
 from photonux.ui.adjustments_panel import AdjustmentsPanel
 from photonux.ui.layers_panel import LayersPanel
 from photonux.ui.clone_source_panel import CloneSourcePanel
@@ -70,7 +70,7 @@ from photonux.ui.painting import ToolController
 from photonux.ui.styles_panel import StylesPanel
 from photonux.ui.swatches_panel import SwatchesPanel
 from photonux.ui.menus import (
-    MENUS, SHORTCUT_VARIANTS, MASK_ENABLE, MASK_DISABLE, MASK_LINK, MASK_UNLINK,
+    MENUS, MENU_ICONS, SHORTCUT_VARIANTS, MASK_ENABLE, MASK_DISABLE, MASK_LINK, MASK_UNLINK,
     HIDE_EFFECTS_TEXT, SHOW_EFFECTS_TEXT, DUPLICATE_LAYER_TEXT, DUPLICATE_GROUP_TEXT,
     DUPLICATE_LAYERS_TEXT, DELETE_LAYER_TEXT, DELETE_GROUP_TEXT, DELETE_LAYERS_TEXT,
     CLIP_CREATE_TEXT, CLIP_RELEASE_TEXT, HIDE_LAYERS_TEXT, SHOW_LAYERS_TEXT, MERGE_DOWN_TEXT,
@@ -391,6 +391,8 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
                     shortcut, [shortcut])])
             if handler:
                 self.menu_actions[handler] = action
+            if handler in MENU_ICONS:
+                action.setIcon(icon(MENU_ICONS[handler]))
             if handler:
                 # "метод:аргумент" — один метод для кількох пунктів
                 name, _, arg = handler.partition(":")
