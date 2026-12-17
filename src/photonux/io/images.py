@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -15,12 +16,19 @@ from PIL import Image, ImageCms, ImageOps
 
 from photonux.core.document import Document
 from photonux.core.i18n import QT_TRANSLATE_NOOP
-from photonux.io import limits
+from photonux.io import formats, limits
 from photonux.io.atomic import atomic_write
 
 # Які розширення відкриваються — див. каталог photonux.io.formats
-# Розширення, у які можна зберегти
-SAVE_EXTENSIONS = [".png", ".jpg", ".jpeg"]
+# Розширення, у які можна зберегти зведене зображення (без шарів)
+SAVE_EXTENSIONS = [ext for fmt in formats.save_formats() if fmt.reader == formats.READ_IMAGE
+                   for ext in fmt.extensions]
+
+# Формати з власним вікном параметрів (JPEG має своє — JpegDialog)
+OPTION_FORMATS = ("tiff", "bmp", "gif", "tga", "webp")
+
+TIFF_COMPRESSIONS = {"none": None, "lzw": "tiff_lzw", "zip": "tiff_adobe_deflate",
+                     "jpeg": "jpeg"}
 
 DEFAULT_JPEG_QUALITY = 10  # шкала 0–12, як у CS5
 
@@ -39,6 +47,25 @@ NOTE_PROFILE = QT_TRANSLATE_NOOP(
 
 # Режими Pillow з цілими понад 8 біт (16-бітні PNG/TIFF у відтінках сірого)
 _WIDE_MODES = ("I;16", "I;16L", "I;16B", "I;16N", "I")
+
+
+@dataclass
+class SaveOptions:
+    """Параметри збереження з вікон «Параметри …». Типові значення — як у CS5."""
+
+    jpeg_quality: int = DEFAULT_JPEG_QUALITY   # 0–12
+    tiff_compression: str = "none"             # none / lzw / zip / jpeg
+    tiff_quality: int = DEFAULT_JPEG_QUALITY   # 0–12, для стиснення JPEG
+    tiff_transparency: bool = True             # «Зберегти прозорість»
+    bmp_depth: int = 24                        # 24 / 32 біти
+    gif_colors: int = 256                      # «Індексовані кольори»: 2–256
+    gif_dither: bool = True                    # дизеринг «Дифузія»
+    gif_transparency: bool = True
+    gif_interlaced: bool = False               # «Параметри GIF»: порядок рядків
+    tga_depth: int = 24                        # 24 / 32 біти на піксель
+    tga_rle: bool = False                      # «Стиснути (RLE)»
+    webp_quality: int = 90                     # 0–100 [понад CS5]
+    webp_lossless: bool = False
 
 
 def loses_layers(doc: Document) -> bool:
@@ -121,27 +148,84 @@ def _size_from(error: Exception) -> str:
     return f"{int(numbers[0]):,}".replace(",", " ") if numbers else "?"
 
 
-def save(doc: Document, path: Path, jpeg_quality: int = DEFAULT_JPEG_QUALITY) -> None:
+def save(doc: Document, path: Path, jpeg_quality: int = DEFAULT_JPEG_QUALITY,
+         options: SaveOptions | None = None) -> None:
     """Зберегти зведене зображення. Документ у редакторі не змінюється."""
     path = Path(path)
-    ext = path.suffix.lower()
+    options = options or SaveOptions()
+    fmt = formats.format_for(path)
+    if fmt is None or not fmt.can_save or fmt.reader != formats.READ_IMAGE:
+        raise ValueError(f"Непідтримуваний формат для збереження: {path.suffix.lower()}")
     pixels = doc.composite()
     dpi = (doc.resolution, doc.resolution)
-    if ext in (".jpg", ".jpeg"):
+    if fmt.key == "jpeg":
         image = _on_white(pixels)
-        fmt = "JPEG"
+        kind = "JPEG"
         kwargs = {"quality": jpeg_quality_to_pillow(jpeg_quality), "dpi": dpi}
         exif = _exif_without_orientation(doc.exif)
         if exif is not None:
             kwargs["exif"] = exif
-    elif ext == ".png":
+    elif fmt.key == "png":
         image = Image.fromarray(pixels, "RGBA")
-        fmt = "PNG"
+        kind = "PNG"
         kwargs = {"dpi": dpi}
-    else:
-        raise ValueError(f"Непідтримуваний формат для збереження: {ext}")
+    elif fmt.key == "tiff":
+        image = _with_alpha(pixels) if options.tiff_transparency else _on_white(pixels)
+        kind = "TIFF"
+        kwargs = {"dpi": dpi}
+        compression = TIFF_COMPRESSIONS.get(options.tiff_compression)
+        if compression:
+            kwargs["compression"] = compression
+        if compression == "jpeg":
+            kwargs["quality"] = jpeg_quality_to_pillow(options.tiff_quality)
+    elif fmt.key == "bmp":
+        image = Image.fromarray(pixels, "RGBA") if options.bmp_depth == 32 else _on_white(pixels)
+        kind = "BMP"
+        kwargs = {"dpi": dpi}
+    elif fmt.key == "gif":
+        image, kwargs = _indexed(pixels, options)
+        kind = "GIF"
+        kwargs["interlace"] = options.gif_interlaced
+    elif fmt.key == "tga":
+        image = Image.fromarray(pixels, "RGBA") if options.tga_depth == 32 else _on_white(pixels)
+        kind = "TGA"
+        kwargs = {"compression": "tga_rle" if options.tga_rle else None}
+    else:   # webp
+        image = _with_alpha(pixels)
+        kind = "WEBP"
+        kwargs = {"quality": options.webp_quality, "lossless": options.webp_lossless}
     with atomic_write(path) as tmp:   # збій посеред запису не зіпсує старий файл
-        image.save(tmp, fmt, **kwargs)
+        image.save(tmp, kind, **kwargs)
+
+
+def _with_alpha(rgba: np.ndarray) -> Image.Image:
+    """Канал прозорості пишемо, лише якщо він потрібен (як CS5)."""
+    if (rgba[..., 3] == 255).all():
+        return Image.fromarray(np.ascontiguousarray(rgba[..., :3]), "RGB")
+    return Image.fromarray(rgba, "RGBA")
+
+
+def _indexed(rgba: np.ndarray, options: SaveOptions) -> tuple[Image.Image, dict]:
+    """Спрощена «Індексовані кольори» CS5: локальна палітра до 256 кольорів.
+
+    Напівпрозорі пікселі змішуються з білим (матовий колір CS5 за замовчуванням),
+    пікселі з непрозорістю менше 50 % стають прозорими.
+    """
+    rgb = _on_white(rgba)
+    clear = rgba[..., 3] < 128 if options.gif_transparency else None
+    has_clear = clear is not None and bool(clear.any())
+    colors = max(1, min(256, options.gif_colors) - (1 if has_clear else 0))
+    dither = Image.Dither.FLOYDSTEINBERG if options.gif_dither else Image.Dither.NONE
+    image = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=dither)
+    if not has_clear:
+        return image, {}
+    palette = (image.getpalette() or [])[:colors * 3]
+    palette += [0] * (colors * 3 - len(palette))
+    index = np.array(image)
+    index[clear] = colors
+    indexed = Image.fromarray(index.astype(np.uint8), "P")
+    indexed.putpalette(palette + [255, 255, 255])
+    return indexed, {"transparency": colors}
 
 
 def _on_white(rgba: np.ndarray) -> Image.Image:

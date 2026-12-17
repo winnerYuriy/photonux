@@ -24,13 +24,13 @@ from photonux.core import print_layout as pl
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
-from photonux.io import formats, pnx, psd, recovery
+from photonux.io import formats, images, pnx, recovery
 from photonux.ui import app_preferences
 from photonux.ui.background import busy_cursor, run_in_background
 from photonux.ui.canvas_view import CanvasView
-from photonux.ui.file_controller import SAVE_EXTENSIONS
 from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
+from photonux.ui.save_options_dialog import ask_save_options
 from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printer, render,
                                       placement as print_placement,
                                       settings_for as print_settings_for)
@@ -43,6 +43,16 @@ def open_filters() -> list[str]:
     every = " ".join(fmt.pattern() for fmt in formats.FORMATS)
     return [f"{tr(formats.ALL_FORMATS)} ({every})",
             *(f"{tr(fmt.label)} ({fmt.pattern()})" for fmt in formats.FORMATS)]
+
+
+def default_save_format(document: Document) -> formats.FileFormat:
+    """Тип у «Зберегти як» за замовчуванням, як у CS5: документ із шарами — «рідний»
+    формат (.pnx), плаский — формат, з якого його відкрито, якщо в нього можна зберегти."""
+    native = formats.FORMATS[0]
+    if document.path is None or images.loses_layers(document):
+        return native
+    fmt = formats.format_for(document.path)
+    return fmt if fmt is not None and fmt.can_save else native
 
 
 def recent_limit() -> int:
@@ -257,23 +267,26 @@ class FilesMixin:
 
     def ask_save_path(self, document: Document) -> Path | None:
         """«Зберегти як»: куди і в якому форматі. None — скасовано."""
-        filters = {
-            QCoreApplication.translate("MainWindow", "Photonux (*.pnx)"): pnx.EXTENSION,
-            QCoreApplication.translate("MainWindow", "PNG (*.png)"): ".png",
-            QCoreApplication.translate("MainWindow", "PSD (*.psd)"): psd.EXTENSION,
-            QCoreApplication.translate("MainWindow", "JPEG (*.jpg *.jpeg)"): ".jpg",
-        }
+        def tr(text: str) -> str:
+            return QCoreApplication.translate("Formats", text)
+        filters = {f"{tr(fmt.label)} ({fmt.pattern()})": fmt for fmt in formats.save_formats()}
         start_dir = Path(QSettings().value("files/last_dir", str(Path.home())))
         stem = Path(document.name).stem
+        default = default_save_format(document)
+        chosen_filter = next(text for text, fmt in filters.items() if fmt is default)
         path, chosen = QFileDialog.getSaveFileName(
             self, QCoreApplication.translate("MainWindow", "Save As"),
-            str(start_dir / (stem + pnx.EXTENSION)), ";;".join(filters))
+            str(start_dir / (stem + default.extensions[0])), ";;".join(filters), chosen_filter)
         if not path:
             return None
         path = Path(path)
-        if path.suffix.lower() not in SAVE_EXTENSIONS:
-            path = path.with_suffix(filters.get(chosen, pnx.EXTENSION))
+        if not formats.can_save(path):   # розширення не вписано — за вибраним типом
+            fmt = filters.get(chosen, default)
+            path = path.with_name(path.name + fmt.extensions[0])
         return path
+
+    def ask_save_options(self, key: str) -> images.SaveOptions | None:
+        return ask_save_options(key, self)
 
     def close_document(self) -> None:
         if self.tabs.count():
