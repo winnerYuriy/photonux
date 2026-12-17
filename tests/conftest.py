@@ -24,6 +24,8 @@ def isolated_settings(tmp_path, monkeypatch):
     QCoreApplication.setApplicationName("PhotonuxTests")
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path))
+    from photonux.ui.pattern_widgets import reset_shared
+    reset_shared()    # набір візерунків — з теки даних цього тесту
     yield tmp_path
 
 

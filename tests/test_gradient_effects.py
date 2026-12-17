@@ -206,7 +206,7 @@ def test_dialog_stroke_and_glow_gradient(window, qtbot):
                               None, (120, 30), window)
     qtbot.addWidget(dialog)
     fill = dialog.findChild(QComboBox, "stroke_fill_type")
-    assert fill.model().item(1).isEnabled() and not fill.model().item(2).isEnabled()
+    assert fill.model().item(1).isEnabled() and fill.model().item(2).isEnabled()
     fill.setCurrentIndex(1)
     fill.activated.emit(1)
     params = dialog.result_style().effects["stroke"].params

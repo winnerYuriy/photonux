@@ -198,8 +198,8 @@ def write_placement(desc, params: dict, dither: bool | None = None,
 # --- шари-заливки: блоки «SoCo» і «GdFl» ------------------------------------------------
 
 def read_fill(tagged_blocks):
-    """FillContent шару-заливки з блоків запису PSD; None — не заливка кольором чи
-    градієнтом (візерунок — етап 12б)."""
+    """FillContent шару-заливки з блоків запису PSD; None — не заливка кольором,
+    градієнтом чи візерунком (або візерунка немає серед візерунків файлу)."""
     from psd_tools.constants import Tag
 
     from photonux.core import fill_layer as fl
@@ -207,6 +207,19 @@ def read_fill(tagged_blocks):
     solid = tagged_blocks.get_data(Tag.SOLID_COLOR_SHEET_SETTING)
     if solid is not None:
         return fl.FillContent(fl.SOLID, _read_color(solid.get(b"Clr ")) or (0, 0, 0))
+    desc = tagged_blocks.get_data(Tag.PATTERN_FILL_SETTING)
+    if desc is not None:
+        from photonux.io import psd_pattern
+        pattern = psd_pattern.resolve(desc.get(b"Ptrn"))
+        if pattern is None:
+            return None
+        scale = desc.get(b"Scl ")
+        scale = float(getattr(scale, "value", scale)) if scale is not None else 100.0
+        link = desc.get(b"Algn")
+        return fl.FillContent(fl.PATTERN, pattern=pattern,
+                              pattern_scale=min(10.0, max(0.01, scale / 100)),
+                              link=True if link is None else bool(getattr(link, "value", link)),
+                              phase=psd_pattern.read_phase(desc))
     desc = tagged_blocks.get_data(Tag.GRADIENT_FILL_SETTING)
     if desc is None:
         return None
@@ -232,6 +245,19 @@ def fill_block(content) -> tuple[bytes, bytes]:
     if content.kind == fl.SOLID:
         root[b"Clr "] = _write_color(content.color)
         key = b"SoCo"
+    elif content.kind == fl.PATTERN:
+        # Як пише Photoshop: «Algn», «phase» і «Scl » — лише не за замовчуванням
+        from photonux.core import pattern as pt
+        from photonux.io import psd_pattern
+        key = b"PtFl"
+        if not content.link:
+            root[b"Algn"] = Bool(False)
+        if any(content.phase):
+            root[b"phase"] = psd_pattern.phase(content.phase)
+        if abs(content.pattern_scale - 1.0) > 1e-6:
+            root[b"Scl "] = UnitFloat(unit=Unit.Percent,
+                                      value=float(round(content.pattern_scale * 100)))
+        root[b"Ptrn"] = psd_pattern.reference(content.pattern or pt.default_pattern())
     else:
         key = b"GdFl"
         if content.dither:

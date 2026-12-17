@@ -175,13 +175,13 @@ def test_styles_panel_applies_preset(window):
     assert canvas.history.names()[-1] == "Застосувати стиль"
 
 
-def test_fx_button_menu_greys_pattern(window):
+def test_fx_button_menu_enables_pattern(window):
     new_doc(window)
     menu = window.layers_panel.fx_button.menu()
     states = {a.objectName(): a.isEnabled() for a in menu.actions() if a.objectName()}
     assert states["style_page_drop_shadow"] and states["style_page_blending"]
     assert states["style_page_gradient_overlay"]     # етап 12а
-    assert not states["style_page_pattern_overlay"]  # етап 12б
+    assert states["style_page_pattern_overlay"]      # етап 12б
 
 
 def test_layer_style_dialog_opens_and_previews(window, qtbot):

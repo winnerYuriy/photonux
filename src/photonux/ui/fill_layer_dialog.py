@@ -19,10 +19,12 @@ from photonux.ui.gradient_widgets import STYLE_TITLES, GradientPicker
 
 class ImageDrag(QObject):
     """Перетягування по зображенню, поки відкрите вікно: зсув центру градієнта
-    (у частках полотна). get() — поточний зсув, put(зсув) — новий."""
+    (у частках полотна) або, з pixels=True, зсув візерунка (у пікселях).
+    get() — поточний зсув, put(зсув) — новий."""
 
-    def __init__(self, parent, canvas, get, put) -> None:
+    def __init__(self, parent, canvas, get, put, pixels: bool = False) -> None:
         super().__init__(parent)
+        self.pixels = pixels
         self.canvas = canvas
         self.get = get
         self.put = put
@@ -34,7 +36,13 @@ class ImageDrag(QObject):
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
         canvas = self.canvas
-        if canvas is None or obj is not canvas.viewport():
+        try:
+            viewport = canvas.viewport() if canvas is not None else None
+        except RuntimeError:     # полотно вже закрито, а вікно — ні
+            self.canvas = None
+            self.remove()
+            return False
+        if viewport is None or obj is not viewport:
             return False
         kind = event.type()
         if kind not in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove,
@@ -47,7 +55,10 @@ class ImageDrag(QObject):
         elif kind == QEvent.Type.MouseMove and self.start is not None:
             x0, y0, (ox, oy) = self.start
             doc = canvas.document
-            self.put((ox + (pos.x() - x0) / doc.width, oy + (pos.y() - y0) / doc.height))
+            if self.pixels() if callable(self.pixels) else self.pixels:
+                self.put((ox + round(pos.x() - x0), oy + round(pos.y() - y0)))
+            else:
+                self.put((ox + (pos.x() - x0) / doc.width, oy + (pos.y() - y0) / doc.height))
         elif kind == QEvent.Type.MouseButtonRelease:
             self.start = None
         return True
@@ -135,5 +146,95 @@ class GradientFillDialog(QDialog):
         self.changed()
 
     def changed(self) -> None:
+        if self.apply is not None:
+            self.apply(self.content.copy())
+
+
+class PatternFillDialog(QDialog):
+    """Вікно «Заливка візерунком» (шар-заливка), як у CS5: візерунок з кнопками
+    «Створити новий набір із цього візерунка» і «Прив'язати до початку», масштаб,
+    «Зв'язати з шаром». Перетягування по зображенню зсуває візерунок.
+    apply(content) викликається на кожну зміну (показ наживо)."""
+
+    def __init__(self, window, content: fl.FillContent, apply=None, canvas=None,
+                 parent=None) -> None:
+        from PySide6.QtWidgets import QPushButton, QToolButton
+
+        from photonux.core import pattern as pt
+        from photonux.ui.icons import icon
+        from photonux.ui.pattern_widgets import PatternPicker
+
+        super().__init__(parent if parent is not None else window)
+        self.setWindowTitle(self.tr("Pattern Fill"))
+        self.content = content.copy()
+        if self.content.pattern is None:
+            self.content.pattern = pt.default_pattern()
+        self.apply = apply
+        self.picker = PatternPicker(None, self, size=48)
+        self.picker.setObjectName("fill_pattern")
+        self.picker.set_pattern(self.content.pattern)
+        self.picker.changed.connect(lambda: self._set("pattern", self.picker.pattern().copy()))
+        self.new_preset = QToolButton(self)
+        self.new_preset.setIcon(icon("square_plus"))
+        self.new_preset.setToolTip(self.tr("Create a new preset from this pattern"))
+        self.new_preset.clicked.connect(self._new_preset)
+        self.snap = QPushButton(self.tr("Snap to Origin"), self)
+        self.snap.setObjectName("snap_to_origin")
+        self.snap.clicked.connect(lambda: self._set("phase", (0.0, 0.0)))
+        self.scale = QSpinBox(self)
+        self.scale.setObjectName("pattern_scale")
+        self.scale.setRange(1, 1000)
+        self.scale.setSuffix("%")
+        self.scale.setValue(int(round(self.content.pattern_scale * 100)))
+        self.scale.valueChanged.connect(lambda v: self._set("pattern_scale", v / 100))
+        self.link = QCheckBox(self.tr("Link with Layer"), self)
+        self.link.setObjectName("link_with_layer")
+        self.link.setChecked(self.content.link)
+        self.link.toggled.connect(lambda on: self._set("link", on))
+        top = QHBoxLayout()
+        top.addWidget(self.picker)
+        side = QVBoxLayout()
+        side.addWidget(self.new_preset)
+        side.addStretch(1)
+        top.addLayout(side)
+        top.addStretch(1)
+        top.addWidget(self.snap)
+        form = QFormLayout()
+        form.addRow(self.tr("Scale:"), self.scale)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel, self)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addLayout(top)
+        layout.addLayout(form)
+        layout.addWidget(self.link)
+        layout.addWidget(buttons)
+        self._drag = None
+        if canvas is not None:
+            self._drag = ImageDrag(self, canvas, lambda: self.content.phase,
+                                   lambda phase: self._set("phase", phase), pixels=True)
+            self.finished.connect(self._cleanup)
+
+    def _cleanup(self) -> None:
+        if self._drag is not None:
+            self._drag.remove()
+            self._drag = None
+
+    def _new_preset(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        from photonux.core.pattern import Pattern
+        from photonux.ui.pattern_widgets import shared_library
+
+        library = shared_library()
+        name, ok = QInputDialog.getText(self, self.tr("Pattern Name"), self.tr("Name:"),
+                                        text=self.content.pattern.name or library.next_name())
+        if ok:
+            library.add(Pattern(name.strip() or library.next_name(),
+                                self.content.pattern.pixels))
+
+    def _set(self, attr: str, value) -> None:
+        setattr(self.content, attr, value)
         if self.apply is not None:
             self.apply(self.content.copy())

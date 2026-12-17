@@ -117,7 +117,7 @@ FIELDS = {
         ("gloss_anti_alias", b"antialiasGloss", "bool"), ("soften", b"Sftn", "px"),
         ("contour_enabled", b"useShape", "bool"), ("contour", b"MpgS", "contour"),
         ("contour_anti_alias", b"AntA", "bool"), ("contour_range", b"Inpr", "pct"),
-        ("texture_enabled", b"useTexture", "bool"),
+        ("texture_enabled", b"useTexture", "bool"), (None, b"Ptrn", "texture"),
     ],
     "satin": [("mode", b"Md  ", "mode"), ("color", b"Clr ", "color"),
               ("anti_alias", b"AntA", "bool"), ("invert", b"Invr", "bool"),
@@ -128,18 +128,20 @@ FIELDS = {
                       ("opacity", b"Opct", "pct")],
     "gradient_overlay": [("mode", b"Md  ", "mode"), ("opacity", b"Opct", "pct"),
                          (None, b"Grad", "gradient")],
+    "pattern_overlay": [("mode", b"Md  ", "mode"), ("opacity", b"Opct", "pct"),
+                        (None, b"Ptrn", "pattern")],
     "stroke": [("position", b"Styl", "enum:position"), (None, b"PntT", "filltype"),
                ("mode", b"Md  ", "mode"), ("opacity", b"Opct", "pct"),
                ("size", b"Sz  ", "px"), ("color", b"Clr ", "color"),
-               (None, b"Grad", "gradient")],
+               (None, b"Grad", "gradient"), (None, b"Ptrn", "pattern")],
 }
 # Параметр, що стоїть за ключем «Ckmt» (розмах чи стягування)
 _CHOKE = {"drop_shadow": "spread", "outer_glow": "spread", "inner_shadow": "choke",
           "inner_glow": "choke"}
 
-# Ці ефекти (і обведення візерунком) Photonux ще не малює (етап 12б):
-# дескриптор зберігаємо як є, щоб записати назад без втрат
-RAW_ONLY = ("pattern_overlay",)
+# Ефекти з візерунком, якого немає серед візерунків файлу: дескриптор зберігаємо
+# як є («psd_raw»), щоб записати назад без втрат
+RAW_ONLY = ()
 # Ефекти, що бувають залиті градієнтом (етап 12а)
 GRADIENT_EFFECTS = ("outer_glow", "inner_glow", "gradient_overlay", "stroke")
 _RAW = "psd_raw"
@@ -259,11 +261,33 @@ def read_effects(lfx, style: LayerStyle) -> list[str]:
 def _read_params(key: str, desc) -> dict:
     from photonux.io.psd_gradient import read_placement
 
+    from photonux.io import psd_pattern
+
     params = default_params(key)
-    if key in RAW_ONLY or _pattern_fill(desc):
-        # Ефект із візерунком — малюємо (якщо можемо) кольором, а сам дескриптор
-        # зберігаємо, щоб записати назад без втрат
-        params[_RAW] = descriptor_hex(desc)
+    if key == "pattern_overlay" or _pattern_fill(desc) or (
+            key == "bevel" and _value(desc.get(b"useTexture", False))):
+        pattern = psd_pattern.resolve(desc.get(b"Ptrn"))
+        if pattern is None:
+            # Візерунка немає у файлі: дескриптор зберігаємо, щоб записати без втрат,
+            # а візерунок не малюємо
+            params[_RAW] = descriptor_hex(desc)
+            for name in ("pattern", "texture_pattern"):
+                if name in params:
+                    params[name] = None
+        elif key == "pattern_overlay":
+            params.update(pattern=pattern, scale=_scale(desc), offset=psd_pattern.read_phase(desc),
+                          link=bool(_value(desc.get(b"Algn", True))))
+        elif key == "stroke":
+            params.update(fill_type="pattern", pattern=pattern, pattern_scale=_scale(desc),
+                          pattern_offset=psd_pattern.read_phase(desc),
+                          pattern_link=bool(_value(desc.get(b"Lnkd", True))))
+        else:
+            depth = desc.get(b"textureDepth ", desc.get(b"textureDepth", 100.0))
+            params.update(texture_pattern=pattern, texture_scale=_scale(desc),
+                          texture_depth=int(round(_number(depth, 100.0))),
+                          texture_invert=bool(_value(desc.get(b"InvT", False))),
+                          texture_link=bool(_value(desc.get(b"Algn", True))),
+                          texture_offset=psd_pattern.read_phase(desc))
     elif key in GRADIENT_EFFECTS and _gradient_fill(desc):
         placement = read_placement(desc)
         placement.pop("dither")   # «Дизеринг» ефектів — з CS6
@@ -278,7 +302,7 @@ def _read_params(key: str, desc) -> dict:
             continue
         item = desc[tag]
         name = name or _CHOKE.get(key)
-        if name is None:
+        if name is None or kind in ("pattern", "texture"):
             continue
         if kind == "mode":
             params[name] = _MODE_FROM.get(bytes(getattr(item, "enum", b"")), params[name])
@@ -299,8 +323,12 @@ def _read_params(key: str, desc) -> dict:
     return params
 
 
+def _scale(desc) -> int:
+    return int(round(min(1000.0, max(1.0, _number(desc.get(b"Scl ", 100.0), 100.0)))))
+
+
 def _pattern_fill(desc) -> bool:
-    """Обведення, залите візерунком (етап 12б)."""
+    """Обведення, залите візерунком."""
     fill = desc.get(b"PntT")
     return fill is not None and bytes(getattr(fill, "enum", b"")) == b"Ptrn"
 
@@ -434,7 +462,13 @@ def _effect_descriptor(key: str, effect) -> Descriptor:
         name = name or _CHOKE.get(key)
         if kind == "filltype":
             if _RAW not in params:
-                desc[tag] = Enumerated(b"FrFl", b"GrFl" if gradient else b"SClr")
+                fill = params.get("fill_type")
+                desc[tag] = Enumerated(b"FrFl", b"GrFl" if gradient else (
+                    b"Ptrn" if fill == "pattern" else b"SClr"))
+            continue
+        if kind in ("pattern", "texture"):
+            if _RAW not in params:
+                _write_pattern(key, desc, params)
             continue
         if kind == "gradient":
             if gradient:   # «Накладання градієнта» й обведення: як пише CS5
@@ -467,6 +501,34 @@ def _effect_descriptor(key: str, effect) -> Descriptor:
             type_id, table = ENUMS[kind[5:]]
             desc[tag] = Enumerated(type_id, table[value])
     return desc
+
+
+def _write_pattern(key: str, desc, params: dict) -> None:
+    """Візерунок ефекту: посилання, масштаб, «Зв'язати з шаром» і зсув (фаза)."""
+    from photonux.io import psd_pattern
+
+    if key == "pattern_overlay":
+        desc[b"Ptrn"] = psd_pattern.reference(params["pattern"])
+        desc[b"Scl "] = UnitFloat(unit=Unit.Percent, value=float(params["scale"]))
+        desc[b"Algn"] = Bool(bool(params.get("link", True)))
+        desc[b"phase"] = psd_pattern.phase(params.get("offset", (0, 0)))
+    elif key == "stroke":
+        if params.get("fill_type") != "pattern":
+            return
+        desc[b"Ptrn"] = psd_pattern.reference(params["pattern"])
+        desc[b"Scl "] = UnitFloat(unit=Unit.Percent, value=float(params["pattern_scale"]))
+        desc[b"Lnkd"] = Bool(bool(params.get("pattern_link", True)))
+        desc[b"phase"] = psd_pattern.phase(params.get("pattern_offset", (0, 0)))
+    elif key == "bevel":
+        if not params.get("texture_enabled"):
+            return
+        desc[b"InvT"] = Bool(bool(params.get("texture_invert")))
+        desc[b"Algn"] = Bool(bool(params.get("texture_link", True)))
+        desc[b"Scl "] = UnitFloat(unit=Unit.Percent, value=float(params["texture_scale"]))
+        desc[b"textureDepth "] = UnitFloat(unit=Unit.Percent,
+                                           value=float(params["texture_depth"]))
+        desc[b"Ptrn"] = psd_pattern.reference(params["texture_pattern"])
+        desc[b"phase"] = psd_pattern.phase(params.get("texture_offset", (0, 0)))
 
 
 # --- старий запис «lrFX» ----------------------------------------------------------------

@@ -77,6 +77,8 @@ class CloneHandler:
         s = self.settings
         src = self.source
         heal = tool == "healing_brush"
+        if heal and s.healing_source == "pattern":
+            return self._pattern_heal_stroke(canvas, x, y)
         if not src.is_set:
             message = NO_HEAL_SOURCE_MESSAGE if heal else NO_SOURCE_MESSAGE
             self.window.show_error(QCoreApplication.translate("Painting", message))
@@ -101,6 +103,28 @@ class CloneHandler:
                                              gray_image(image), selection=doc.selection))
         self.window.clone_source_changed()
         return stroke
+
+    def _pattern_heal_stroke(self, canvas, x: float, y: float):
+        """Відновлювальний пензель з джерелом «Візерунок» (джерело Alt+кліком не потрібне)."""
+        from photonux.core.heal import PatternHealStroke
+        from photonux.core.pattern import default_pattern
+        from photonux.ui.pattern_widgets import shared_library
+
+        s = self.settings
+        doc = canvas.document
+        pattern = s.healing_pattern
+        if pattern is None:
+            patterns = shared_library().patterns
+            pattern = patterns[0] if patterns else default_pattern()
+        brush = s.brush_for("healing_brush")
+        aligned = s.healing_aligned
+        if current_mask(doc) is not None:
+            return MaskStroke(doc, doc.active, (0, 0, 0), brush, make_stroke=lambda proxy:
+                              PatternHealStroke(proxy, 0, brush, pattern, (x, y), aligned,
+                                                selection=doc.selection, gray=True))
+        return PatternHealStroke(doc, doc.active, brush, pattern, (x, y), aligned,
+                                 self._heal_target(doc, s.healing_sample),
+                                 selection=doc.selection)
 
     @staticmethod
     def _heal_target(doc, sample: str):

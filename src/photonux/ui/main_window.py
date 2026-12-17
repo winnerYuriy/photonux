@@ -82,7 +82,7 @@ from photonux.ui.window_files import FilesMixin
 from photonux.ui.window_view import ViewMixin
 
 # Інструменти, для яких цифри 1–0 задають непрозорість самого інструмента, а не шару
-PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "eraser", "paint_bucket"}
+PAINT_TOOLS = {"brush", "pencil", "clone_stamp", "pattern_stamp", "eraser", "paint_bucket"}
 
 # Збільшуйте, коли розкладка панелей змінюється несумісно:
 # тоді збережена у користувача розкладка просто ігнорується.
@@ -182,6 +182,9 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         clone.clone_source_requested.connect(lambda: self.toggle_clone_panel())
         healing = self.options_bar.panels["healing_brush"]
         healing.clone_source_requested.connect(lambda: self.toggle_clone_panel())
+        self.options_bar.panels["patch"].use_pattern_requested.connect(self.patch_use_pattern)
+        stamp = self.options_bar.panels["pattern_stamp"]
+        stamp.brush_panel_requested.connect(lambda: self.toggle_brush_panel())
         crop.commit_requested.connect(lambda: self._crop_action(commit=True))
         crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.options_bar)
@@ -1018,10 +1021,65 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         with busy_cursor():
             command = fill_core.fill_command(doc, options.use, colors.get(options.use),
                                        options.opacity / 100, options.mode, options.preserve,
-                                       seed)
+                                       seed, pattern=options.pattern)
         if command is not None:
             canvas.history.push(command)
         return dialog
+
+    def patch_use_pattern(self) -> None:
+        """«Латка → Використати візерунок»: залатати виділення візерунком."""
+        from photonux.core import heal as hl
+        from photonux.core.pattern import default_pattern
+        from photonux.ui.pattern_widgets import shared_library
+
+        canvas = self.current_canvas()
+        if canvas is None:
+            return
+        doc = canvas.document
+        sel = doc.selection
+        if sel is None or current_mask(doc) is not None:
+            return
+        if not self.tool_controller._can_heal(canvas):
+            return
+        s = self.tool_settings
+        pattern = s.patch_pattern
+        if pattern is None:
+            patterns = shared_library().patterns
+            pattern = patterns[0] if patterns else default_pattern()
+        with busy_cursor():
+            command = hl.pattern_patch_command(
+                doc, doc.active, sel.mask.astype(np.float32) / 255.0, pattern,
+                s.patch_transparent, self.tr("Patch Tool"), (sel.x, sel.y))
+        if command is not None:
+            canvas.history.push(command)
+
+    def define_pattern(self) -> None:
+        """«Редагування → Визначити візерунок…»: видиме зображення (усі шари, як у CS5)
+        у прямокутному виділенні або все — новий візерунок у наборі."""
+        from photonux.core.availability import define_pattern_allowed
+        from photonux.core.pattern import Pattern
+        from photonux.ui.pattern_widgets import shared_library
+
+        doc = self._document()
+        if doc is None or not define_pattern_allowed(doc):
+            return
+        rgba = merged_pixels(doc)
+        if doc.selection is not None:
+            x, y, w, h = doc.selection.bounds()
+            rgba = rgba[y:y + h, x:x + w]
+        library = shared_library()
+        name = self.ask_pattern_name(Pattern("", rgba), library.next_name())
+        if name is None:
+            return
+        library.add(Pattern(name or library.next_name(), np.array(rgba, np.uint8)))
+
+    def ask_pattern_name(self, pattern, default: str) -> str | None:
+        """Вікно «Назва візерунка» з мініатюрою (у тестах підміняється)."""
+        from photonux.ui.pattern_widgets import PatternNameDialog
+        dialog = PatternNameDialog(pattern, default, self)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.name.text().strip()
 
     # --- меню «Шар» -------------------------------------------------------
 
@@ -1361,10 +1419,16 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
                 return
             content = fl.FillContent(fl.SOLID, tuple(color))
         else:
-            content = fl.FillContent(fl.GRADIENT, gradient=resolved(
-                self.tool_settings.gradient.gradient.copy()
-                if self.tool_settings.gradient.gradient is not None
-                else foreground_to_background(), self.current_colors))
+            if kind == fl.PATTERN:
+                from photonux.ui.pattern_widgets import shared_library
+                patterns = shared_library().patterns
+                content = fl.FillContent(fl.PATTERN, pattern=patterns[0].copy()
+                                         if patterns else None)
+            else:
+                content = fl.FillContent(fl.GRADIENT, gradient=resolved(
+                    self.tool_settings.gradient.gradient.copy()
+                    if self.tool_settings.gradient.gradient is not None
+                    else foreground_to_background(), self.current_colors))
             # Показ наживо: тимчасовий шар, поки відкрите вікно
             preview = fl.NewFillLayerCommand(content, name, opacity, mode)
             preview.do(doc)
@@ -1376,7 +1440,7 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
                 canvas.viewport().update()
 
             self._history_changed(canvas)
-            content = self.ask_gradient_fill(content, apply, canvas)
+            content = self.ask_fill_content(content, apply, canvas)
             preview.undo(doc)
             self._history_changed(canvas)
             canvas.refresh()
@@ -1388,6 +1452,21 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             layer.color = extra["color"]
         if extra.get("clip") and not layer.clipped and gc.can_clip(doc, doc.active):
             canvas.history.push(gc.ClippingMaskCommand([doc.active], True))
+
+    def ask_fill_content(self, content, apply=None, canvas=None):
+        """Вікно шару-заливки градієнтом чи візерунком."""
+        from photonux.core import fill_layer as fl
+        if content.kind == fl.PATTERN:
+            return self.ask_pattern_fill(content, apply, canvas)
+        return self.ask_gradient_fill(content, apply, canvas)
+
+    def ask_pattern_fill(self, content, apply=None, canvas=None):
+        """Вікно «Заливка візерунком»: нові параметри або None (у тестах підміняється)."""
+        from photonux.ui.fill_layer_dialog import PatternFillDialog
+        dialog = PatternFillDialog(self, content, apply, canvas)
+        if not self.exec_dialog(dialog):
+            return None
+        return dialog.content.copy()
 
     def ask_gradient_fill(self, content, apply=None, canvas=None):
         """Вікно «Заливка градієнтом»: нові параметри або None (у тестах підміняється)."""
@@ -1422,7 +1501,7 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
                 fl.refresh(layer, doc.width, doc.height)
                 canvas.viewport().update()
 
-            after = self.ask_gradient_fill(before, apply, canvas)
+            after = self.ask_fill_content(before, apply, canvas)
             layer.fill = before
             fl.refresh(layer, doc.width, doc.height)
             canvas.viewport().update()
@@ -1855,6 +1934,16 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             self.style_library.replace(presets)
         else:
             self.style_library.extend(presets)
+        # Як у CS5: візерунки зі стилів додаються й до набору візерунків
+        try:
+            from photonux.ui.pattern_widgets import shared_library
+            library = shared_library()
+            known = {p.id for p in library.patterns}
+            new = [p for p in asl.patterns_of(path) if p.id not in known]
+            if new:
+                library.extend(new)
+        except (OSError, ValueError, asl.AslError):
+            pass
 
     def _style_moved(self, source: int, target: int, copy: bool) -> None:
         """Перетягування fx з шару на шар (Alt — копія) чи на кошик (target = -1)."""
@@ -1945,6 +2034,10 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             tr(SHOW_EFFECTS_TEXT) if doc is not None and sc.all_effects_hidden(doc)
             else tr(HIDE_EFFECTS_TEXT))
         self.styles_panel.set_enabled_for_document(doc is not None)
+        # «Латка → Використати візерунок» — лише з виділенням, як у CS5
+        patch = self.options_bar.panels.get("patch")
+        if patch is not None:
+            patch.use_pattern.setEnabled(doc is not None and doc.selection is not None)
         self._update_last_filter_text()
         quick = self.menu_actions["quick_mask_menu"]
         quick.setCheckable(True)

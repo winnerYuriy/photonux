@@ -31,6 +31,7 @@ STEP_NAMES = {
     "pencil": QT_TRANSLATE_NOOP("Commands", "Pencil"),
     "eraser": QT_TRANSLATE_NOOP("Commands", "Eraser"),
     "clone_stamp": QT_TRANSLATE_NOOP("Commands", "Clone Stamp"),
+    "pattern_stamp": QT_TRANSLATE_NOOP("Commands", "Pattern Stamp"),
     "spot_healing": QT_TRANSLATE_NOOP("Commands", "Spot Healing Brush"),
     "healing_brush": QT_TRANSLATE_NOOP("Commands", "Healing Brush"),
     "paint_bucket": QT_TRANSLATE_NOOP("Commands", "Paint Bucket"),
@@ -43,12 +44,13 @@ HIDDEN_MESSAGE = QT_TRANSLATE_NOOP("Painting",
 NOT_EDITABLE_MESSAGE = QT_TRANSLATE_NOOP(
     "Painting", "Could not use the %1 because the content of the layer is not directly editable.")
 
-BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing",
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "pattern_stamp", "eraser", "spot_healing",
                "healing_brush") + rt.TOOLS
 # Група J без пензля: латка й червоні очі
 CLICK_TOOLS = ("patch", "red_eye", "magic_wand")
 # З якими інструментами Ctrl тимчасово вмикає «Переміщення» (як у CS5)
-TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "paint_bucket", "gradient",
+TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "pattern_stamp", "eraser", "paint_bucket",
+                   "gradient",
                    "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
                    "spot_healing", "healing_brush", "patch", "red_eye",
@@ -396,6 +398,10 @@ class ToolController:
             self.stroke = self.healing.new_spot_stroke(canvas)
             self._continue_stroke(canvas, tool, x, y, shift)
             return
+        if tool == "pattern_stamp":
+            self.stroke = self._pattern_stroke(canvas, x, y)
+            self._continue_stroke(canvas, tool, x, y, shift)
+            return
         # По масці малюємо тим самим пензлем, але відтінками сірого
         stroke_class = MaskStroke if current_mask(doc) is not None else Stroke
         self.stroke = stroke_class(doc, doc.active, color,
@@ -403,6 +409,27 @@ class ToolController:
                                    erase=(tool == "eraser"), background_color=colors.background,
                                    selection=doc.selection)
         self._continue_stroke(canvas, tool, x, y, shift)
+
+    def _pattern_stroke(self, canvas, x: float, y: float):
+        """Мазок «Візерункового штампа» (по масці — відтінками сірого)."""
+        from photonux.core.pattern_stamp import PatternStroke
+        from photonux.ui.pattern_widgets import shared_library
+
+        doc = canvas.document
+        s = self.window.tool_settings
+        pattern = s.pattern_stamp_pattern
+        if pattern is None:
+            patterns = shared_library().patterns
+            from photonux.core.pattern import default_pattern
+            pattern = patterns[0] if patterns else default_pattern()
+        brush = s.brush_for("pattern_stamp")
+        options = dict(aligned=s.pattern_stamp_aligned,
+                       impressionist=s.pattern_stamp_impressionist, selection=doc.selection)
+        if current_mask(doc) is not None:
+            return MaskStroke(doc, doc.active, (0, 0, 0), brush, selection=doc.selection,
+                              make_stroke=lambda proxy: PatternStroke(
+                                  proxy, 0, brush, pattern, (x, y), gray=True, **options))
+        return PatternStroke(doc, doc.active, brush, pattern, (x, y), **options)
 
     def _start_retouch(self, canvas, x: float, y: float, shift: bool, alt: bool) -> None:
         """Освітлювач, затемнювач, губка, розмиття, різкість, палець (етап 13а)."""
@@ -464,13 +491,20 @@ class ToolController:
         from photonux.ui.background import busy_cursor
         on_mask = current_mask(doc) is not None
         target = proxy_for(doc) if on_mask else doc
+        settings = self.window.tool_settings.fill
+        pattern = None
+        if settings.source == "pattern":
+            from photonux.ui.pattern_widgets import shared_library
+            pattern = settings.pattern
+            if pattern is None and shared_library().patterns:
+                pattern = shared_library().patterns[0]
         with busy_cursor():
             command = fill(target, 0 if on_mask else doc.active,
                            int(math.floor(x)), int(math.floor(y)),
                            gray_color(self.window.colors.foreground) if on_mask
                            else self.window.colors.foreground,
-                           self.window.tool_settings.fill,
-                           STEP_NAMES["paint_bucket"], selection=doc.selection)
+                           settings, STEP_NAMES["paint_bucket"], selection=doc.selection,
+                           pattern=pattern, gray=on_mask)
             if on_mask:
                 command = patch_for(doc, command)
         if command is not None:

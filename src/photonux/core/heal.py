@@ -479,3 +479,84 @@ def _grow(mask: np.ndarray, seed: tuple[int, int]) -> np.ndarray:
         if np.array_equal(grown, region):
             return region
         region = grown
+
+
+# --- візерунок як джерело (етап 12б) ---------------------------------------------------------
+
+class PatternHealStroke(Stroke):
+    """Відновлювальний пензель з джерелом «Візерунок» (як у CS5): під час мазка
+    видно візерунок, після відпускання — зшивання з оточенням, як зі зразком.
+    «Вирівн.» — візерунок від кута документа, інакше — від першого відбитка."""
+
+    def __init__(self, doc: Document, layer_index: int, settings: BrushSettings, pattern,
+                 start: tuple[float, float], aligned: bool = True, target=None,
+                 selection=None, seed: int | None = None, gray: bool = False) -> None:
+        from photonux.core import pattern as pt
+
+        settings = settings.copy()
+        settings.color_dynamics = False
+        super().__init__(doc, layer_index, (0, 0, 0), settings, selection=selection, seed=seed)
+        self.pattern = pattern
+        self.target = target
+        self.gray = gray
+        self.origin = (0.0, 0.0) if aligned else (pt.stroke_origin(start[0], pattern.width),
+                                                  pt.stroke_origin(start[1], pattern.height))
+
+    def _source_rect(self, x0: int, y0: int, x1: int, y1: int) -> np.ndarray:
+        from photonux.core import pattern as pt
+
+        out = pt.sample_u8(self.pattern, x0, y0, x1 - x0, y1 - y0, 1.0, self.origin)
+        if self.gray:
+            g = pt.mask_gray(out)
+            out = out.copy()
+            out[..., 0] = out[..., 1] = out[..., 2] = g
+            out[..., 3] = np.where(out[..., 3] > 0, 255, 0)
+        return out
+
+    def _apply(self, x0: int, y0: int, x1: int, y1: int) -> None:
+        alpha = self.coverage[y0:y1, x0:x1] * self.settings.opacity
+        src = self._source_rect(x0, y0, x1, y1)
+        alpha = alpha * (src[..., 3].astype(np.float32) / 255.0)
+        apply_color(self.original[y0:y1, x0:x1], self.layer.pixels[y0:y1, x0:x1],
+                    alpha, src[..., :3].astype(np.float32) / 255.0, _mode(self.settings.mode),
+                    self.keep_alpha, False)
+
+    def finish(self, name: str):
+        self.flush()
+        if self.bbox is not None:
+            HealStroke._heal(self)
+        return super().finish(name)
+
+
+def pattern_patch_command(doc: Document, index: int, mask: np.ndarray, pattern,
+                          transparent: bool = False, name: str = PATCH_NAME,
+                          origin: tuple[int, int] = (0, 0)) -> PatchCommand | None:
+    """«Латка → Використати візерунок»: виділене лагодимо візерунком (від кута
+    документа), зшиваючи з оточенням; «Прозора» — лише фактура візерунка."""
+    from photonux.core import pattern as pt
+
+    layer = doc.layers[index]
+    H, W = layer.pixels.shape[:2]
+    ox, oy = origin
+    ys, xs = np.nonzero(mask > 0)
+    if ys.size == 0:
+        return None
+    x0, y0 = max(0, ox + int(xs.min()) - MARGIN), max(0, oy + int(ys.min()) - MARGIN)
+    x1, y1 = min(W, ox + int(xs.max()) + 1 + MARGIN), min(H, oy + int(ys.max()) + 1 + MARGIN)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    weight = _crop(mask[..., None].astype(np.float32), x0 - ox, y0 - oy, x1 - x0, y1 - y0,
+                   np.zeros((y1 - y0, x1 - x0, 1), np.float32))[..., 0]
+    target = layer.pixels[y0:y1, x0:x1, :3].astype(np.float32)
+    px = pt.sample_u8(pattern, x0, y0, x1 - x0, y1 - y0)
+    source = np.where(px[..., 3:4] > 0, px[..., :3].astype(np.float32), target)
+    if transparent:
+        source = target + (source - _box_blur(source, 4))
+    healed = heal(target, source, weight > 0)
+    before = layer.pixels[y0:y1, x0:x1].copy()
+    after = before.copy()
+    keep_alpha = layer.is_background or layer.lock_transparency
+    apply_color(before, after, weight, healed / 255.0, "normal", keep_alpha, False)
+    if np.array_equal(before, after):
+        return None
+    return PatchCommand(name, index, x0, y0, before, after)

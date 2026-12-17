@@ -80,6 +80,18 @@ Imagine, у свою чергу, переніс ці правила з [PhotoCra
 Значення середньої точки в дескрипторах градієнта звірено з Krita
 (`kis_asl_xml_writer.cpp`, GPL) — лише як довідку, код Krita не перенесено.
 
+Етап 12б (візерунки) — з Imagine коміт 55e2a54 (`src/core/pattern.cpp`), переписано на NumPy:
+- вибірка візерунка (плитка від початку, білінійна вибірка з передмноженням, кілька
+  відліків і розмиття при зменшенні) → `src/photonux/core/pattern.py`;
+- сірий візерунок на масках (`patternGray`), початок плитки для мазка без «Вирівн.»
+  (`patternStrokeOrigin`, виміряно в PhotoCraft) і псевдовипадкове `hash01` для власних
+  візерунків → там само.
+
+Ключі дескрипторів «Текстури» тиснення (`textureDepth `, `InvT`) звірено з Krita
+(GPL) — лише як довідку. Будову файлу .pat і блоку `Patt` взято з опису формату
+(документація selapa, ag-psd) — код не перенесено; читає й пише записи візерунків
+psd-tools (MIT, див. вище).
+
 ```
 Copyright (c) 2026 Antidote1911 et les contributeurs d'Imagine
 Copyright (c) 2026 ArtCraft Team and the PhotoCraft contributors

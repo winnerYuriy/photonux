@@ -7,7 +7,7 @@ from psd_tools.constants import Tag
 
 from photonux.core.document import Document
 from photonux.core.layer import Layer
-from photonux.core.layer_style import EFFECT_KEYS, NEEDS_STAGE_12, LayerStyle
+from photonux.core.layer_style import EFFECT_KEYS, LayerStyle
 from photonux.io import psd as psdio
 from photonux.io import psd_styles as ps
 
@@ -30,8 +30,6 @@ def every_effect():
     """Стиль з усіма ефектами Photonux і не стандартними значеннями."""
     style = LayerStyle()
     for key in EFFECT_KEYS:
-        if key in NEEDS_STAGE_12:
-            continue
         e = style.effects[key]
         e.enabled = e.present = True
     p = style.effects
@@ -92,7 +90,9 @@ def test_written_like_cs5(tmp_path):
     assert lfx2.version == 0 and lfx2.data_version == 16
     assert set(lfx2.keys()) >= {b"Scl ", b"masterFXSwitch", b"DrSh", b"IrSh", b"OrGl",
                                 b"IrGl", b"ebbl", b"ChFX", b"SoFi", b"GrFl", b"FrFX"}
-    assert b"patternFill" not in lfx2   # не додано — не пишемо
+    assert b"patternFill" in lfx2       # етап 12б
+    globals_ = psd._record.layer_and_mask_information.tagged_blocks
+    assert globals_.get_data(Tag.PATTERNS1)  # візерунок ефекту — у блоці Patt
     legacy = blocks.get_data(Tag.EFFECTS_LAYER)
     assert legacy is not None and len(legacy) == 7      # cmnS + 6 старих ефектів
     names = [type(e).__name__ for e in layer.effects]

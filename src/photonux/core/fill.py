@@ -1,7 +1,8 @@
-"""Заливка (G): залити схожі за кольором пікселі основним кольором.
+"""Заливка (G): залити схожі за кольором пікселі основним кольором або візерунком.
 
-Параметри як у CS5: допуск, «Суміжні пікселі», «Згладжування», «Усі шари»,
-непрозорість і режим.
+Параметри як у CS5: джерело («Основний колір» / «Візерунок»), допуск, «Суміжні
+пікселі», «Згладжування», «Усі шари», непрозорість і режим. Візерунок
+повторюється від кута документа (як у CS5).
 """
 
 from __future__ import annotations
@@ -25,6 +26,23 @@ class FillSettings:
     all_layers: bool = False
     opacity: float = 1.0
     mode: str = "normal"
+    source: str = "foreground"   # «Основний колір» або «Візерунок» ("pattern")
+    pattern: object = None       # core.pattern.Pattern; None — перший з набору
+
+
+def pattern_paint(pattern, x0: int, y0: int, width: int, height: int, alpha: np.ndarray,
+                  gray: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """Колір (в × ш × 3, 0…1) і сила заливки візерунком у прямокутнику документа.
+    Прозорість візерунка зменшує силу; на масці (gray) — сірий прямого кольору,
+    непрозорий (як в Imagine)."""
+    from photonux.core import pattern as pt
+
+    px = pt.sample(pattern, x0, y0, width, height)
+    if gray:
+        g = pt.mask_gray(np.clip(np.rint(px * 255), 0, 255).astype(np.uint8)).astype(np.float32)
+        color = np.repeat((g / 255)[..., None], 3, axis=2)
+        return color, alpha * (px[..., 3] > 0)
+    return px[..., :3], alpha * px[..., 3]
 
 
 def _similar(image: np.ndarray, x: int, y: int, tolerance: int) -> np.ndarray:
@@ -107,8 +125,9 @@ def _soften(mask: np.ndarray) -> np.ndarray:
 
 def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int, int],
          settings: FillSettings, name: str = "Paint Bucket",
-         selection=None) -> PatchCommand | None:
-    """Обчислити заливку. Повертає крок історії (його ще треба виконати) або None."""
+         selection=None, pattern=None, gray: bool = False) -> PatchCommand | None:
+    """Обчислити заливку. Повертає крок історії (його ще треба виконати) або None.
+    pattern — заливати візерунком замість кольору (gray — на масці)."""
     if not (0 <= x < doc.width and 0 <= y < doc.height):
         return None
     layer = doc.layers[layer_index]
@@ -133,14 +152,18 @@ def fill(doc: Document, layer_index: int, x: int, y: int, color: tuple[int, int,
     before = layer.pixels[y0:y1, x0:x1].copy()
     after = np.empty_like(before)
     keep_alpha = layer.is_background or layer.lock_transparency
-    apply_color(before, after, alpha * settings.opacity,
-                np.array(color, np.float32) / 255.0, settings.mode, keep_alpha)
+    paint = np.array(color, np.float32) / 255.0
+    if pattern is not None:
+        paint, alpha = pattern_paint(pattern, int(x0), int(y0), int(x1 - x0), int(y1 - y0),
+                                     alpha, gray)
+    apply_color(before, after, alpha * settings.opacity, paint, settings.mode, keep_alpha)
     return PatchCommand(name, layer_index, int(x0), int(y0), before, after)
 
 
 def fill_selection(doc: Document, layer_index: int, selection, color, name: str,
                    opacity: float = 1.0, mode: str = "normal",
-                   preserve: bool = False) -> PatchCommand | None:
+                   preserve: bool = False, pattern=None, gray: bool = False
+                   ) -> PatchCommand | None:
     """Залити виділення кольором (Alt/Ctrl+Backspace) або очистити (Delete, color=None).
 
     Без виділення — увесь шар. На «Фоні» й шарі із замком прозорості очищення
@@ -159,7 +182,10 @@ def fill_selection(doc: Document, layer_index: int, selection, color, name: str,
     after = np.empty_like(before)
     keep_alpha = layer.is_background or layer.lock_transparency or preserve
     paint = np.zeros(3, np.float32) if color is None else np.array(color, np.float32) / 255.0
-    apply_color(before, after, alpha * opacity, paint, mode, keep_alpha, erase=color is None)
+    if pattern is not None:
+        paint, alpha = pattern_paint(pattern, x0, y0, x1 - x0, y1 - y0, alpha, gray)
+    apply_color(before, after, alpha * opacity, paint, mode, keep_alpha,
+                erase=color is None and pattern is None)
     return PatchCommand(name, layer_index, x0, y0, before, after)
 
 
@@ -173,7 +199,7 @@ FOREGROUND = "foreground"
 BACKGROUND = "background"
 COLOR = "color"
 CONTENT_AWARE = "content_aware"
-PATTERN = "pattern"          # візерунків ще немає — пункт сірий
+PATTERN = "pattern"
 HISTORY = "history"          # «Архівного пензля» ще немає — пункт сірий
 BLACK = "black"
 GRAY = "gray"
@@ -211,7 +237,8 @@ def content_aware_patch(doc: Document, layer_index: int, selection, name: str,
 
 
 def fill_command(doc: Document, use: str, color=None, opacity: float = 1.0,
-                 mode: str = "normal", preserve: bool = False, seed: int = 0):
+                 mode: str = "normal", preserve: bool = False, seed: int = 0,
+                 pattern=None):
     """Крок «Виконати заливку» для вибраного шару або маски (ще не виконаний).
 
     color — колір для FOREGROUND/BACKGROUND/COLOR (RGB 0..255); для чорного,
@@ -224,6 +251,11 @@ def fill_command(doc: Document, use: str, color=None, opacity: float = 1.0,
     if use == CONTENT_AWARE:
         patch = content_aware_patch(work, index, doc.selection, CONTENT_AWARE_FILL_NAME,
                                     opacity, mode, preserve, seed)
+    elif use == PATTERN:
+        if pattern is None:
+            return None
+        patch = fill_selection(work, index, doc.selection, None, FILL_NAME, opacity, mode,
+                               preserve, pattern=pattern, gray=on_mask)
     else:
         color = FIXED_COLORS.get(use, color)
         if color is None:

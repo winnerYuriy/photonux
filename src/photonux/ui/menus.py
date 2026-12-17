@@ -89,6 +89,8 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "Pu&ppet Warp"), None, None),
         (QT_TRANSLATE_NOOP("MainWindow", "Free &Transform"), "Ctrl+T", "free_transform"),
         "-",
+        (QT_TRANSLATE_NOOP("MainWindow", "Define &Pattern..."), None, "define_pattern"),
+        "-",
         (QT_TRANSLATE_NOOP("MainWindow", "Pre&ferences"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&General..."), "Ctrl+K", "preferences:general"),
             (QT_TRANSLATE_NOOP("MainWindow", "&File Handling..."), None,
@@ -197,7 +199,7 @@ MENUS = [
         (QT_TRANSLATE_NOOP("MainWindow", "New Fi&ll Layer"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Solid Color..."), None, "new_fill_layer:solid"),
             (QT_TRANSLATE_NOOP("MainWindow", "&Gradient..."), None, "new_fill_layer:gradient"),
-            (QT_TRANSLATE_NOOP("MainWindow", "&Pattern..."), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Pattern..."), None, "new_fill_layer:pattern"),
         ]),
         (QT_TRANSLATE_NOOP("MainWindow", "New &Adjustment Layer"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Brightness/Contrast..."), None,
