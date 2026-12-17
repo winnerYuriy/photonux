@@ -277,7 +277,16 @@ class PreferencesDialog(QDialog):
         row.addWidget(self.recent_files)
         row.addWidget(QLabel(self.tr("files"), self))
         row.addStretch(1)
-        return self._page(saving, compat, recent)
+
+        # У CS5 — «Редагування → Налаштування кольору», «Невідповідність профілів»
+        self.ask_profile_mismatch = self._check(
+            "ask_profile_mismatch", self.tr("Ask When Opening"), p.ask_profile_mismatch)
+        profiles = QGroupBox(self.tr("Color Profiles"), self)
+        row = QHBoxLayout(profiles)
+        row.addWidget(QLabel(self.tr("Profile Mismatches:"), self))
+        row.addWidget(self.ask_profile_mismatch)
+        row.addStretch(1)
+        return self._page(saving, compat, recent, profiles)
 
     def _performance_page(self) -> QWidget:
         p = self._prefs
@@ -424,6 +433,7 @@ class PreferencesDialog(QDialog):
             recent_files=self.recent_files.value(),
             autosave=self.autosave.isChecked(),
             autosave_minutes=self.autosave_minutes.currentData(),
+            ask_profile_mismatch=self.ask_profile_mismatch.isChecked(),
             history_states=self.history_states.value(),
             print_printer=self.print_printer.currentData(),
             print_units=self.print_units.currentData(),

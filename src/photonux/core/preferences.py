@@ -8,7 +8,9 @@ value(key, default) і setValue(key, value) (у програмі це QSettings)
 - «Основні»: інтерполяція зображення, Shift для перемикання інструментів,
   масштаб коліщатком миші;
 - «Обробка файлів»: максимальна сумісність PSD, довжина списку останніх
-  файлів, автозбереження інформації для відновлення (з'явилося в CS6);
+  файлів, автозбереження інформації для відновлення (з'явилося в CS6),
+  «Невідповідність профілів: питати при відкритті» (у CS5 — у вікні
+  «Налаштування кольору», якого в Photonux немає);
 - «Продуктивність»: кількість станів історії;
 - «Одиниці й лінійки»: одиниці лінійок;
 - «Напрямні, сітка й фрагменти»: колір і стиль напрямних і сітки, крок сітки
@@ -67,6 +69,7 @@ KEY_PSD_ASK = "psd/ask_maximize"
 KEY_PSD_MAXIMIZE = "psd/maximize"
 KEY_RECENT_FILES = "files/recent_count"
 KEY_AUTOSAVE_MINUTES = "files/autosave_minutes"   # 0 — автозбереження вимкнено
+KEY_ASK_PROFILE_MISMATCH = "color/ask_profile_mismatch"
 KEY_HISTORY_STATES = "performance/history_states"
 KEY_PRINT_PRINTER = "print/printer"
 KEY_PRINT_UNITS = "print/units"
@@ -98,6 +101,7 @@ class Preferences:
     recent_files: int = 10                   # CS5: 10
     autosave: bool = True                    # Photonux і CS6: увімкнено
     autosave_minutes: int = 5                # Photonux: 5 (у CS6 — 10)
+    ask_profile_mismatch: bool = False       # CS5: «Питати при відкритті» вимкнено
     # --- Продуктивність ---
     history_states: int = DEFAULT_LIMIT      # CS5: 20
     # --- Друк і перегляд ---
@@ -235,6 +239,7 @@ def load(store) -> Preferences:
         recent_files=_as_int(get(KEY_RECENT_FILES), d.recent_files),
         autosave=minutes > 0,
         autosave_minutes=minutes if minutes > 0 else d.autosave_minutes,
+        ask_profile_mismatch=_as_bool(get(KEY_ASK_PROFILE_MISMATCH), d.ask_profile_mismatch),
         history_states=_as_int(get(KEY_HISTORY_STATES), d.history_states),
         print_printer=_as_str(get(KEY_PRINT_PRINTER), d.print_printer),
         print_units=_as_str(get(KEY_PRINT_UNITS), d.print_units),
@@ -268,6 +273,7 @@ def save(prefs: Preferences, store) -> None:
         store.setValue(KEY_PSD_MAXIMIZE, p.psd_compatibility == PSD_ALWAYS)
     store.setValue(KEY_RECENT_FILES, p.recent_files)
     store.setValue(KEY_AUTOSAVE_MINUTES, p.autosave_minutes if p.autosave else 0)
+    store.setValue(KEY_ASK_PROFILE_MISMATCH, p.ask_profile_mismatch)
     store.setValue(KEY_HISTORY_STATES, p.history_states)
     store.setValue(KEY_PRINT_PRINTER, p.print_printer)
     store.setValue(KEY_PRINT_UNITS, p.print_units)

@@ -33,6 +33,7 @@ def isolated_settings(tmp_path, monkeypatch):
 def window(qtbot):
     from PySide6.QtCore import QEvent
 
+    from photonux.io.images import SaveOptions
     from photonux.ui.main_window import MainWindow
 
     # Вікна попередніх тестів закрито з deleteLater(): видаляємо їх зараз, інакше
@@ -42,6 +43,7 @@ def window(qtbot):
     # У тестах ніколи не показуємо модальні вікна: вони б зупинили тест
     win.ask_save_changes = lambda name: "discard"
     win.ask_jpeg_quality = lambda: 10
+    win.ask_save_options = lambda key: SaveOptions()
     win.ask_maximize_compatibility = lambda: True
     win.confirm_lossy_save = lambda name: True
     win.show_error = lambda text: None

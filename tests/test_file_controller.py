@@ -44,6 +44,14 @@ class FakeUI:
     def ask_jpeg_quality(self):
         return self._answer("ask_jpeg_quality")
 
+    def ask_profile_mismatch(self, file, profile):
+        if "ask_profile_mismatch" not in self.answers:
+            return "convert"
+        return self._answer("ask_profile_mismatch", file, profile)
+
+    def ask_save_options(self, key):
+        return self._answer("ask_save_options", key)
+
     def ask_maximize_compatibility(self):
         return self._answer("ask_maximize_compatibility")
 

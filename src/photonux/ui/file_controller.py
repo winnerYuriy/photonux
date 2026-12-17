@@ -19,10 +19,10 @@ from PySide6.QtCore import QCoreApplication
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
-from photonux.io import images, open_file, pnx, psd, save_file
+from photonux.io import formats, images, open_file, psd, save_file
 
-# Розширення, у які «Зберегти» пише без «Зберегти як»
-SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
+# Розширення, у які «Зберегти» пише без «Зберегти як» (каталог форматів)
+SAVE_EXTENSIONS = tuple(ext for fmt in formats.save_formats() for ext in fmt.extensions)
 
 
 def _tr(text: str) -> str:
@@ -30,7 +30,7 @@ def _tr(text: str) -> str:
 
 
 def flattens(document: Document, path: Path) -> bool:
-    """Збереження у path зведе шари документа (PNG чи JPEG)."""
+    """Збереження у path зведе шари документа (PNG, JPEG, TIFF, BMP, GIF, Targa, WebP)."""
     return Path(path).suffix.lower() in images.SAVE_EXTENSIONS and images.loses_layers(document)
 
 
@@ -40,6 +40,8 @@ class FileUI(Protocol):
     def run_task(self, label: str, func: Callable[..., Any], *args: Any) -> Any: ...
     def ask_save_path(self, document: Document) -> Path | None: ...
     def ask_jpeg_quality(self) -> int | None: ...
+    def ask_save_options(self, key: str) -> images.SaveOptions | None: ...
+    def ask_profile_mismatch(self, file: str, profile: str) -> str | None: ...
     def ask_maximize_compatibility(self) -> bool | None: ...
     def confirm_lossy_save(self, name: str) -> bool: ...
     def ask_save_changes(self, name: str) -> str: ...
@@ -58,8 +60,25 @@ class FileController:
     def open(self, path: Path) -> Document | None:
         """Прочитати файл у фоновому потоці. None — не вдалося (помилку показано)."""
         path = Path(path).resolve()
+        if not formats.can_open(path):
+            # Текст як у CS5 («…не розпізнає цей тип документа»)
+            self.ui.show_error(fill(QCoreApplication.translate(
+                "MainWindow", "Could not open “%1” because Photonux does not recognize "
+                              "this type of document."), path.name))
+            return None
+        profile = images.PROFILE_CONVERT
+        fmt = formats.format_for(path)
+        if fmt is not None and fmt.reader == formats.READ_IMAGE:
+            name = images.foreign_profile_name(path)
+            if name is not None:
+                # «Невідповідність вбудованого профілю», як у CS5; None — «Скасувати»
+                choice = self.ui.ask_profile_mismatch(path.name, name)
+                if choice is None:
+                    return None
+                profile = choice
         try:
-            document = self.ui.run_task(fill(_tr("Opening “%1”…"), path.name), open_file, path)
+            document = self.ui.run_task(fill(_tr("Opening “%1”…"), path.name), open_file, path,
+                                        profile)
         except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
             self.ui.show_error(fill(_tr("Could not open “%1”:\n%2"), path.name, error))
             return None
@@ -93,11 +112,19 @@ class FileController:
                 and not self.ui.confirm_lossy_save(document.name)):
             return False
         quality = images.DEFAULT_JPEG_QUALITY
-        if path.suffix.lower() in (".jpg", ".jpeg"):
+        options = None
+        fmt = formats.format_for(path)
+        key = fmt.key if fmt is not None else ""
+        if key == "jpeg":
             asked_quality = self.ui.ask_jpeg_quality()
             if asked_quality is None:
                 return False
             quality = asked_quality
+        elif key in images.OPTION_FORMATS:
+            # Вікно «Параметри TIFF / BMP / GIF / Targa / WebP», як у CS5
+            options = self.ui.ask_save_options(key)
+            if options is None:
+                return False
         maximize = True
         if path.suffix.lower() == psd.EXTENSION:
             asked_maximize = self.ui.ask_maximize_compatibility()
@@ -106,7 +133,7 @@ class FileController:
             maximize = asked_maximize
         try:
             self.ui.run_task(fill(_tr("Saving “%1”…"), path.name),
-                             save_file, document, path, quality, maximize)
+                             save_file, document, path, quality, maximize, options)
         except Exception as error:
             self.ui.show_error(fill(_tr("Could not save “%1”:\n%2"), path.name, error))
             return False

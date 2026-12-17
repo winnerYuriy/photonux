@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Тип файлу .pnx, щоб система знала, що його відкриває Photonux -->
+<!-- Типи файлів, яких немає в shared-mime-info: .pnx (власний) і .psb
+     (великий документ Photoshop), щоб система знала, що їх відкриває Photonux -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-photonux">
     <comment>Photonux image</comment>
     <comment xml:lang="uk">Зображення Photonux</comment>
     <glob pattern="*.pnx"/>
+  </mime-type>
+  <mime-type type="image/x-photoshop-large-document">
+    <comment>Photoshop large document</comment>
+    <comment xml:lang="uk">Великий документ Photoshop</comment>
+    <glob pattern="*.psb"/>
   </mime-type>
 </mime-info>
