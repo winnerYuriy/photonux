@@ -15,10 +15,10 @@ Vrtc у пікселях). «Текстура» тиснення: «useTexture»
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Iterable
 
 from psd_tools.psd.descriptor import Double, String
 
-from photonux.core.layer import Layer
 from photonux.core.pattern import Pattern
 
 _known: list[dict[str, Pattern]] = []
@@ -88,7 +88,7 @@ def phase(point):
     return desc
 
 
-def used(layers: list[Layer]) -> list[Pattern]:
+def used(layers: Iterable[object]) -> list[Pattern]:
     """Візерунки, які використовують шари (ефекти й шари-заливки), без повторів."""
     from photonux.core.fill_layer import PATTERN
 
