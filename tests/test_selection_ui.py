@@ -136,6 +136,20 @@ def test_move_tool_drags_layer(window):
     assert canvas.history.names()[-1] == "Переміщення"
 
 
+def test_move_tool_duplicate_out_of_canvas_and_back(window):
+    """Дублікат шару, пересунутий за край полотна, повертається цілим (як у CS5)."""
+    canvas = new_canvas(window)
+    _square_layer(window, canvas)
+    window.duplicate_layer()
+    window.toolbox.select("move")
+    drag(canvas, [(15, 15), (60, 15), (100, 15)])     # квадрат: x від 95 до 105
+    layer = canvas.document.layers[2]
+    assert (layer.pixels[..., 3] > 0).sum() == 5 * 10
+    drag(canvas, [(50, 30), (30, 30), (10, 30)])      # назад на 40
+    assert (layer.pixels[..., 3] > 0).sum() == 100
+    assert tuple(layer.pixels[15, 64]) == (255, 0, 0, 255)
+
+
 def test_move_background_without_selection_is_locked(window, monkeypatch):
     canvas = new_canvas(window)
     errors = []

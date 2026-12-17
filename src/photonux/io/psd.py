@@ -28,6 +28,7 @@ from psd_tools.compression import encode_rle
 from psd_tools.psd.descriptor import Bool
 from psd_tools.constants import BlendMode, ChannelID, ColorMode, Resource, SectionDivider, Tag
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.blend import BLEND_MODES, IMPLEMENTED
 from photonux.core.document import Document
@@ -59,13 +60,12 @@ NOTE_VECTOR_MASKS = QT_TRANSLATE_NOOP("PsdImport", "Vector masks are not shown."
 NOTE_CLIPPING = QT_TRANSLATE_NOOP("PsdImport", "Clipping masks are not applied.")
 NOTE_BLEND = QT_TRANSLATE_NOOP(
     "PsdImport", "Some blend modes are not supported yet and are shown as Normal.")
-NOTE_OUTSIDE = QT_TRANSLATE_NOOP("PsdImport", "Pixels outside the canvas were cropped.")
 NOTE_MODE = QT_TRANSLATE_NOOP("PsdImport", "The image was converted to 8-bit RGB.")
 NOTE_EMPTY = QT_TRANSLATE_NOOP("PsdImport", "Layers that could not be read were skipped.")
 NOTE_HUGE_LAYERS = QT_TRANSLATE_NOOP(
     "PsdImport", "Layers far larger than the canvas were left empty.")
 
-# Шар PSD розпаковується цілком, а вже потім обрізається до полотна. Шар у багато
+# Шар PSD розпаковується цілком, а вже потім ділиться на полотно й те, що за ним. Шар у багато
 # разів більший за полотно (12000×12000 на 100×100) забрав би гігабайти пам'яті.
 OVERSIZE_FACTOR = 16
 MIN_OVERSIZE_PIXELS = 64 * 2**20 // 4   # до 64 МБ RGBA шар відкриваємо завжди
@@ -277,9 +277,16 @@ def _convert(record, width: int, height: int, notes: list[str],
         image = _composite_without_effects(record)
         if image is not None:
             left, top = record.bbox[:2]
+    outside = None
     if image is not None:
-        if _place(pixels, _to_rgba(image), left, top):
-            notes.append(NOTE_OUTSIDE)
+        rgba = _to_rgba(image)
+        h, w = rgba.shape[:2]
+        if adjustment is None and (left < 0 or top < 0 or left + w > width
+                                   or top + h > height):
+            # Як у CS5: пікселі за межами полотна лишаються в шарі (core.outside)
+            pixels, outside = offcanvas.split(rgba, left, top, width, height)
+        else:
+            _place(pixels, rgba, left, top)
 
     opacity = record.opacity / 255
     fill = record.tagged_blocks.get_data(Tag.BLEND_FILL_OPACITY)
@@ -301,6 +308,7 @@ def _convert(record, width: int, height: int, notes: list[str],
         lock_transparency=bool(locks and locks.transparency),
         lock_all=bool(locks and locks.complete),
     )
+    layer.outside = outside
     _convert_mask(record, layer, width, height, notes)
     if adjustment is not None:
         layer.adjustment = adjustment
@@ -381,7 +389,13 @@ def _convert_mask(record, layer: Layer, width: int, height: int,
         else:
             image = mask.topil()
     if image is not None:  # порожній прямокутник — уся маска кольору тла
-        _place(data, np.asarray(image.convert("L")), mask.left, mask.top)
+        values = np.asarray(image.convert("L"))
+        h, w = values.shape
+        if mask.left < 0 or mask.top < 0 or mask.left + w > width or mask.top + h > height:
+            data, layer.mask_outside = offcanvas.split(values, mask.left, mask.top,
+                                                       width, height, default)
+        else:
+            _place(data, values, mask.left, mask.top)
     layer.mask = data
     layer.mask_default = default
     layer.mask_enabled = not mask.disabled
@@ -707,8 +721,12 @@ def _mask_block(layer: Layer) -> tuple[bytes, np.ndarray | None]:
     """Блок маски шару і площина маски для запису (None — маски немає)."""
     if layer.mask is None:
         return b"", None
-    mask = layer.mask
+    # Разом із тим, що за полотном (як у CS5: прямокутник маски може виходити за край)
+    mask, ox, oy = offcanvas.mask_full(layer)
     mt, ml, mb, mr = _bbox(mask != layer.mask_default)
+    plane = mask[mt:mb, ml:mr]
+    if mb > mt:
+        mt, ml, mb, mr = mt + oy, ml + ox, mb + oy, mr + ox
     # Біт 0 — маска відв'язана від шару (див. _mask_unlinked); біт 1 — вимкнена
     flags = (0 if layer.mask_linked else 1) | (2 if not layer.mask_enabled else 0)
     params = b""
@@ -724,7 +742,7 @@ def _mask_block(layer: Layer) -> tuple[bytes, np.ndarray | None]:
     block = struct.pack(">4iBB", mt, ml, mb, mr, layer.mask_default & 255, flags) + params
     block += b"\0" * max(0, 20 - len(block))
     block += b"\0" * (-len(block) % 2)
-    return block, mask[mt:mb, ml:mr]
+    return block, plane
 
 
 def _record(bounds, planes, mode_key: bytes, opacity: float, clipping: bool, flags: int,
@@ -802,18 +820,22 @@ def _layer_info(doc: Document, has_background: bool) -> bytes:
             continue
 
         background = has_background and index == 0
-        pixels = layer.pixels
+        pixels, ox, oy = layer.pixels, 0, 0
         if background:
             top, left, bottom, right = 0, 0, doc.height, doc.width
         elif layer.is_adjustment:
             top, left, bottom, right = 0, 0, 0, 0             # як у CS5: без пікселів
         else:
+            # Разом із пікселями за полотном: у PSD межі шару можуть виходити за край
+            pixels, ox, oy = offcanvas.layer_full(layer)
             top, left, bottom, right = _bbox(pixels[..., 3])
             if layer.mask is not None and not layer.mask_linked and bottom > 0:
                 # Відв'язана маска: якщо програма вважає її координати відліченими від
                 # кута шару, а не полотна, кут шару в (0, 0) дає те саме положення
-                top, left = 0, 0
+                top, left = min(top, -oy), min(left, -ox)
         crop = pixels[top:bottom, left:right]
+        if bottom > top:
+            top, left, bottom, right = top + oy, left + ox, bottom + oy, right + ox
         planes = [] if background else [(-1, crop[..., 3])]
         planes += [(0, crop[..., 0]), (1, crop[..., 1]), (2, crop[..., 2])]
         if mask_plane is not None:

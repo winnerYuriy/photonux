@@ -18,6 +18,7 @@ import weakref
 import numpy as np
 from PIL import Image, ImageFilter
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command, PatchCommand
 from photonux.core.document import Document
@@ -179,8 +180,9 @@ class AddMaskCommand(Command):
             mask, default = 255 - selection_mask(self.selection, w, h), 255
         else:
             raise ValueError(self.mode)
-        self.before = (layer.mask, layer.mask_props(), layer.edit_mask)
+        self.before = (layer.mask, layer.mask_props(), layer.edit_mask, layer.mask_outside)
         layer.mask = mask
+        layer.mask_outside = None
         layer.mask_enabled = True
         layer.mask_linked = True
         layer.mask_density = 1.0
@@ -193,8 +195,9 @@ class AddMaskCommand(Command):
 
     def undo(self, doc: Document) -> None:
         layer = doc.layers[self.index]
-        mask, props, edit = self.before
+        mask, props, edit, mask_outside = self.before
         layer.mask = mask
+        layer.mask_outside = mask_outside
         for key, value in props.items():
             setattr(layer, key, value)
         layer.edit_mask = edit
@@ -217,15 +220,17 @@ class DeleteMaskCommand(Command):
         index = doc.active if self.index is None else self.index
         self.index = index
         layer = doc.layers[index]
-        self.before = (layer.mask, layer.mask_props(), layer.edit_mask)
+        self.before = (layer.mask, layer.mask_props(), layer.edit_mask, layer.mask_outside)
         layer.mask = None
+        layer.mask_outside = None
         layer.edit_mask = False
         layer.touch_mask()
 
     def undo(self, doc: Document) -> None:
         layer = doc.layers[self.index]
-        mask, props, edit = self.before
+        mask, props, edit, mask_outside = self.before
         layer.mask = mask
+        layer.mask_outside = mask_outside
         for key, value in props.items():
             setattr(layer, key, value)
         layer.edit_mask = edit
@@ -256,18 +261,22 @@ class ApplyMaskCommand(Command):
         index = doc.active if self.index is None else self.index
         self.index = index
         layer = doc.layers[index]
-        self.before = (layer.pixels, layer.mask, layer.mask_props(), layer.edit_mask)
+        self.before = (layer.pixels, layer.mask, layer.mask_props(), layer.edit_mask,
+                       layer.outside, layer.mask_outside)
         mask = effective_mask(layer)
         if mask is not None:  # вимкнена маска просто видаляється
+            layer.outside = _apply_mask_outside(layer)
             layer.pixels = apply_mask_to_pixels(layer.pixels, mask)
         layer.mask = None
+        layer.mask_outside = None
         layer.edit_mask = False
         layer.touch()
 
     def undo(self, doc: Document) -> None:
         layer = doc.layers[self.index]
-        pixels, mask, props, edit = self.before
+        pixels, mask, props, edit, outside, mask_outside = self.before
         layer.pixels = pixels
+        layer.outside, layer.mask_outside = outside, mask_outside
         layer.mask = mask
         for key, value in props.items():
             setattr(layer, key, value)
@@ -279,6 +288,22 @@ class ApplyMaskCommand(Command):
         if before is None:
             return 0
         return before[0].nbytes + before[1].nbytes
+
+
+def _apply_mask_outside(layer: Layer):
+    """Пікселі шару за полотном після застосування маски (без «Щільності» й
+    «Розтушовки» — їх враховує лише ділянка полотна)."""
+    if layer.outside is None:
+        return None
+    arr, x, y = offcanvas.layer_full(layer)
+    h, w = layer.pixels.shape[:2]
+    mask, mx, my = offcanvas.mask_full(layer)
+    values = offcanvas.window(mask, mx, my, (x, y, arr.shape[1], arr.shape[0]),
+                              layer.mask_default)
+    alpha = arr[..., 3].astype(np.uint16) * values // 255
+    arr = arr.copy()
+    arr[..., 3] = alpha.astype(np.uint8)
+    return offcanvas.split(arr, x, y, w, h)[1]
 
 
 class MaskPropsCommand(Command):
