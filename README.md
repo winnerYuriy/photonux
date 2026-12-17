@@ -21,6 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/winnerYuriy/photonux/releases/latest"><b>Завантажити для Fedora (RPM)</b></a> ·
+  <a href="https://github.com/winnerYuriy/photonux/releases/latest"><b>для Debian, Ubuntu, Kali (DEB)</b></a> ·
   <a href="https://github.com/winnerYuriy/photonux/releases/latest"><b>Завантажити для інших дистрибутивів (AppImage)</b></a><br>
   <sub>Linux x86_64. Розробляється й перевіряється на Fedora KDE Plasma.</sub>
 </p>
@@ -60,7 +61,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>🐧 Свій на Linux</h3>
-      RPM для Fedora або один файл AppImage. Без облікового запису й без хмари. Інтерфейс українською, інші мови можна додати.
+      RPM для Fedora, DEB для Debian, Ubuntu і Kali або один файл AppImage. Без облікового запису й без хмари. Інтерфейс українською, інші мови можна додати.
     </td>
   </tr>
 </table>
@@ -178,7 +179,7 @@
   <tr>
     <td width="33%" valign="top">
       <h4>📁 Файли</h4>
-      Відкриває 10 форматів: PSD, PSB, JPEG, PNG, TIFF, GIF, BMP, Targa, WebP і власний <code>.pnx</code>. Зберігає в 9 форматів: <code>.pnx</code> і PSD із шарами, масками й групами (у <code>.pnx</code> ще й ескіз для файлового менеджера, RPM), а також JPEG, PNG, TIFF, GIF, BMP, Targa і WebP із вікнами параметрів, як у CS5. Кольори фото з профілем Adobe RGB, ProPhoto чи CMYK перетворюються в sRGB, як у CS5, а при збереженні вбудовується профіль sRGB. 16 біт зводяться до 8, з GIF, WebP і TIFF береться перший кадр чи сторінка; про це Photonux повідомляє після відкриття.
+      Відкриває 10 форматів: PSD, PSB, JPEG, PNG, TIFF, GIF, BMP, Targa, WebP і власний <code>.pnx</code>. Зберігає в 9 форматів: <code>.pnx</code> і PSD із шарами, масками й групами (у <code>.pnx</code> ще й ескіз для файлового менеджера, RPM і DEB), а також JPEG, PNG, TIFF, GIF, BMP, Targa і WebP із вікнами параметрів, як у CS5. Кольори фото з профілем Adobe RGB, ProPhoto чи CMYK перетворюються в sRGB, як у CS5, а при збереженні вбудовується профіль sRGB. 16 біт зводяться до 8, з GIF, WebP і TIFF береться перший кадр чи сторінка; про це Photonux повідомляє після відкриття.
     </td>
     <td width="33%" valign="top">
       <h4>↩️ Історія</h4>
@@ -237,6 +238,24 @@ Photonux з'явиться в меню KDE («Графіка»), у пошуку
 - Пакет не підписаний ключем, тому `dnf` напише «skipped OpenPGP checks» — це очікувано для файлу, завантаженого вручну.
 - Якщо раніше ви робили ярлик для AppImage (див. нижче), видаліть його, щоб у меню не було двох Photonux: `rm ~/.local/share/applications/photonux.desktop`.
 
+### Debian, Ubuntu, Kali (DEB)
+
+Підходить для Debian 12 і новіших, Ubuntu 22.04 і новіших, Kali Linux, а також Linux Mint 21+ та інших систем на основі Ubuntu.
+
+1. Відкрийте сторінку [Releases](https://github.com/winnerYuriy/photonux/releases) і завантажте `photonux_<версія>-1_amd64.deb`.
+2. Встановіть (потрібні системні бібліотеки `apt` доставить сам):
+
+```bash
+sudo apt install ./photonux_*.deb
+```
+
+Photonux з'явиться в меню («Графіка»), у пошуку й у «Відкрити за допомогою…» для JPG, PNG, PSD і `.pnx`.
+
+- **Оновлення:** завантажте новіший DEB і виконайте ту саму команду.
+- **Видалення:** `sudo apt remove photonux`.
+- `./` перед назвою файлу обов'язкове: без нього `apt` шукатиме пакет в інтернеті, а не у файлі.
+- Якщо раніше ви робили ярлик для AppImage (див. нижче), видаліть його, щоб у меню не було двох Photonux: `rm ~/.local/share/applications/photonux.desktop`.
+
 ### Інші дистрибутиви (AppImage)
 
 1. Відкрийте сторінку [Releases](https://github.com/winnerYuriy/photonux/releases) і завантажте `Photonux-<версія>-x86_64.AppImage`.
@@ -283,11 +302,11 @@ python3 -m venv .venv
 - **Перевірки коду:** `ruff check` (правила — у `pyproject.toml`).
 - **Типи:** `.venv/bin/mypy` перевіряє модулі зі списку `[tool.mypy] files` у `pyproject.toml`. Решта ще має зауваження; виправивши модуль, додайте його до списку.
 - **Переклади:** після зміни текстів у коді запустіть `scripts/update_translations.sh` (потрібен активований `.venv`).
-- **Зібрати у себе:** AppImage — `scripts/build_appimage.sh`, RPM — `sudo dnf install rpm-build binutils`, потім `scripts/build_rpm.sh`. Результат — у `dist/`.
+- **Зібрати у себе:** AppImage — `scripts/build_appimage.sh`, RPM — `sudo dnf install rpm-build binutils`, потім `scripts/build_rpm.sh`; DEB (на Debian/Ubuntu) — `sudo apt install dpkg binutils`, потім `scripts/build_deb.sh`. Результат — у `dist/`.
 
 ### Новий випуск
 
-GitHub → Releases → «Draft a new release» → тег з наступним номером (наприклад, `0.1.8` або `v0.1.8`) → «Publish release». За кілька хвилин AppImage і RPM з'являться у цьому випуску автоматично.
+GitHub → Releases → «Draft a new release» → тег з наступним номером (наприклад, `0.1.8` або `v0.1.8`) → «Publish release». За кілька хвилин AppImage, RPM і DEB з'являться у цьому випуску автоматично.
 
 ## Документація
 
