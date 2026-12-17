@@ -9,6 +9,6 @@ Exec=photonux %F
 Icon=photonux
 Terminal=false
 Categories=Graphics;2DGraphics;RasterGraphics;
-MimeType=image/jpeg;image/png;image/bmp;image/webp;image/tiff;image/vnd.adobe.photoshop;application/x-photonux;
+MimeType=application/x-photonux;image/vnd.adobe.photoshop;image/bmp;image/gif;image/jpeg;image/x-photoshop-large-document;image/png;image/x-tga;image/tiff;image/webp;
 StartupWMClass=photonux
 Keywords=photo;image;editor;retouch;фото;редактор;ретуш;

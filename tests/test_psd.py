@@ -193,8 +193,9 @@ def test_broken_file(tmp_path):
 
 
 def test_open_extensions():
-    from photonux.io import images
-    assert ".psd" not in images.OPEN_EXTENSIONS
+    from photonux.io import formats
+    assert formats.format_for("a.psd").reader == formats.READ_PSD
+    assert formats.format_for("a.psb").reader == formats.READ_PSD
     assert psdio.EXTENSION == ".psd"
 
 

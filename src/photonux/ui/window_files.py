@@ -24,7 +24,7 @@ from photonux.core import print_layout as pl
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
-from photonux.io import images, pnx, psd, recovery
+from photonux.io import formats, pnx, psd, recovery
 from photonux.ui import app_preferences
 from photonux.ui.background import busy_cursor, run_in_background
 from photonux.ui.canvas_view import CanvasView
@@ -34,6 +34,15 @@ from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
 from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printer, render,
                                       placement as print_placement,
                                       settings_for as print_settings_for)
+
+
+def open_filters() -> list[str]:
+    """Фільтри вікна «Відкрити», як у CS5: «Усі формати», потім кожен формат окремо."""
+    def tr(text: str) -> str:
+        return QCoreApplication.translate("Formats", text)
+    every = " ".join(fmt.pattern() for fmt in formats.FORMATS)
+    return [f"{tr(formats.ALL_FORMATS)} ({every})",
+            *(f"{tr(fmt.label)} ({fmt.pattern()})" for fmt in formats.FORMATS)]
 
 
 def recent_limit() -> int:
@@ -99,12 +108,10 @@ class FilesMixin:
 
     def open_document(self) -> None:
         """Файл → Відкрити."""
-        patterns = " ".join(f"*{ext}" for ext in [pnx.EXTENSION, psd.EXTENSION,
-                                                  *images.OPEN_EXTENSIONS])
         start_dir = QSettings().value("files/last_dir", str(Path.home()))
         paths, _ = QFileDialog.getOpenFileNames(
             self, QCoreApplication.translate("MainWindow", "Open"), start_dir,
-            QCoreApplication.translate("MainWindow", "Images (%1)").replace("%1", patterns))
+            ";;".join(open_filters()))
         for path in paths:
             self.open_path(Path(path))
 
@@ -395,7 +402,9 @@ class FilesMixin:
     # --- перетягування файлів у вікно ------------------------------------
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
-        if event.mimeData().hasUrls():
+        # Як у CS5: файли, яких Photonux не відкриває, вікно не приймає
+        if any(url.isLocalFile() and formats.can_open(url.toLocalFile())
+               for url in event.mimeData().urls()):
             event.acceptProposedAction()
 
     def dropEvent(self, event) -> None:  # noqa: N802

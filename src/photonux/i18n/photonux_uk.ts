@@ -3066,6 +3066,64 @@ Photonux працюватиме далі, але безпечніше зараз
     </message>
 </context>
 <context>
+    <name>Formats</name>
+    <message>
+        <location filename="../io/formats.py" line="44"/>
+        <source>Photonux</source>
+        <translation>Photonux</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="46"/>
+        <source>Photoshop</source>
+        <translation>Photoshop</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="48"/>
+        <source>BMP</source>
+        <translation>BMP</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="50"/>
+        <source>CompuServe GIF</source>
+        <translation>CompuServe GIF</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="52"/>
+        <source>JPEG</source>
+        <translation>JPEG</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="54"/>
+        <source>Large Document Format</source>
+        <translation>Формат великих документів</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="56"/>
+        <source>PNG</source>
+        <translation>PNG</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="58"/>
+        <source>Targa</source>
+        <translation>Targa</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="60"/>
+        <source>TIFF</source>
+        <translation>TIFF</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="62"/>
+        <source>WebP</source>
+        <translation>WebP</translation>
+    </message>
+    <message>
+        <location filename="../io/formats.py" line="67"/>
+        <source>All Formats</source>
+        <translation>Усі формати</translation>
+    </message>
+</context>
+<context>
     <name>GlobalLightDialog</name>
     <message>
         <location filename="../ui/layer_style_dialog.py" line="1330"/>
@@ -5773,34 +5831,29 @@ Photonux працюватиме далі, але безпечніше зараз
         <translation>&amp;Скинути робоче середовище</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="92"/>
+        <location filename="../ui/window_files.py" line="101"/>
         <source>Untitled-%1</source>
         <translation>Без назви-%1</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="98"/>
+        <location filename="../ui/window_files.py" line="107"/>
         <source>New</source>
         <translation>Новий</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="106"/>
-        <location filename="../ui/window_files.py" line="122"/>
-        <location filename="../ui/window_files.py" line="148"/>
+        <location filename="../ui/window_files.py" line="113"/>
+        <location filename="../ui/window_files.py" line="129"/>
+        <location filename="../ui/window_files.py" line="155"/>
         <source>Open</source>
         <translation>Відкрити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="107"/>
-        <source>Images (%1)</source>
-        <translation>Зображення (%1)</translation>
-    </message>
-    <message>
-        <location filename="../ui/window_files.py" line="136"/>
+        <location filename="../ui/window_files.py" line="143"/>
         <source>Opening “%1”…</source>
         <translation>Відкриття «%1»…</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="141"/>
+        <location filename="../ui/window_files.py" line="148"/>
         <source>Could not recover “%1”:
 %2
 
@@ -5811,12 +5864,12 @@ The file stays in %3</source>
 Файл лишається в %3</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="159"/>
+        <location filename="../ui/window_files.py" line="166"/>
         <source>Photonux did not close properly last time.</source>
         <translation>Минулого разу Photonux завершився неочікувано.</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="161"/>
+        <location filename="../ui/window_files.py" line="168"/>
         <source>Recover unsaved documents?
 
 %1</source>
@@ -5825,17 +5878,17 @@ The file stays in %3</source>
 %1</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="163"/>
+        <location filename="../ui/window_files.py" line="170"/>
         <source>Recover</source>
         <translation>Відновити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="165"/>
+        <location filename="../ui/window_files.py" line="172"/>
         <source>Discard</source>
         <translation>Відкинути</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="177"/>
+        <location filename="../ui/window_files.py" line="184"/>
         <source>Some features of “%1” are not supported yet and were changed:
 
 %2</source>
@@ -5844,84 +5897,84 @@ The file stays in %3</source>
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="233"/>
+        <location filename="../ui/window_files.py" line="240"/>
         <source>Could not print “%1”.</source>
         <translation>Не вдалося надрукувати «%1».</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="243"/>
+        <location filename="../ui/window_files.py" line="250"/>
         <source>Print to PDF</source>
         <translation>Друк у PDF</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="245"/>
+        <location filename="../ui/window_files.py" line="252"/>
         <source>PDF (*.pdf)</source>
         <translation>PDF (*.pdf)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="254"/>
+        <location filename="../ui/window_files.py" line="261"/>
         <source>Photonux (*.pnx)</source>
         <translation>Photonux (*.pnx)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="255"/>
+        <location filename="../ui/window_files.py" line="262"/>
         <source>PNG (*.png)</source>
         <translation>PNG (*.png)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="256"/>
+        <location filename="../ui/window_files.py" line="263"/>
         <source>PSD (*.psd)</source>
         <translation>PSD (*.psd)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="257"/>
+        <location filename="../ui/window_files.py" line="264"/>
         <source>JPEG (*.jpg *.jpeg)</source>
         <translation>JPEG (*.jpg *.jpeg)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="262"/>
+        <location filename="../ui/window_files.py" line="269"/>
         <source>Save As</source>
         <translation>Зберегти як</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="299"/>
+        <location filename="../ui/window_files.py" line="306"/>
         <source>“%1” was saved without layers.</source>
         <translation>«%1» збережено без шарів.</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="301"/>
+        <location filename="../ui/window_files.py" line="308"/>
         <source>Close “%1” and lose its layers?</source>
         <translation>Закрити «%1» і втратити шари?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="303"/>
+        <location filename="../ui/window_files.py" line="310"/>
         <source>Save with Layers…</source>
         <translation>Зберегти з шарами…</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="305"/>
+        <location filename="../ui/window_files.py" line="312"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="323"/>
+        <location filename="../ui/window_files.py" line="330"/>
         <source>Save changes to the document “%1” before closing?</source>
         <translation>Зберегти зміни в документі «%1» перед закриттям?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="325"/>
+        <location filename="../ui/window_files.py" line="332"/>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="327"/>
+        <location filename="../ui/window_files.py" line="334"/>
         <source>Don&apos;t Save</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
         <location filename="../ui/main_window.py" line="1464"/>
-        <location filename="../ui/window_files.py" line="307"/>
-        <location filename="../ui/window_files.py" line="329"/>
+        <location filename="../ui/window_files.py" line="314"/>
+        <location filename="../ui/window_files.py" line="336"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
@@ -5936,7 +5989,7 @@ The file stays in %3</source>
         <translation>Вибір кольору (фоновий колір)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="352"/>
+        <location filename="../ui/window_files.py" line="359"/>
         <source>When “%1” was opened, some of its features were changed or removed. Saving over the original file will lose them for good.
 
 Save anyway?</source>
@@ -5945,7 +5998,7 @@ Save anyway?</source>
 Усе одно зберегти?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="387"/>
+        <location filename="../ui/window_files.py" line="394"/>
         <source>(empty)</source>
         <translation>(порожньо)</translation>
     </message>
@@ -6197,6 +6250,11 @@ Save anyway?</source>
         <location filename="../ui/menus.py" line="99"/>
         <source>G&amp;uides, Grid &amp;&amp; Slices...</source>
         <translation>&amp;Напрямні, сітка й фрагменти...</translation>
+    </message>
+    <message>
+        <location filename="../ui/file_controller.py" line="63"/>
+        <source>Could not open “%1” because Photonux does not recognize this type of document.</source>
+        <translation>Не вдалося відкрити «%1»: Photonux не розпізнає цей тип документа.</translation>
     </message>
 </context>
 <context>
@@ -7124,17 +7182,22 @@ Save anyway?</source>
         <translation>Шари, які не вдалося прочитати, пропущено.</translation>
     </message>
     <message>
-        <location filename="../io/images.py" line="31"/>
+        <location filename="../io/images.py" line="30"/>
         <source>The image has 16 bits per channel. Photonux works with 8 bits, so tones were rounded.</source>
         <translation>Зображення має 16 біт на канал. Photonux працює з 8 бітами, тож відтінки округлено.</translation>
     </message>
     <message>
-        <location filename="../io/images.py" line="34"/>
+        <location filename="../io/images.py" line="33"/>
         <source>The file has several pages. Only the first page was opened.</source>
         <translation>Файл має кілька сторінок. Відкрито лише першу.</translation>
     </message>
     <message>
-        <location filename="../io/images.py" line="36"/>
+        <location filename="../io/images.py" line="35"/>
+        <source>The image is animated. Only the first frame was opened.</source>
+        <translation>Зображення анімоване. Відкрито лише перший кадр.</translation>
+    </message>
+    <message>
+        <location filename="../io/images.py" line="37"/>
         <source>The file&apos;s color profile is not applied. Colors are shown as sRGB.</source>
         <translation>Колірний профіль файлу не застосовано. Кольори показано як sRGB.</translation>
     </message>

@@ -19,7 +19,7 @@ from PySide6.QtCore import QCoreApplication
 from photonux.core.document import Document
 from photonux.core.history import History
 from photonux.core.i18n import fill
-from photonux.io import images, open_file, pnx, psd, save_file
+from photonux.io import formats, images, open_file, pnx, psd, save_file
 
 # Розширення, у які «Зберегти» пише без «Зберегти як»
 SAVE_EXTENSIONS = (pnx.EXTENSION, psd.EXTENSION, *images.SAVE_EXTENSIONS)
@@ -58,6 +58,12 @@ class FileController:
     def open(self, path: Path) -> Document | None:
         """Прочитати файл у фоновому потоці. None — не вдалося (помилку показано)."""
         path = Path(path).resolve()
+        if not formats.can_open(path):
+            # Текст як у CS5 («…не розпізнає цей тип документа»)
+            self.ui.show_error(fill(QCoreApplication.translate(
+                "MainWindow", "Could not open “%1” because Photonux does not recognize "
+                              "this type of document."), path.name))
+            return None
         try:
             document = self.ui.run_task(fill(_tr("Opening “%1”…"), path.name), open_file, path)
         except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо

@@ -5,16 +5,20 @@ from __future__ import annotations
 from pathlib import Path
 
 from photonux.core.document import Document
-from photonux.io import images, pnx, psd
+from photonux.io import formats, images, pnx, psd
 
 
 def open_file(path: Path) -> Document:
     """Відкрити файл будь-якого підтримуваного формату."""
     path = Path(path)
-    if path.suffix.lower() == pnx.EXTENSION:
+    fmt = formats.format_for(path)
+    if fmt is None:
+        raise formats.UnsupportedFormatError(
+            f"Photonux не відкриває файли «{path.suffix or path.name}».")
+    if fmt.reader == formats.READ_PNX:
         return pnx.load(path)
-    if path.suffix.lower() == psd.EXTENSION:
-        return psd.load(path)
+    if fmt.reader == formats.READ_PSD:
+        return psd.load(path)    # PSD і PSB (великий документ) читає psd-tools
     return images.load(path)
 
 

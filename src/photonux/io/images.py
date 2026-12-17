@@ -1,4 +1,4 @@
-"""Відкриття та збереження звичайних зображень (PNG, JPG, BMP, WebP, TIFF).
+"""Відкриття та збереження звичайних зображень (PNG, JPEG, BMP, GIF, Targa, TIFF, WebP).
 
 Читання й запис робить бібліотека Pillow. Вона ж зберігає метадані
 фото (EXIF: дата зйомки, камера) і правильно повертає фото з телефону.
@@ -18,8 +18,7 @@ from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.io import limits
 from photonux.io.atomic import atomic_write
 
-# Розширення, які можна відкрити
-OPEN_EXTENSIONS = [".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff"]
+# Які розширення відкриваються — див. каталог photonux.io.formats
 # Розширення, у які можна зберегти
 SAVE_EXTENSIONS = [".png", ".jpg", ".jpeg"]
 
@@ -33,6 +32,8 @@ NOTE_DEPTH = QT_TRANSLATE_NOOP(
                  "so tones were rounded.")
 NOTE_PAGES = QT_TRANSLATE_NOOP(
     "PsdImport", "The file has several pages. Only the first page was opened.")
+NOTE_FRAMES = QT_TRANSLATE_NOOP(
+    "PsdImport", "The image is animated. Only the first frame was opened.")
 NOTE_PROFILE = QT_TRANSLATE_NOOP(
     "PsdImport", "The file's color profile is not applied. Colors are shown as sRGB.")
 
@@ -79,7 +80,8 @@ def load(path: Path) -> Document:
         else:
             rgba = np.array(upright.convert("RGBA"))
         if getattr(img, "n_frames", 1) > 1:
-            notes.append(NOTE_PAGES)
+            # Анімація (GIF, WebP, APNG) — кадри, багатосторінковий TIFF — сторінки
+            notes.append(NOTE_PAGES if img.format == "TIFF" else NOTE_FRAMES)
         if not _is_srgb(img.info.get("icc_profile")):
             notes.append(NOTE_PROFILE)
     doc = Document.from_pixels(path.name, rgba, resolution=float(dpi), path=path,
