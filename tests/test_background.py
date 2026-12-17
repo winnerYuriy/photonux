@@ -79,9 +79,9 @@ def test_window_opens_in_background_thread(window, tmp_path, monkeypatch):
     threads = []
     real = file_controller.open_file
 
-    def recording(path):
+    def recording(path, *args):
         threads.append(threading.current_thread())
-        return real(path)
+        return real(path, *args)
     monkeypatch.setattr(file_controller, "open_file", recording)
     path = tmp_path / "a.png"
     Image.new("RGB", (8, 6)).save(path)

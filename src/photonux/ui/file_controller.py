@@ -41,6 +41,7 @@ class FileUI(Protocol):
     def ask_save_path(self, document: Document) -> Path | None: ...
     def ask_jpeg_quality(self) -> int | None: ...
     def ask_save_options(self, key: str) -> images.SaveOptions | None: ...
+    def ask_profile_mismatch(self, file: str, profile: str) -> str | None: ...
     def ask_maximize_compatibility(self) -> bool | None: ...
     def confirm_lossy_save(self, name: str) -> bool: ...
     def ask_save_changes(self, name: str) -> str: ...
@@ -65,8 +66,19 @@ class FileController:
                 "MainWindow", "Could not open “%1” because Photonux does not recognize "
                               "this type of document."), path.name))
             return None
+        profile = images.PROFILE_CONVERT
+        fmt = formats.format_for(path)
+        if fmt is not None and fmt.reader == formats.READ_IMAGE:
+            name = images.foreign_profile_name(path)
+            if name is not None:
+                # «Невідповідність вбудованого профілю», як у CS5; None — «Скасувати»
+                choice = self.ui.ask_profile_mismatch(path.name, name)
+                if choice is None:
+                    return None
+                profile = choice
         try:
-            document = self.ui.run_task(fill(_tr("Opening “%1”…"), path.name), open_file, path)
+            document = self.ui.run_task(fill(_tr("Opening “%1”…"), path.name), open_file, path,
+                                        profile)
         except Exception as error:  # будь-яка помилка читання — повідомляємо, не падаємо
             self.ui.show_error(fill(_tr("Could not open “%1”:\n%2"), path.name, error))
             return None

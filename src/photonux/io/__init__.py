@@ -8,8 +8,11 @@ from photonux.core.document import Document
 from photonux.io import formats, images, pnx, psd
 
 
-def open_file(path: Path) -> Document:
-    """Відкрити файл будь-якого підтримуваного формату."""
+def open_file(path: Path, profile: str = images.PROFILE_CONVERT) -> Document:
+    """Відкрити файл будь-якого підтримуваного формату.
+
+    profile — що робити з вбудованим профілем, відмінним від sRGB (для зображень).
+    """
     path = Path(path)
     fmt = formats.format_for(path)
     if fmt is None:
@@ -19,7 +22,7 @@ def open_file(path: Path) -> Document:
         return pnx.load(path)
     if fmt.reader == formats.READ_PSD:
         return psd.load(path)    # PSD і PSB (великий документ) читає psd-tools
-    return images.load(path)
+    return images.load(path, profile)
 
 
 def save_file(doc: Document, path: Path, jpeg_quality: int = images.DEFAULT_JPEG_QUALITY,
