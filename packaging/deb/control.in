@@ -1,0 +1,15 @@
+Package: photonux
+Version: @VERSION@-1
+Architecture: amd64
+Maintainer: Photonux <photonux.free@gmail.com>
+Installed-Size: @INSTALLED_SIZE@
+Depends: @DEPENDS@
+Section: graphics
+Priority: optional
+Homepage: https://github.com/winnerYuriy/photonux
+Description: Raster image editor for photo retouching
+ Photonux is a raster image editor for Linux with layers, masks, curves,
+ levels, adjustment layers, the clone stamp and PSD support.
+ .
+ The package contains a self-contained build (Python, Qt, NumPy, Pillow,
+ psd-tools) installed in /opt/photonux.

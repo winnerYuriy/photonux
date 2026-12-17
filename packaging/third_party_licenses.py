@@ -2,7 +2,7 @@
 
 Використовує packaging/photonux.spec: повертає список (файл, тека-призначення)
 для `datas`. Усе потрапляє в `licenses/` усередині зібраної теки, тобто і в
-AppImage, і в RPM. Перелік бібліотек і їхні ліцензії описано в THIRD_PARTY.md.
+AppImage, і в RPM, і в DEB. Перелік бібліотек і їхні ліцензії описано в THIRD_PARTY.md.
 """
 import sys
 import sysconfig

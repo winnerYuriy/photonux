@@ -3,11 +3,11 @@
 Photonux поширюється за ліцензією GPL-3.0 або новішою (файл [LICENSE](LICENSE)).
 Нижче — сторонні бібліотеки й код, які входять у програму, та їхні ліцензії.
 
-## Бібліотеки, вкладені в AppImage і RPM
+## Бібліотеки, вкладені в AppImage, RPM і DEB
 
-AppImage і RPM містять готову теку з Python і бібліотеками (див. `scripts/build_bundle.sh`).
+AppImage, RPM і DEB містять готову теку з Python і бібліотеками (див. `scripts/build_bundle.sh`).
 Повні тексти ліцензій лежать у цій теці поруч із програмою: `LICENSE`, `THIRD_PARTY.md`
-і тека `licenses/` (для RPM — `/opt/photonux/_internal/`). Їх збирає `packaging/third_party_licenses.py`.
+і тека `licenses/` (для RPM і DEB — `/opt/photonux/_internal/`). Їх збирає `packaging/third_party_licenses.py`.
 
 | Бібліотека | Ліцензія | Звідки текст у `licenses/` |
 |---|---|---|
@@ -20,7 +20,7 @@ AppImage і RPM містять готову теку з Python і бібліот
 
 **Qt і LGPL.** Photonux не змінює Qt і PySide6, а використовує їх як окремі динамічні бібліотеки
 (`.so` у теці програми). Їх можна замінити власною збіркою тієї самої версії: розпакуйте AppImage
-(`--appimage-extract`) або замініть файли в `/opt/photonux/_internal/PySide6/` після встановлення RPM.
+(`--appimage-extract`) або замініть файли в `/opt/photonux/_internal/PySide6/` після встановлення RPM чи DEB.
 Вихідний код Qt і Qt for Python тієї версії, що вказана в `pyproject.toml`, доступний на
 [download.qt.io](https://download.qt.io/official_releases/) і [code.qt.io](https://code.qt.io/).
 

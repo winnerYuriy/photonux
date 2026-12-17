@@ -11,7 +11,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photonux — растровий редактор для ретуші фото на Linux</title>
-<meta name="description" content="Photonux — безкоштовний растровий редактор для ретуші фото на Linux зі звичною розкладкою зразка CS5: криві, маски, штамп, шари, відкриття й збереження PSD. RPM для Fedora та AppImage.">
+<meta name="description" content="Photonux — безкоштовний растровий редактор для ретуші фото на Linux зі звичною розкладкою зразка CS5: криві, маски, штамп, шари, відкриття й збереження PSD. RPM для Fedora, DEB для Debian, Ubuntu і Kali та AppImage.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://winneryuriy.github.io/photonux/">
 <link rel="sitemap" type="application/xml" href="https://winneryuriy.github.io/photonux/sitemap.xml">
@@ -26,14 +26,14 @@
 <meta property="og:locale" content="uk_UA">
 <meta property="og:url" content="https://winneryuriy.github.io/photonux/">
 <meta property="og:title" content="Photonux — растровий редактор для ретуші фото на Linux">
-<meta property="og:description" content="Криві, маски, штамп, шари й PSD у знайомому інтерфейсі зразка CS5. Працює локально, без облікових записів. RPM для Fedora та AppImage.">
+<meta property="og:description" content="Криві, маски, штамп, шари й PSD у знайомому інтерфейсі зразка CS5. Працює локально, без облікових записів. RPM для Fedora, DEB для Debian, Ubuntu і Kali та AppImage.">
 <meta property="og:image" content="https://winneryuriy.github.io/photonux/assets/banner.jpg">
 <meta property="og:image:width" content="1672">
 <meta property="og:image:height" content="941">
 <meta property="og:image:alt" content="Photonux: значок-діафрагма і веселковий напис на тлі космічної туманності">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Photonux — растровий редактор для ретуші фото на Linux">
-<meta name="twitter:description" content="Криві, маски, штамп, шари й PSD у знайомому інтерфейсі зразка CS5. RPM для Fedora та AppImage.">
+<meta name="twitter:description" content="Криві, маски, штамп, шари й PSD у знайомому інтерфейсі зразка CS5. RPM для Fedora, DEB для Debian, Ubuntu і Kali та AppImage.">
 <meta name="twitter:image" content="https://winneryuriy.github.io/photonux/assets/banner.jpg">
 <meta name="twitter:image:alt" content="Photonux: значок-діафрагма і веселковий напис на тлі космічної туманності">
 <script type="application/ld+json">
@@ -141,6 +141,7 @@ Photonux</a>
 <p style="font-size:clamp(18px,2.1vw,22px);color:#dde2f3;max-width:720px;margin:0 0 30px">Растровий редактор із розкладкою, меню й гарячими клавішами класичного редактора зразка CS5. Криві, маски, штамп і відновлювальні пензлі, коригувальні шари та PSD. Без облікового запису й без хмари.</p>
 <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:24px">
 <a class="btn b1" href="https://github.com/winnerYuriy/photonux/releases/latest">Завантажити для Fedora (RPM)<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+<a class="btn b2" href="https://github.com/winnerYuriy/photonux/releases/latest">DEB для Debian, Ubuntu, Kali</a>
 <a class="btn b2" href="https://github.com/winnerYuriy/photonux/releases/latest">AppImage для інших дистрибутивів</a>
 </div>
 <p style="margin:0;color:var(--mut);font-size:14px"><span id="vHero">Завжди остання версія з GitHub</span> · Linux x86_64 · інтерфейс українською · перевіряється на Fedora KDE Plasma</p>
@@ -161,7 +162,7 @@ Photonux</a>
 <div class="facts">
 <div><b class="grad">9</b><span>корекцій зображення, від «Кривих» до «Автокольору»</span></div>
 <div><b style="color:var(--yel)">10</b><span>форматів на відкриття: PSD, PSB, JPEG, PNG, TIFF, GIF, BMP, Targa, WebP і .pnx</span></div>
-<div><b style="color:var(--grn)">2</b><span>способи встановлення: RPM для Fedora або AppImage</span></div>
+<div><b style="color:var(--grn)">3</b><span>способи встановлення: RPM для Fedora, DEB для Debian, Ubuntu і Kali або AppImage</span></div>
 <div><b style="color:var(--sky)">0</b><span>облікових записів і хмари: усе працює локально</span></div>
 </div>
 </div>
@@ -309,7 +310,8 @@ Photonux</a>
 .opt:hover .go{transform:translateX(4px)}
 @media(max-width:860px){.dl{grid-template-columns:1fr}}
 @media(max-width:460px){.opt{grid-template-columns:auto minmax(0,1fr)}.go{display:none}}
-.inst{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.inst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.dl>.opt.wide{grid-column:1/-1}
 .inst>div{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:22px;padding:clamp(22px,3vw,36px);transition:transform .35s var(--ease),border-color .35s,box-shadow .35s var(--ease)}
 .inst>div:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.22);box-shadow:0 30px 60px -30px rgba(91,141,239,.5)}
 .inst h3{font-size:20px;margin:0 0 14px}
@@ -322,18 +324,24 @@ code{overflow-wrap:anywhere;font-size:.92em;color:#cfe3ff}
 </style>
 <section id="install" class="band" style="background:var(--bg2);border-block:1px solid var(--line)">
 <div class="in">
-<div class="st"><h2>Завантаження</h2><p><span id="vDl">Кнопки ведуть на найновіший випуск на GitHub, тож тут завжди актуальна версія.</span> Оберіть варіант для своєї системи, обидва файли лежать на сторінці випуску.</p></div>
+<div class="st"><h2>Завантаження</h2><p><span id="vDl">Кнопки ведуть на найновіший випуск на GitHub, тож тут завжди актуальна версія.</span> Оберіть варіант для своєї системи, усі файли лежать на сторінці випуску.</p></div>
 <div class="dl">
 <a class="opt main" id="dRpm" href="https://github.com/winnerYuriy/photonux/releases/latest"><span class="oi" style="background:linear-gradient(135deg,#5b8def,#1f56b8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M4 20h16"/></svg></span><span><b>Fedora (RPM)</b><em>Рекомендовано · меню KDE і «Відкрити за допомогою…»</em></span><span class="go">Завантажити</span></a>
+<a class="opt" id="dDeb" href="https://github.com/winnerYuriy/photonux/releases/latest"><span class="oi" style="background:linear-gradient(135deg,#f39a5b,#c9561f)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M4 20h16"/></svg></span><span><b>Debian, Ubuntu, Kali (DEB)</b><em>Меню, «Відкрити за допомогою…», встановлення через apt</em></span><span class="go">Завантажити</span></a>
 <a class="opt" id="dApp" href="https://github.com/winnerYuriy/photonux/releases/latest"><span class="oi" style="background:linear-gradient(135deg,#66d9a6,#2aa877)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg></span><span><b>Інші дистрибутиви (AppImage)</b><em>Один файл, Python і бібліотеки всередині</em></span><span class="go">Завантажити</span></a>
 <a class="opt" href="https://github.com/winnerYuriy/photonux"><span class="oi" style="background:linear-gradient(135deg,#e8607a,#b8355a)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span><span><b>Вихідний код</b><em>GitHub · Python і PySide6</em></span><span class="go">Відкрити</span></a>
-<a class="opt" href="https://github.com/winnerYuriy/photonux/releases"><span class="oi" style="background:linear-gradient(135deg,#f5d76e,#e0a92e)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span><span><b>Усі випуски</b><em>Попередні версії й історія змін</em></span><span class="go">Переглянути</span></a>
+<a class="opt wide" href="https://github.com/winnerYuriy/photonux/releases"><span class="oi" style="background:linear-gradient(135deg,#f5d76e,#e0a92e)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span><span><b>Усі випуски</b><em>Попередні версії й історія змін</em></span><span class="go">Переглянути</span></a>
 </div>
 <div class="inst">
 <div>
 <h3>Встановлення RPM</h3>
 <pre><span class="p">$ </span>sudo dnf install ./photonux-*.rpm</pre>
 <p style="margin:0">Потрібні бібліотеки dnf доставить сам. Оновлення: новіший файл і та сама команда.</p>
+</div>
+<div>
+<h3>Встановлення DEB</h3>
+<pre><span class="p">$ </span>sudo apt install ./photonux_*.deb</pre>
+<p style="margin:0">Debian 12+, Ubuntu 22.04+, Kali. Потрібні бібліотеки apt доставить сам. Оновлення: новіший файл і та сама команда.</p>
 </div>
 <div>
 <h3>Запуск AppImage</h3>
@@ -369,10 +377,10 @@ code{overflow-wrap:anywhere;font-size:.92em;color:#cfe3ff}
 <div class="in faq">
 <div><h2 class="h2" style="padding-bottom:18px;background:var(--rb) left bottom/120px 3px no-repeat">Часті питання</h2><p class="lead" style="margin:18px 0 0">Коротко про те, що питають першим.</p></div>
 <div>
-<details open><summary>На яких системах працює?</summary><p>Linux x86_64. Розробляється й перевіряється на Fedora з KDE Plasma, для інших дистрибутивів є AppImage. Windows і macOS поки не плануються.</p></details>
+<details open><summary>На яких системах працює?</summary><p>Linux x86_64. Розробляється й перевіряється на Fedora з KDE Plasma, для Debian, Ubuntu і Kali є DEB, для інших дистрибутивів — AppImage. Windows і macOS поки не плануються.</p></details>
 <details><summary>Чи потрібен обліковий запис або інтернет?</summary><p>Ні. Photonux працює локально, без облікового запису й без хмари.</p></details>
 <details><summary>Чи відкриє він мої PSD?</summary><p>Так, з шарами, масками, режимами накладання й коригувальними шарами. Якщо у файлі є щось, чого Photonux ще не вміє, програма прямо про це скаже.</p></details>
-<details><summary>Як оновитися?</summary><p>Для RPM завантажте новіший файл і виконайте ту саму команду. AppImage просто замініть новим файлом.</p></details>
+<details><summary>Як оновитися?</summary><p>Для RPM і DEB завантажте новіший файл і виконайте ту саму команду. AppImage просто замініть новим файлом.</p></details>
 <details><summary>Чого Photonux не робить?</summary><p>Це не векторний редактор і не програма для верстки, 3D чи відео. RAW і 16/32 біти на канал поза межами першої версії.</p></details>
 <details><summary>На чому написано?</summary><p>Python і PySide6 (Qt), NumPy, Pillow. Читання й запис PSD через бібліотеку psd-tools.</p></details>
 <div class="ask">
@@ -418,7 +426,7 @@ footer::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;back
 <div class="in cta">
 <div>
 <h2>Спробуйте Photonux <span class="grad">на своєму Linux</span></h2>
-<p>Один файл RPM або AppImage, і можна працювати з фото так, як звикли.</p>
+<p>Один файл RPM, DEB або AppImage, і можна працювати з фото так, як звикли.</p>
 <div style="display:flex;gap:14px;flex-wrap:wrap">
 <a class="btn b1" href="https://github.com/winnerYuriy/photonux/releases/latest">Завантажити Photonux<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 <a class="btn b2" href="https://github.com/winnerYuriy/photonux">Код на GitHub</a>
@@ -448,6 +456,7 @@ footer::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;back
 <h3 class="fh">Завантаження</h3>
 <ul>
 <li><a href="https://github.com/winnerYuriy/photonux/releases/latest">Fedora (RPM)</a></li>
+<li><a href="https://github.com/winnerYuriy/photonux/releases/latest">Debian, Ubuntu, Kali (DEB)</a></li>
 <li><a href="https://github.com/winnerYuriy/photonux/releases/latest">AppImage</a></li>
 <li><a href="https://github.com/winnerYuriy/photonux/releases">Усі випуски</a></li>
 <li><a href="#install">Як встановити</a></li>
@@ -481,9 +490,9 @@ set('vHero','Версія '+v);set('vFoot','Версія '+v);
 set('vDl','Остання версія '+v+'.');
 const as=Array.isArray(d.assets)?d.assets:[];
 const pick=re=>{const a=as.find(x=>re.test(x.name||''));const u=a&&a.browser_download_url;return typeof u==='string'&&u.startsWith(P)?u:null};
-const rpm=pick(/\.rpm$/i),app=pick(/\.AppImage$/i);
+const rpm=pick(/\.rpm$/i),deb=pick(/\.deb$/i),app=pick(/\.AppImage$/i);
 const link=(id,u,label)=>{const e=document.getElementById(id);if(e&&u){e.href=u;const g=e.querySelector('.go');if(g)g.textContent=label}};
-link('dRpm',rpm,'Завантажити '+v);link('dApp',app,'Завантажити '+v);
+link('dRpm',rpm,'Завантажити '+v);link('dDeb',deb,'Завантажити '+v);link('dApp',app,'Завантажити '+v);
 }).catch(()=>{});}
 </script>
 </body>
