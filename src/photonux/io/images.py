@@ -85,7 +85,41 @@ def jpeg_quality_to_pillow(quality: int) -> int:
     return round(10 + quality * 7.5)  # 0→10, 8→70, 10→85, 12→100
 
 
-def load(path: Path) -> Document:
+# Що робити з вбудованим профілем, відмінним від sRGB (як у CS5 «Невідповідність
+# вбудованого профілю»): перетворити кольори в sRGB або відкинути профіль
+PROFILE_CONVERT = "convert"
+PROFILE_DISCARD = "discard"
+
+# Як CS5 перетворює за замовчуванням: відносний колориметричний метод
+# із компенсацією точки чорного
+_INTENT = ImageCms.Intent.RELATIVE_COLORIMETRIC
+_FLAGS = ImageCms.Flags.BLACKPOINTCOMPENSATION
+_SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+SRGB_PROFILE = _SRGB.tobytes()   # вбудовується при збереженні JPEG, PNG, TIFF, WebP
+
+
+def foreign_profile_name(path: Path) -> str | None:
+    """Назва вбудованого профілю, якщо це не sRGB (None — sRGB, немає або не прочитати).
+
+    Читається лише заголовок файлу, тож це швидко: вікно «Невідповідність
+    профілю» можна показати ще до того, як файл почне відкриватися.
+    """
+    try:
+        with Image.open(path) as img:
+            profile = img.info.get("icc_profile")
+    except Exception:   # пошкоджений файл: помилку покаже саме відкриття
+        return None
+    if not profile or _is_srgb(profile):
+        return None
+    try:
+        name = ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(profile)))
+    except (ImageCms.PyCMSError, OSError, ValueError, TypeError):
+        return None   # зіпсований профіль: після відкриття буде примітка
+    return name.strip() or "?"
+
+
+def load(path: Path, profile: str = PROFILE_CONVERT) -> Document:
+    """Відкрити зображення. profile — що робити з профілем, відмінним від sRGB."""
     path = Path(path)
     try:
         img = Image.open(path)
@@ -101,20 +135,57 @@ def load(path: Path) -> Document:
         exif = upright.getexif()
         exif_bytes = exif.tobytes() if len(exif) else None
         notes: list[str] = []
+        icc = img.info.get("icc_profile")
+        convert = profile == PROFILE_CONVERT and not _is_srgb(icc)
         if upright.mode in _WIDE_MODES:
             rgba = _wide_gray_to_rgba(upright)
             notes.append(NOTE_DEPTH)
+            if convert:
+                notes.append(NOTE_PROFILE)
         else:
-            rgba = np.array(upright.convert("RGBA"))
+            source = upright
+            if convert:
+                converted = _to_srgb(upright, icc or b"")
+                if converted is None:
+                    notes.append(NOTE_PROFILE)   # профіль не вдалося застосувати
+                else:
+                    source = converted
+            rgba = np.array(source.convert("RGBA"))
         if getattr(img, "n_frames", 1) > 1:
             # Анімація (GIF, WebP, APNG) — кадри, багатосторінковий TIFF — сторінки
             notes.append(NOTE_PAGES if img.format == "TIFF" else NOTE_FRAMES)
-        if not _is_srgb(img.info.get("icc_profile")):
-            notes.append(NOTE_PROFILE)
     doc = Document.from_pixels(path.name, rgba, resolution=float(dpi), path=path,
                                exif=exif_bytes, copy=False)
     doc.import_notes = notes
     return doc
+
+
+def _to_srgb(image: Image.Image, profile: bytes) -> Image.Image | None:
+    """Перетворити кольори з вбудованого профілю в sRGB (None — не вдалося).
+
+    Профілі RGB, CMYK і відтінків сірого; прозорість зберігається.
+    """
+    try:
+        source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        space = source.profile.xcolor_space.strip()
+        alpha = image.getchannel("A") if "A" in image.getbands() else None
+        if space == "RGB":
+            image = image.convert("RGB")
+        elif space == "CMYK" and image.mode == "CMYK":
+            pass
+        elif space == "GRAY":
+            image = image.convert("L")
+        else:
+            return None
+        result = ImageCms.profileToProfile(image, source, _SRGB, renderingIntent=_INTENT,
+                                           outputMode="RGB", flags=_FLAGS)
+    except (ImageCms.PyCMSError, OSError, ValueError, TypeError):
+        return None
+    if result is None:
+        return None
+    if alpha is not None:
+        result.putalpha(alpha)
+    return result
 
 
 def _wide_gray_to_rgba(image: Image.Image) -> np.ndarray:
@@ -161,18 +232,19 @@ def save(doc: Document, path: Path, jpeg_quality: int = DEFAULT_JPEG_QUALITY,
     if fmt.key == "jpeg":
         image = _on_white(pixels)
         kind = "JPEG"
-        kwargs = {"quality": jpeg_quality_to_pillow(jpeg_quality), "dpi": dpi}
+        kwargs = {"quality": jpeg_quality_to_pillow(jpeg_quality), "dpi": dpi,
+                  "icc_profile": SRGB_PROFILE}
         exif = _exif_without_orientation(doc.exif)
         if exif is not None:
             kwargs["exif"] = exif
     elif fmt.key == "png":
         image = Image.fromarray(pixels, "RGBA")
         kind = "PNG"
-        kwargs = {"dpi": dpi}
+        kwargs = {"dpi": dpi, "icc_profile": SRGB_PROFILE}
     elif fmt.key == "tiff":
         image = _with_alpha(pixels) if options.tiff_transparency else _on_white(pixels)
         kind = "TIFF"
-        kwargs = {"dpi": dpi}
+        kwargs = {"dpi": dpi, "icc_profile": SRGB_PROFILE}
         compression = TIFF_COMPRESSIONS.get(options.tiff_compression)
         if compression:
             kwargs["compression"] = compression
@@ -193,7 +265,8 @@ def save(doc: Document, path: Path, jpeg_quality: int = DEFAULT_JPEG_QUALITY,
     else:   # webp
         image = _with_alpha(pixels)
         kind = "WEBP"
-        kwargs = {"quality": options.webp_quality, "lossless": options.webp_lossless}
+        kwargs = {"quality": options.webp_quality, "lossless": options.webp_lossless,
+                  "icc_profile": SRGB_PROFILE}
     with atomic_write(path) as tmp:   # збій посеред запису не зіпсує старий файл
         image.save(tmp, kind, **kwargs)
 

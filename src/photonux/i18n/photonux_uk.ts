@@ -5935,29 +5935,29 @@ Photonux працюватиме далі, але безпечніше зараз
         <translation>&amp;Скинути робоче середовище</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="111"/>
+        <location filename="../ui/window_files.py" line="112"/>
         <source>Untitled-%1</source>
         <translation>Без назви-%1</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="117"/>
+        <location filename="../ui/window_files.py" line="118"/>
         <source>New</source>
         <translation>Новий</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="123"/>
-        <location filename="../ui/window_files.py" line="139"/>
-        <location filename="../ui/window_files.py" line="165"/>
+        <location filename="../ui/window_files.py" line="124"/>
+        <location filename="../ui/window_files.py" line="140"/>
+        <location filename="../ui/window_files.py" line="166"/>
         <source>Open</source>
         <translation>Відкрити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="153"/>
+        <location filename="../ui/window_files.py" line="154"/>
         <source>Opening “%1”…</source>
         <translation>Відкриття «%1»…</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="158"/>
+        <location filename="../ui/window_files.py" line="159"/>
         <source>Could not recover “%1”:
 %2
 
@@ -5968,12 +5968,12 @@ The file stays in %3</source>
 Файл лишається в %3</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="176"/>
+        <location filename="../ui/window_files.py" line="177"/>
         <source>Photonux did not close properly last time.</source>
         <translation>Минулого разу Photonux завершився неочікувано.</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="178"/>
+        <location filename="../ui/window_files.py" line="179"/>
         <source>Recover unsaved documents?
 
 %1</source>
@@ -5982,17 +5982,17 @@ The file stays in %3</source>
 %1</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="180"/>
+        <location filename="../ui/window_files.py" line="181"/>
         <source>Recover</source>
         <translation>Відновити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="182"/>
+        <location filename="../ui/window_files.py" line="183"/>
         <source>Discard</source>
         <translation>Відкинути</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="194"/>
+        <location filename="../ui/window_files.py" line="195"/>
         <source>Some features of “%1” are not supported yet and were changed:
 
 %2</source>
@@ -6001,64 +6001,64 @@ The file stays in %3</source>
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="250"/>
+        <location filename="../ui/window_files.py" line="251"/>
         <source>Could not print “%1”.</source>
         <translation>Не вдалося надрукувати «%1».</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="260"/>
+        <location filename="../ui/window_files.py" line="261"/>
         <source>Print to PDF</source>
         <translation>Друк у PDF</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="262"/>
+        <location filename="../ui/window_files.py" line="263"/>
         <source>PDF (*.pdf)</source>
         <translation>PDF (*.pdf)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="278"/>
+        <location filename="../ui/window_files.py" line="279"/>
         <source>Save As</source>
         <translation>Зберегти як</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="319"/>
+        <location filename="../ui/window_files.py" line="326"/>
         <source>“%1” was saved without layers.</source>
         <translation>«%1» збережено без шарів.</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="321"/>
+        <location filename="../ui/window_files.py" line="328"/>
         <source>Close “%1” and lose its layers?</source>
         <translation>Закрити «%1» і втратити шари?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="323"/>
+        <location filename="../ui/window_files.py" line="330"/>
         <source>Save with Layers…</source>
         <translation>Зберегти з шарами…</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="325"/>
+        <location filename="../ui/window_files.py" line="332"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="343"/>
+        <location filename="../ui/window_files.py" line="350"/>
         <source>Save changes to the document “%1” before closing?</source>
         <translation>Зберегти зміни в документі «%1» перед закриттям?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="345"/>
+        <location filename="../ui/window_files.py" line="352"/>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="347"/>
+        <location filename="../ui/window_files.py" line="354"/>
         <source>Don&apos;t Save</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
         <location filename="../ui/main_window.py" line="1464"/>
-        <location filename="../ui/window_files.py" line="327"/>
-        <location filename="../ui/window_files.py" line="349"/>
+        <location filename="../ui/window_files.py" line="334"/>
+        <location filename="../ui/window_files.py" line="356"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
@@ -6073,7 +6073,7 @@ The file stays in %3</source>
         <translation>Вибір кольору (фоновий колір)</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="372"/>
+        <location filename="../ui/window_files.py" line="379"/>
         <source>When “%1” was opened, some of its features were changed or removed. Saving over the original file will lose them for good.
 
 Save anyway?</source>
@@ -6082,7 +6082,7 @@ Save anyway?</source>
 Усе одно зберегти?</translation>
     </message>
     <message>
-        <location filename="../ui/window_files.py" line="407"/>
+        <location filename="../ui/window_files.py" line="414"/>
         <source>(empty)</source>
         <translation>(порожньо)</translation>
     </message>
@@ -6336,7 +6336,7 @@ Save anyway?</source>
         <translation>&amp;Напрямні, сітка й фрагменти...</translation>
     </message>
     <message>
-        <location filename="../ui/file_controller.py" line="64"/>
+        <location filename="../ui/file_controller.py" line="65"/>
         <source>Could not open “%1” because Photonux does not recognize this type of document.</source>
         <translation>Не вдалося відкрити «%1»: Photonux не розпізнає цей тип документа.</translation>
     </message>
@@ -6860,87 +6860,102 @@ Save anyway?</source>
         <translation>файлів</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="285"/>
+        <location filename="../ui/preferences_dialog.py" line="283"/>
+        <source>Ask When Opening</source>
+        <translation>Питати при відкритті</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="284"/>
+        <source>Color Profiles</source>
+        <translation>Колірні профілі</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="286"/>
+        <source>Profile Mismatches:</source>
+        <translation>Невідповідність профілів:</translation>
+    </message>
+    <message>
+        <location filename="../ui/preferences_dialog.py" line="294"/>
         <source>History &amp;&amp; Cache</source>
         <translation>Історія та кеш</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="287"/>
+        <location filename="../ui/preferences_dialog.py" line="296"/>
         <source>History States:</source>
         <translation>Стани історії:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="290"/>
+        <location filename="../ui/preferences_dialog.py" line="299"/>
         <source>Older steps are dropped from the History panel when a document has more steps than this.</source>
         <translation>Коли кроків більше, найстаріші зникають з панелі «Історія».</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="370"/>
+        <location filename="../ui/preferences_dialog.py" line="379"/>
         <source>System Default Printer</source>
         <translation>Типовий принтер системи</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="372"/>
+        <location filename="../ui/preferences_dialog.py" line="381"/>
         <source>Print to PDF</source>
         <translation>Друк у PDF</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="380"/>
+        <location filename="../ui/preferences_dialog.py" line="389"/>
         <source>Portrait</source>
         <translation>Книжкова</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="380"/>
+        <location filename="../ui/preferences_dialog.py" line="389"/>
         <source>Landscape</source>
         <translation>Альбомна</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="382"/>
+        <location filename="../ui/preferences_dialog.py" line="391"/>
         <source>Center Image</source>
         <translation>По центру</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="384"/>
+        <location filename="../ui/preferences_dialog.py" line="393"/>
         <source>Scale to Fit Media</source>
         <translation>Масштабувати під розмір носія</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="386"/>
+        <location filename="../ui/preferences_dialog.py" line="395"/>
         <source>Bounding Box</source>
         <translation>Обмежувальна рамка</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="388"/>
+        <location filename="../ui/preferences_dialog.py" line="397"/>
         <source>Print</source>
         <translation>Друк</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="390"/>
+        <location filename="../ui/preferences_dialog.py" line="399"/>
         <source>Printer:</source>
         <translation>Принтер:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="392"/>
+        <location filename="../ui/preferences_dialog.py" line="401"/>
         <source>Units:</source>
         <translation>Одиниці:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="394"/>
+        <location filename="../ui/preferences_dialog.py" line="403"/>
         <source>Layout:</source>
         <translation>Орієнтація:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="400"/>
+        <location filename="../ui/preferences_dialog.py" line="409"/>
         <source>These settings are used the first time a document is printed. After that the Print dialog remembers its own settings for each document.</source>
         <translation>Ці налаштування діють, коли документ друкується вперше. Далі вікно «Друк» пам&apos;ятає власні налаштування кожного документа.</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="410"/>
+        <location filename="../ui/preferences_dialog.py" line="419"/>
         <source>Preview</source>
         <translation>Перегляд</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="408"/>
+        <location filename="../ui/preferences_dialog.py" line="417"/>
         <source>Turn on Preview when adjustment, filter and layer style dialogs open</source>
         <translation>Вмикати «Перегляд» у вікнах корекцій, фільтрів і стилю шару</translation>
     </message>
@@ -6955,74 +6970,74 @@ Save anyway?</source>
         <translation>Напрямні, сітка й фрагменти</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="301"/>
+        <location filename="../ui/preferences_dialog.py" line="310"/>
         <source>Units</source>
         <translation>Одиниці</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="303"/>
+        <location filename="../ui/preferences_dialog.py" line="312"/>
         <source>Rulers:</source>
         <translation>Лінійки:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="306"/>
+        <location filename="../ui/preferences_dialog.py" line="315"/>
         <source>Rulers start at the top left corner of the document. View &gt; Rulers (Ctrl+R) shows them.</source>
         <translation>Лінійки починаються від лівого верхнього кута документа. Показати їх: Перегляд → Лінійки (Ctrl+R).</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="314"/>
+        <location filename="../ui/preferences_dialog.py" line="323"/>
         <source>Lines</source>
         <translation>Лінії</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="314"/>
+        <location filename="../ui/preferences_dialog.py" line="323"/>
         <source>Dashed Lines</source>
         <translation>Пунктирні лінії</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="315"/>
+        <location filename="../ui/preferences_dialog.py" line="324"/>
         <source>Dots</source>
         <translation>Точки</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="330"/>
+        <location filename="../ui/preferences_dialog.py" line="339"/>
         <source>Guides</source>
         <translation>Напрямні</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="355"/>
+        <location filename="../ui/preferences_dialog.py" line="364"/>
         <source>Grid</source>
         <translation>Сітка</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="332"/>
-        <location filename="../ui/preferences_dialog.py" line="357"/>
+        <location filename="../ui/preferences_dialog.py" line="341"/>
+        <location filename="../ui/preferences_dialog.py" line="366"/>
         <source>Color:</source>
         <translation>Колір:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="334"/>
-        <location filename="../ui/preferences_dialog.py" line="359"/>
+        <location filename="../ui/preferences_dialog.py" line="343"/>
+        <location filename="../ui/preferences_dialog.py" line="368"/>
         <source>Style:</source>
         <translation>Стиль:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="361"/>
+        <location filename="../ui/preferences_dialog.py" line="370"/>
         <source>Gridline Every:</source>
         <translation>Лінія через кожні:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="363"/>
+        <location filename="../ui/preferences_dialog.py" line="372"/>
         <source>Subdivisions:</source>
         <translation>Внутрішніх поділок:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="328"/>
+        <location filename="../ui/preferences_dialog.py" line="337"/>
         <source>Select guide color:</source>
         <translation>Виберіть колір напрямних:</translation>
     </message>
     <message>
-        <location filename="../ui/preferences_dialog.py" line="339"/>
+        <location filename="../ui/preferences_dialog.py" line="348"/>
         <source>Select grid color:</source>
         <translation>Виберіть колір сітки:</translation>
     </message>
@@ -7200,6 +7215,54 @@ Save anyway?</source>
         <location filename="../ui/print_dialog.py" line="445"/>
         <source>Proceed</source>
         <translation>Продовжити</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileMismatchDialog</name>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="29"/>
+        <source>Embedded Profile Mismatch</source>
+        <translation>Невідповідність вбудованого профілю</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="31"/>
+        <source>The document “%1” has an embedded color profile that does not match the current RGB working space.</source>
+        <translation>Документ «%1» має вбудований колірний профіль, який не відповідає поточному робочому простору RGB.</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="36"/>
+        <source>Embedded:</source>
+        <translation>Вбудований:</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="38"/>
+        <source>Working:</source>
+        <translation>Робочий:</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="42"/>
+        <source>What would you like to do?</source>
+        <translation>Що зробити?</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="45"/>
+        <source>Use the embedded profile (instead of the working space)</source>
+        <translation>Використати вбудований профіль (замість робочого простору)</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="46"/>
+        <source>Convert document&apos;s colors to the working space</source>
+        <translation>Перетворити кольори документа в робочий простір</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="47"/>
+        <source>Discard the embedded profile (don&apos;t color manage)</source>
+        <translation>Відкинути вбудований профіль (без керування кольором)</translation>
+    </message>
+    <message>
+        <location filename="../ui/profile_dialog.py" line="54"/>
+        <source>Photonux works in sRGB only.</source>
+        <translation>Photonux працює лише в sRGB.</translation>
     </message>
 </context>
 <context>

@@ -30,6 +30,7 @@ from photonux.ui.background import busy_cursor, run_in_background
 from photonux.ui.canvas_view import CanvasView
 from photonux.ui.jpeg_dialog import JpegDialog
 from photonux.ui.new_dialog import NewDocumentDialog, NewDocumentParams
+from photonux.ui.profile_dialog import ask_profile_mismatch
 from photonux.ui.save_options_dialog import ask_save_options
 from photonux.ui.print_dialog import (PrintDialog, clipping_warning, make_printer, render,
                                       placement as print_placement,
@@ -287,6 +288,12 @@ class FilesMixin:
 
     def ask_save_options(self, key: str) -> images.SaveOptions | None:
         return ask_save_options(key, self)
+
+    def ask_profile_mismatch(self, file: str, profile: str) -> str | None:
+        """Профіль файлу не sRGB. Як у CS5: питати лише, якщо так задано в налаштуваннях."""
+        if not app_preferences.stored().ask_profile_mismatch:
+            return images.PROFILE_CONVERT
+        return ask_profile_mismatch(file, profile, self)
 
     def close_document(self) -> None:
         if self.tabs.count():
