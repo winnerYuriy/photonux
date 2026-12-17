@@ -7,14 +7,16 @@
   прозорістю — фоновий колір);
 - «Фон» без виділення пересунути не можна (шар закріплено).
 
-Відхилення: шари мають розмір полотна, тож те, що виходить за край,
-обрізається (у CS5 воно зберігається за межами полотна).
+- те, що виходить за край полотна, не губиться: воно зберігається за
+  межами полотна й повертається, коли шар пересунути назад (core.outside).
+  У «Фону» пікселів за полотном немає.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.blend import composite_over
 from photonux.core.commands import Command, PatchCommand
@@ -55,22 +57,29 @@ def over_uint8(dst: np.ndarray, src: np.ndarray) -> None:
 class MoveCommand(Command):
     """Пересування: зміна пікселів шару і (з виділенням) нове місце виділення."""
 
-    def __init__(self, patch: PatchCommand, selection_before, selection_after) -> None:
+    def __init__(self, patch: PatchCommand, selection_before, selection_after,
+                 extra=()) -> None:
         self.name = patch.name
         self.patch = patch
         self.selection_before = selection_before
         self.selection_after = selection_after
+        # Додаткові зміни того самого кроку (пікселі за межами полотна)
+        self.extra = [command for command in extra if command is not None]
 
     def do(self, doc: Document) -> None:
         self.patch.do(doc)
+        for command in self.extra:
+            command.do(doc)
         doc.selection = self.selection_after
 
     def undo(self, doc: Document) -> None:
+        for command in reversed(self.extra):
+            command.undo(doc)
         self.patch.undo(doc)
         doc.selection = self.selection_before
 
     def memory_bytes(self) -> int:
-        return self.patch.memory_bytes()
+        return self.patch.memory_bytes() + sum(c.memory_bytes() for c in self.extra)
 
 
 def blocked_reason(doc: Document, index: int, selection) -> str | None:
@@ -107,7 +116,15 @@ class Mover:
         self.last_rect: Rect | None = None
         h, w = self.original.shape[:2]
         self.size = (w, h)
+        # Пікселі за межами полотна (у «Фону» й «замісника» маски їх немає)
+        self.keeps_outside = offcanvas.keeps_outside(self.layer)
+        self.outside_before = self.layer.outside
         if selection is None:
+            # Увесь шар разом із тим, що за полотном: при зсуві він повертається
+            if self.keeps_outside:
+                self.full, self.fx, self.fy = offcanvas.full(self.original, self.layer.outside)
+            else:
+                self.full, self.fx, self.fy = self.original, 0, 0
             return
         # Виділена частина «піднімається»: на її місці лишається дірка
         x0, y0, bw, bh = selection.bounds()
@@ -135,9 +152,7 @@ class Mover:
         if self.selection is None:
             pixels = self.layer.pixels
             pixels[...] = 0
-            xs, ys = _shift_slices(w, self.dx), _shift_slices(h, self.dy)
-            if xs is not None and ys is not None:
-                pixels[ys[1], xs[1]] = self.original[ys[0], xs[0]]
+            offcanvas.paste(pixels, self.full, self.fx + self.dx, self.fy + self.dy)
             self.layer.touch()
             return 0, 0, w, h
         changed = []
@@ -185,7 +200,32 @@ class Mover:
         patch = PatchCommand(name, self.index, x, y,
                              self.original[y:y + rh, x:x + rw].copy(),
                              self.layer.pixels[y:y + rh, x:x + rw].copy())
-        return MoveCommand(patch, self.selection, self.moved_selection())
+        return MoveCommand(patch, self.selection, self.moved_selection(),
+                           [self._finish_outside()])
+
+    def _finish_outside(self) -> offcanvas.OutsideCommand | None:
+        """Те, що після зсуву опинилося за полотном, — у layer.outside."""
+        if not self.keeps_outside:
+            return None
+        w, h = self.size
+        if self.selection is None:
+            _, after = offcanvas.split(self.full, self.fx + self.dx, self.fy + self.dy, w, h)
+        else:
+            x0, y0, bw, bh = self.bounds
+            rect = (x0 + self.dx, y0 + self.dy, bw, bh)
+            if rect[0] >= 0 and rect[1] >= 0 and rect[0] + bw <= w and rect[1] + bh <= h:
+                return None   # плаваюча частина не вийшла за край
+            arr, ax, ay = offcanvas.full(self.layer.pixels, self.layer.outside, 0, rect)
+            # Накладаємо плаваючу частину на весь шар, а полотно лишаємо як є
+            # (там вона вже лежить)
+            region = arr[rect[1] - ay:rect[1] - ay + bh, rect[0] - ax:rect[0] - ax + bw]
+            over_uint8(region, self.floating)
+            offcanvas.paste(arr, self.layer.pixels, -ax, -ay)
+            _, after = offcanvas.split(arr, ax, ay, w, h)
+        if after is None and self.outside_before is None:
+            return None
+        self.layer.outside = after
+        return offcanvas.OutsideCommand(self.index, self.outside_before, after)
 
     def cancel(self) -> None:
         self.layer.pixels[...] = self.original

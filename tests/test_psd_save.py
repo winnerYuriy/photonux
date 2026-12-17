@@ -205,11 +205,8 @@ def test_cancel_maximize_dialog_cancels_save(window, tmp_path, monkeypatch):
 
 
 def test_overwrite_opened_psd_with_notes_asks(window, tmp_path, monkeypatch):
-    from psd_tools.api.layers import PixelLayer
-    psd = PSDImage.new("RGBA", (8, 8))
-    # Частина шару поза полотном — є повідомлення
-    layer = PixelLayer.frompil(Image.new("RGBA", (4, 4), (0, 255, 0, 255)), psd, "a", 6, 6)
-    psd.append(layer)
+    # Не RGB — є повідомлення
+    psd = PSDImage.frompil(Image.new("L", (8, 8), 128))
     path = tmp_path / "із заливкою.psd"
     psd.save(path)
     from PySide6.QtWidgets import QMessageBox

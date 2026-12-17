@@ -15,6 +15,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageFilter
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.crop import crop_pixels
@@ -78,13 +79,16 @@ class _WholeDocumentCommand(Command):
         quick = getattr(doc, "quick_mask", None)
         self.before = ([layer.pixels for layer in doc.layers],
                        [layer.mask for layer in doc.layers], doc.width, doc.height,
-                       doc.resolution, doc.selection, None if quick is None else quick.mask)
+                       doc.resolution, doc.selection, None if quick is None else quick.mask,
+                       [(layer.outside, layer.mask_outside) for layer in doc.layers])
 
     def undo(self, doc: Document) -> None:
-        pixels, masks, _w, _h, resolution, selection, quick_mask = self.before
-        for layer, old, mask in zip(doc.layers, pixels, masks, strict=True):
+        pixels, masks, _w, _h, resolution, selection, quick_mask, outsides = self.before
+        for layer, old, mask, (outside, mask_outside) in zip(doc.layers, pixels, masks,
+                                                              outsides, strict=True):
             layer.pixels = old
             layer.mask = mask
+            layer.outside, layer.mask_outside = outside, mask_outside
             layer.touch_mask()
         quick = getattr(doc, "quick_mask", None)
         if quick is not None and quick_mask is not None:
@@ -100,6 +104,7 @@ class _WholeDocumentCommand(Command):
             return 0
         total = sum(p.nbytes for p in before[0])
         total += sum(m.nbytes for m in before[1] if m is not None)
+        total += sum(o.nbytes for pair in before[7] for o in pair if o is not None)
         return total
 
 
@@ -128,11 +133,27 @@ class ImageSizeCommand(_WholeDocumentCommand):
                 if layer.style is not None:
                     layer.style = layer.style.scaled(factor)
         if (w, h) != (doc.width, doc.height):
+            old_w, old_h = doc.width, doc.height
             for layer in doc.layers:
-                layer.pixels = (blank_pixels(layer, w, h) if not layer.has_pixels
-                                else resize_pixels(layer.pixels, w, h, self.method))
+                if not layer.has_pixels:
+                    layer.pixels = blank_pixels(layer, w, h)
+                elif layer.outside is None:
+                    layer.pixels = resize_pixels(layer.pixels, w, h, self.method)
+                else:
+                    # Пікселі за полотном перераховуються разом із ним
+                    arr, x, y = offcanvas.layer_full(layer)
+                    rect = _scaled_rect(x, y, arr, old_w, old_h, w, h)
+                    arr = resize_pixels(arr, rect[2], rect[3], self.method)
+                    layer.pixels, layer.outside = offcanvas.split(arr, rect[0], rect[1], w, h)
                 if layer.mask is not None:
-                    layer.mask = resize_gray(layer.mask, w, h, self.method)
+                    if layer.mask_outside is None:
+                        layer.mask = resize_gray(layer.mask, w, h, self.method)
+                    else:
+                        arr, x, y = offcanvas.mask_full(layer)
+                        rect = _scaled_rect(x, y, arr, old_w, old_h, w, h)
+                        arr = resize_gray(arr, rect[2], rect[3], self.method)
+                        layer.mask, layer.mask_outside = offcanvas.split(
+                            arr, rect[0], rect[1], w, h, layer.mask_default)
                 layer.touch_mask()
             quick = getattr(doc, "quick_mask", None)
             if quick is not None:
@@ -149,6 +170,18 @@ class ImageSizeCommand(_WholeDocumentCommand):
         super().undo(doc)
         for layer, style in zip(doc.layers, self.styles_before, strict=True):
             layer.style = style
+
+
+def _scaled_rect(x: int, y: int, arr: np.ndarray, old_w: int, old_h: int,
+                 w: int, h: int) -> tuple[int, int, int, int]:
+    """Де опиниться масив arr (кут у (x, y)) після зміни розміру полотна
+    old_w × old_h до w × h; ділянка полотна відповідає новому полотну точно."""
+    sx, sy = w / old_w, h / old_h
+    left, top = -x, -y                                   # поля навколо полотна
+    right, bottom = arr.shape[1] - old_w - left, arr.shape[0] - old_h - top
+    nl, nt = round(left * sx), round(top * sy)
+    nr, nb = round(right * sx), round(bottom * sy)
+    return -nl, -nt, nl + w + nr, nt + h + nb
 
 
 def anchor_offset(old: int, new: int, position: int) -> int:
@@ -181,10 +214,19 @@ class CanvasSizeCommand(_WholeDocumentCommand):
         x, y, w, h = self.rect(doc)
         for layer in doc.layers:
             fill = (*self.color, 255) if layer.is_background else (0, 0, 0, 0)
-            layer.pixels = (blank_pixels(layer, w, h) if not layer.has_pixels
-                            else crop_pixels(layer.pixels, x, y, w, h, fill))
+            if not layer.has_pixels:
+                layer.pixels = blank_pixels(layer, w, h)
+            elif not offcanvas.keeps_outside(layer):
+                layer.pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
+            else:
+                # Як у CS5: більше полотно показує те, що було за краєм,
+                # а менше — ховає обрізане за край (воно не губиться)
+                arr, ax, ay = offcanvas.layer_full(layer)
+                layer.pixels, layer.outside = offcanvas.split(arr, ax - x, ay - y, w, h)
             if layer.mask is not None:
-                layer.mask = crop_pixels(layer.mask, x, y, w, h, layer.mask_default)
+                arr, ax, ay = offcanvas.mask_full(layer)
+                layer.mask, layer.mask_outside = offcanvas.split(arr, ax - x, ay - y, w, h,
+                                                                 layer.mask_default)
             layer.touch_mask()
         quick = getattr(doc, "quick_mask", None)
         if quick is not None:

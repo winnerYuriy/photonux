@@ -13,6 +13,7 @@ import numpy as np
 
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core import groups as gr
+from photonux.core import outside as offcanvas
 from photonux.core.commands import Command
 from photonux.core.compositor import composite_list, doc_light
 from photonux.core.document import Document
@@ -238,6 +239,7 @@ class MergeDownCommand(Command):
         self.upper = doc.layers.pop(i)
         self.lower_pixels = lower.pixels
         self.lower_mask = (lower.mask, lower.mask_props(), lower.edit_mask)
+        self.lower_outside = (lower.outside, lower.mask_outside)
         # Нижній шар як є: 100%, «Звичайний»; його маска (як і маска верхнього)
         # застосовується, щоб результат виглядав так само
         base = Layer("", lower.pixels)
@@ -261,6 +263,8 @@ class MergeDownCommand(Command):
         upper_flat.style, upper_flat.fill_opacity = upper.style, upper.fill_opacity
         lower.pixels = composite_list([base, upper_flat], doc.width, doc.height,
                                       light=doc_light(doc))
+        lower.outside = offcanvas.merge_over(lower, upper, doc.width, doc.height)
+        lower.mask_outside = None
         lower.style, lower.fill_opacity = None, 1.0
         lower.mask = None
         lower.edit_mask = False
@@ -271,6 +275,7 @@ class MergeDownCommand(Command):
         i = doc.active
         lower = doc.layers[i]
         lower.pixels = self.lower_pixels
+        lower.outside, lower.mask_outside = self.lower_outside
         lower.style, lower.fill_opacity = self.lower_style
         lower.mask, props, lower.edit_mask = self.lower_mask
         for key, value in props.items():

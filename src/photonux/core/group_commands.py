@@ -616,6 +616,7 @@ class MergeClippingMaskCommand(StructureCommand):
         merged = base.copy()
         merged.pixels = composite_list(stack, doc.width, doc.height, light=doc_light(doc))
         merged.mask = None
+        merged.mask_outside = None
         merged.edit_mask = False
         merged.clipped = base.clipped
         merged.touch_mask()

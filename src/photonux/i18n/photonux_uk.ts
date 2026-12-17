@@ -1596,32 +1596,32 @@
 <context>
     <name>Commands</name>
     <message>
-        <location filename="../core/commands.py" line="45"/>
+        <location filename="../core/commands.py" line="46"/>
         <source>Rotate Canvas 90° CW</source>
         <translation>Поворот 90° за год. стрілкою</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="46"/>
+        <location filename="../core/commands.py" line="47"/>
         <source>Rotate Canvas 90° CCW</source>
         <translation>Поворот 90° проти год. стрілки</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="47"/>
+        <location filename="../core/commands.py" line="48"/>
         <source>Rotate Canvas 180°</source>
         <translation>Поворот 180°</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="83"/>
+        <location filename="../core/commands.py" line="88"/>
         <source>Flip Canvas Horizontal</source>
         <translation>Віддзеркалити по горизонталі</translation>
     </message>
     <message>
-        <location filename="../core/commands.py" line="84"/>
+        <location filename="../core/commands.py" line="89"/>
         <source>Flip Canvas Vertical</source>
         <translation>Віддзеркалити по вертикалі</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="33"/>
+        <location filename="../core/layer_commands.py" line="34"/>
         <source>New Layer</source>
         <translation>Новий шар</translation>
     </message>
@@ -1652,7 +1652,7 @@
     </message>
     <message>
         <location filename="../core/group_commands.py" line="359"/>
-        <location filename="../core/layer_commands.py" line="52"/>
+        <location filename="../core/layer_commands.py" line="53"/>
         <source>Duplicate Layer</source>
         <translation>Дублювати шар</translation>
     </message>
@@ -1713,7 +1713,7 @@
     </message>
     <message>
         <location filename="../core/clipboard.py" line="26"/>
-        <location filename="../core/layer_commands.py" line="75"/>
+        <location filename="../core/layer_commands.py" line="76"/>
         <source>Layer Via Copy</source>
         <translation>Шар через копіювання</translation>
     </message>
@@ -1729,73 +1729,73 @@
     </message>
     <message>
         <location filename="../core/group_commands.py" line="314"/>
-        <location filename="../core/layer_commands.py" line="81"/>
+        <location filename="../core/layer_commands.py" line="82"/>
         <source>Delete Layer</source>
         <translation>Видалити шар</translation>
     </message>
     <message>
         <location filename="../core/group_commands.py" line="243"/>
-        <location filename="../core/layer_commands.py" line="102"/>
+        <location filename="../core/layer_commands.py" line="103"/>
         <source>Layer Order</source>
         <translation>Порядок шарів</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="155"/>
+        <location filename="../core/layer_commands.py" line="156"/>
         <source>Show Layer</source>
         <translation>Показати шар</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="156"/>
+        <location filename="../core/layer_commands.py" line="157"/>
         <source>Hide Layer</source>
         <translation>Сховати шар</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="158"/>
+        <location filename="../core/layer_commands.py" line="159"/>
         <source>Opacity Change</source>
         <translation>Зміна непрозорості</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="160"/>
+        <location filename="../core/layer_commands.py" line="161"/>
         <source>Fill Opacity Change</source>
         <translation>Зміна непрозорості заливки</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="162"/>
+        <location filename="../core/layer_commands.py" line="163"/>
         <source>Blending Change</source>
         <translation>Зміна режиму</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="164"/>
+        <location filename="../core/layer_commands.py" line="165"/>
         <source>Rename Layer</source>
         <translation>Перейменувати шар</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="166"/>
+        <location filename="../core/layer_commands.py" line="167"/>
         <source>Layer Properties</source>
         <translation>Властивості шару</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="167"/>
+        <location filename="../core/layer_commands.py" line="168"/>
         <source>Layer Lock Change</source>
         <translation>Замок шару</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="196"/>
+        <location filename="../core/layer_commands.py" line="197"/>
         <source>Layer From Background</source>
         <translation>Шар із фону</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="220"/>
+        <location filename="../core/layer_commands.py" line="221"/>
         <source>Merge Down</source>
         <translation>Об&apos;єднати з нижнім</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="310"/>
+        <location filename="../core/layer_commands.py" line="315"/>
         <source>Merge Visible</source>
         <translation>Об&apos;єднати видимі</translation>
     </message>
     <message>
-        <location filename="../core/layer_commands.py" line="359"/>
+        <location filename="../core/layer_commands.py" line="364"/>
         <source>Flatten Image</source>
         <translation>Звести зображення</translation>
     </message>
@@ -1844,17 +1844,17 @@
         <translation>Переміщення виділення</translation>
     </message>
     <message>
-        <location filename="../core/crop.py" line="20"/>
+        <location filename="../core/crop.py" line="21"/>
         <source>Crop</source>
         <translation>Рамка</translation>
     </message>
     <message>
-        <location filename="../core/move.py" line="23"/>
+        <location filename="../core/move.py" line="25"/>
         <source>Move</source>
         <translation>Переміщення</translation>
     </message>
     <message>
-        <location filename="../core/transform.py" line="21"/>
+        <location filename="../core/transform.py" line="26"/>
         <source>Free Transform</source>
         <translation>Вільне трансформування</translation>
     </message>
@@ -1956,58 +1956,58 @@
         <translation>Чарівна паличка</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="33"/>
+        <location filename="../core/mask.py" line="34"/>
         <source>Add Layer Mask</source>
         <translation>Додати маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="34"/>
+        <location filename="../core/mask.py" line="35"/>
         <source>Load Selection</source>
         <translation>Завантажити виділення</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="211"/>
+        <location filename="../core/mask.py" line="214"/>
         <source>Delete Layer Mask</source>
         <translation>Видалити маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="242"/>
+        <location filename="../core/mask.py" line="247"/>
         <source>Apply Layer Mask</source>
         <translation>Застосувати маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="305"/>
+        <location filename="../core/mask.py" line="330"/>
         <source>Enable Layer Mask</source>
         <translation>Увімкнути маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="306"/>
+        <location filename="../core/mask.py" line="331"/>
         <source>Disable Layer Mask</source>
         <translation>Вимкнути маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="308"/>
+        <location filename="../core/mask.py" line="333"/>
         <source>Link Layer Mask</source>
         <translation>Зв&apos;язати маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="309"/>
+        <location filename="../core/mask.py" line="334"/>
         <source>Unlink Layer Mask</source>
         <translation>Розв&apos;язати маску шару</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="311"/>
+        <location filename="../core/mask.py" line="336"/>
         <source>Mask Density</source>
         <translation>Щільність маски</translation>
     </message>
     <message>
-        <location filename="../core/mask.py" line="312"/>
+        <location filename="../core/mask.py" line="337"/>
         <source>Mask Feather</source>
         <translation>Розтушовка маски</translation>
     </message>
     <message>
         <location filename="../core/adjust.py" line="498"/>
-        <location filename="../core/mask.py" line="332"/>
+        <location filename="../core/mask.py" line="357"/>
         <source>Invert</source>
         <translation>Інвертувати</translation>
     </message>
@@ -2062,12 +2062,12 @@
         <translation>Відтінок/насиченість</translation>
     </message>
     <message>
-        <location filename="../core/resize.py" line="25"/>
+        <location filename="../core/resize.py" line="26"/>
         <source>Image Size</source>
         <translation>Розмір зображення</translation>
     </message>
     <message>
-        <location filename="../core/resize.py" line="26"/>
+        <location filename="../core/resize.py" line="27"/>
         <source>Canvas Size</source>
         <translation>Розмір полотна</translation>
     </message>
@@ -4417,57 +4417,57 @@ Photonux працюватиме далі, але безпечніше зараз
 <context>
     <name>Layers</name>
     <message>
-        <location filename="../core/layer.py" line="13"/>
+        <location filename="../core/layer.py" line="14"/>
         <source>Background</source>
         <translation>Фон</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="14"/>
+        <location filename="../core/layer.py" line="15"/>
         <source>Layer %1</source>
         <translation>Шар %1</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="15"/>
+        <location filename="../core/layer.py" line="16"/>
         <source>%1 copy</source>
         <translation>%1 копія</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="243"/>
+        <location filename="../core/layer.py" line="254"/>
         <source>None</source>
         <translation>Немає</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="244"/>
+        <location filename="../core/layer.py" line="255"/>
         <source>Red</source>
         <translation>Червоний</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="245"/>
+        <location filename="../core/layer.py" line="256"/>
         <source>Orange</source>
         <translation>Помаранчевий</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="246"/>
+        <location filename="../core/layer.py" line="257"/>
         <source>Yellow</source>
         <translation>Жовтий</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="247"/>
+        <location filename="../core/layer.py" line="258"/>
         <source>Green</source>
         <translation>Зелений</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="248"/>
+        <location filename="../core/layer.py" line="259"/>
         <source>Blue</source>
         <translation>Синій</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="249"/>
+        <location filename="../core/layer.py" line="260"/>
         <source>Violet</source>
         <translation>Фіолетовий</translation>
     </message>
     <message>
-        <location filename="../core/layer.py" line="250"/>
+        <location filename="../core/layer.py" line="261"/>
         <source>Gray</source>
         <translation>Сірий</translation>
     </message>
@@ -7063,42 +7063,42 @@ Save anyway?</source>
 <context>
     <name>PsdImport</name>
     <message>
-        <location filename="../io/psd.py" line="50"/>
+        <location filename="../io/psd.py" line="51"/>
         <source>Text layers were rasterized.</source>
         <translation>Текстові шари растровано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="51"/>
+        <location filename="../io/psd.py" line="52"/>
         <source>Smart objects were rasterized.</source>
         <translation>Смарт-об&apos;єкти растровано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="52"/>
+        <location filename="../io/psd.py" line="53"/>
         <source>Shape and fill layers were rasterized.</source>
         <translation>Шари фігур і шари-заливки растровано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="53"/>
+        <location filename="../io/psd.py" line="54"/>
         <source>Adjustment layers that Photonux does not support yet were skipped.</source>
         <translation>Коригувальні шари, яких Photonux ще не підтримує, пропущено.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="55"/>
+        <location filename="../io/psd.py" line="56"/>
         <source>Pattern layer effects are not shown yet (they are kept in the file).</source>
         <translation>Ефекти шару з візерунками поки не показуються (у файлі вони зберігаються).</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="57"/>
+        <location filename="../io/psd.py" line="58"/>
         <source>Noise gradients are drawn by Photonux&apos;s own generator and may look different.</source>
         <translation>Шумові градієнти малює власний генератор Photonux, тож вони можуть виглядати інакше.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="60"/>
+        <location filename="../io/psd.py" line="61"/>
         <source>Vector masks are not shown.</source>
         <translation>Векторні маски не показано.</translation>
     </message>
     <message>
-        <location filename="../io/psd.py" line="61"/>
+        <location filename="../io/psd.py" line="62"/>
         <source>Clipping masks are not applied.</source>
         <translation>Обтравлювальні маски не застосовано.</translation>
     </message>
@@ -7108,15 +7108,10 @@ Save anyway?</source>
         <translation>Шари, набагато більші за полотно, залишено порожніми.</translation>
     </message>
     <message>
-        <location filename="../io/pnx.py" line="63"/>
-        <location filename="../io/psd.py" line="62"/>
+        <location filename="../io/pnx.py" line="70"/>
+        <location filename="../io/psd.py" line="63"/>
         <source>Some blend modes are not supported yet and are shown as Normal.</source>
         <translation>Деякі режими накладання поки не підтримуються, тож показуються як «Звичайний».</translation>
-    </message>
-    <message>
-        <location filename="../io/psd.py" line="64"/>
-        <source>Pixels outside the canvas were cropped.</source>
-        <translation>Пікселі за межами полотна обрізано.</translation>
     </message>
     <message>
         <location filename="../io/psd.py" line="65"/>
@@ -7198,27 +7193,27 @@ Save anyway?</source>
 <context>
     <name>Resize</name>
     <message>
-        <location filename="../core/resize.py" line="35"/>
+        <location filename="../core/resize.py" line="36"/>
         <source>Nearest Neighbor (preserve hard edges)</source>
         <translation>За сусідніми пікселями (чіткі краї)</translation>
     </message>
     <message>
-        <location filename="../core/resize.py" line="36"/>
+        <location filename="../core/resize.py" line="37"/>
         <source>Bilinear</source>
         <translation>Білінійна</translation>
     </message>
     <message>
-        <location filename="../core/resize.py" line="37"/>
+        <location filename="../core/resize.py" line="38"/>
         <source>Bicubic (best for smooth gradients)</source>
         <translation>Бікубічна (для плавних градієнтів)</translation>
     </message>
     <message>
-        <location filename="../core/resize.py" line="38"/>
+        <location filename="../core/resize.py" line="39"/>
         <source>Bicubic Smoother (best for enlargement)</source>
         <translation>Бікубічна, плавніша (для збільшення)</translation>
     </message>
     <message>
-        <location filename="../core/resize.py" line="39"/>
+        <location filename="../core/resize.py" line="40"/>
         <source>Bicubic Sharper (best for reduction)</source>
         <translation>Бікубічна, чіткіша (для зменшення)</translation>
     </message>

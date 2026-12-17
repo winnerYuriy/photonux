@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.document import Document
@@ -65,20 +66,27 @@ class CropCommand(Command):
 
     def do(self, doc: Document) -> None:
         self.before = ([layer.pixels for layer in doc.layers], doc.width, doc.height,
-                       doc.resolution, doc.selection, [layer.mask for layer in doc.layers])
+                       doc.resolution, doc.selection, [layer.mask for layer in doc.layers],
+                       [(layer.outside, layer.mask_outside) for layer in doc.layers])
         x, y, w, h = self.rect
         for layer in doc.layers:
             fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
+            # Як у CS5 з «Видалити»: рамка бере й пікселі з-за краю, якщо вони
+            # потрапили в неї, а решта того, що за полотном, зникає
+            outside, layer.outside = layer.outside, None
+            mask_outside, layer.mask_outside = layer.mask_outside, None
             if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
                 layer.pixels = blank_pixels(layer, *(self.size or (w, h)))
             else:
-                pixels = crop_pixels(layer.pixels, x, y, w, h, fill)
+                arr, ax, ay = offcanvas.full(layer.pixels, outside)
+                pixels = crop_pixels(arr, x - ax, y - ay, w, h, fill)
                 if self.size is not None:
                     pixels = resample(pixels, *self.size)
                 layer.pixels = pixels
             if layer.mask is not None:
                 # Маска обрізається разом із шаром; нове місце — її значення за межами
-                mask = crop_pixels(layer.mask, x, y, w, h, layer.mask_default)
+                arr, ax, ay = offcanvas.full(layer.mask, mask_outside, layer.mask_default)
+                mask = crop_pixels(arr, x - ax, y - ay, w, h, layer.mask_default)
                 if self.size is not None:
                     mask = resample_mask(mask, *self.size)
                 layer.mask = mask
@@ -89,10 +97,12 @@ class CropCommand(Command):
         doc.selection = None
 
     def undo(self, doc: Document) -> None:
-        pixels, w, h, resolution, selection, masks = self.before
-        for layer, old, mask in zip(doc.layers, pixels, masks, strict=True):
+        pixels, w, h, resolution, selection, masks, outsides = self.before
+        for layer, old, mask, (outside, mask_outside) in zip(doc.layers, pixels, masks,
+                                                              outsides, strict=True):
             layer.pixels = old
             layer.mask = mask
+            layer.outside, layer.mask_outside = outside, mask_outside
             layer.touch_mask()
         doc.sync_size()
         doc.resolution = resolution

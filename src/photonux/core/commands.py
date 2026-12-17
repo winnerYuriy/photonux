@@ -13,6 +13,7 @@ from typing import ClassVar
 import numpy as np
 from PySide6.QtCore import QCoreApplication
 
+from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.document import Document
 from photonux.core.layer import blank_pixels
@@ -57,7 +58,11 @@ class RotateCommand(Command):
     def _rotate(doc: Document, degrees: int) -> None:
         # np.rot90 з k=-1 повертає за годинниковою стрілкою
         k = {90: -1, -90: 1, 180: 2}[degrees]
+        width, height = doc.width, doc.height
         for layer in doc.layers:
+            # Пікселі за полотном повертаються разом із ним
+            layer.outside = offcanvas.rotate(layer.outside, k, width, height)
+            layer.mask_outside = offcanvas.rotate(layer.mask_outside, k, width, height)
             if not layer.has_pixels:   # коригувальний шар чи група: лише новий розмір, без пам'яті
                 h, w = layer.pixels.shape[:2]
                 layer.pixels = blank_pixels(layer, *((h, w) if k % 2 else (w, h)))
@@ -86,6 +91,9 @@ class FlipCommand(Command):
     def do(self, doc: Document) -> None:
         axis = 1 if self.horizontal else 0
         for layer in doc.layers:
+            layer.outside = offcanvas.flip(layer.outside, self.horizontal, doc.width, doc.height)
+            layer.mask_outside = offcanvas.flip(layer.mask_outside, self.horizontal,
+                                                doc.width, doc.height)
             if layer.has_pixels:
                 layer.pixels = np.ascontiguousarray(np.flip(layer.pixels, axis))
             if layer.mask is not None:

@@ -8,6 +8,7 @@ import numpy as np
 from PySide6.QtCore import QCoreApplication
 
 from photonux.core.i18n import QT_TRANSLATE_NOOP
+from photonux.core.outside import Outside
 
 # Назви шарів (контекст перекладу "Layers")
 BACKGROUND_NAME = QT_TRANSLATE_NOOP("Layers", "Background")
@@ -101,6 +102,10 @@ class Layer:
     clipped  — шар обтравлено до шару нижче (обтравлювальна маска, Alt+Ctrl+G);
     color    — колір рядка в палітрі («Властивості шару» → «Колір»), ключ із COLORS.
 
+    Пікселі за межами полотна (як у CS5, див. core.outside):
+    outside      — те, що вийшло за край полотна (Outside) або None;
+    mask_outside — те саме для маски.
+
     Стилі шару (етап 11):
     fill_opacity — «Заливка» (0..1): непрозорість вмісту без ефектів;
     style        — core.layer_style.LayerStyle (ефекти й «Параметри накладання») або None.
@@ -132,6 +137,9 @@ class Layer:
     style: object = field(default=None, compare=False, repr=False)
     # Шар-заливка (етап 12а): core.fill_layer.FillContent; None — звичайний шар
     fill: object = field(default=None, compare=False, repr=False)
+    # Пікселі шару й маски за межами полотна (core.outside.Outside) або None
+    outside: Outside | None = field(default=None, compare=False, repr=False)
+    mask_outside: Outside | None = field(default=None, compare=False, repr=False)
     # Лічильник змін пікселів «на місці» (для кешу зведення); не зберігається у файл
     revision: int = field(default=0, compare=False)
     # Лічильник змін маски «на місці» (для кешу розтушованої маски)
@@ -210,6 +218,9 @@ class Layer:
                       self.lock_all)
         if self.mask is not None:
             layer.mask = self.mask.copy()
+            layer.mask_outside = self.mask_outside
+        # Outside не змінюється на місці, тож копія може ділити його з оригіналом
+        layer.outside = self.outside if self.has_pixels else None
         for key, value in self.mask_props().items():
             setattr(layer, key, value)
         layer.edit_mask = self.edit_mask
