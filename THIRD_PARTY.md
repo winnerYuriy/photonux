@@ -119,3 +119,5 @@ SOFTWARE.
 
 Іконки інструментів — [Tabler Icons](https://tabler.io/icons), ліцензія MIT
 (текст ліцензії — `src/photonux/resources/icons/TABLER-LICENSE.txt`).
+Виняток — `move.svg` (інструмент «Переміщення»): цю іконку надав автор Photonux,
+вона не з Tabler Icons.
