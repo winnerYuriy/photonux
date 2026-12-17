@@ -24,7 +24,7 @@ from photonux.core import layer_commands as lc
 from photonux.core import mask as mk
 from photonux.core import style_commands as sc
 from photonux.core.fade import can_fade
-from photonux.core.layer_style import EFFECT_KEYS, NEEDS_STAGE_12
+from photonux.core.layer_style import EFFECT_KEYS
 
 # Завжди активні: «Створити», «Відкрити», «Вихід», «Про Photonux», «Налаштування»
 ALWAYS = ("new_document", "open_document", "close", "show_about",
@@ -55,7 +55,7 @@ DOCUMENT = (
     "new_adjustment_layer:brightness_contrast", "new_adjustment_layer:levels",
     "new_adjustment_layer:curves", "new_adjustment_layer:hue_saturation",
     "new_adjustment_layer:invert", "new_adjustment_layer:gradient_map",
-    "new_fill_layer:solid", "new_fill_layer:gradient",
+    "new_fill_layer:solid", "new_fill_layer:gradient", "new_fill_layer:pattern",
     "zoom_in", "zoom_out", "fit_on_screen", "actual_pixels",
     # «Перегляд»: лінійки, сітка, напрямні, прив'язка
     "toggle_rulers", "toggle_grid", "toggle_guides", "toggle_snap", "toggle_lock_guides",
@@ -126,6 +126,9 @@ def action_states(state: EditorState) -> dict[str, bool]:
         "fade": can_fade(hist),
         # «Фон» закріплений: без виділення трансформувати нічого (у CS5 пункт сірий)
         "free_transform": not (layer.is_background and not has_sel),
+        # «Визначити візерунок…»: усе зображення або прямокутне виділення без
+        # розтушовки (як у CS5)
+        "define_pattern": define_pattern_allowed(doc),
     })
     result.update(_layer_states(doc))
     result.update(_style_states(doc, state.style_clipboard))
@@ -183,16 +186,14 @@ _STYLE = (*(f"layer_style:{page}" for page in STYLE_PAGES), "copy_layer_style",
 
 def _style_states(doc, clipboard: bool) -> dict[str, bool]:
     """«Шар → Стиль шару», як у CS5: вікно — для одного шару, що може мати стиль
-    (не «Фон» і не коригувальний шар); «Накладання градієнта» й «Візерунка» сірі
-    до етапу 12."""
+    (не «Фон» і не коригувальний шар)."""
     if doc is None:
         return {name: False for name in _STYLE}
     selected = doc.selected_indices()
     layer = doc.layers[doc.active]
     single = len(selected) == 1 and sc.can_have_style(layer)
     styled = [i for i in selected if doc.layers[i].style is not None]
-    states = {f"layer_style:{page}": single and page not in NEEDS_STAGE_12
-              for page in STYLE_PAGES}
+    states = {f"layer_style:{page}": single for page in STYLE_PAGES}
     states.update({
         "copy_layer_style": len(selected) == 1 and layer.style is not None,
         "paste_layer_style": clipboard and any(sc.can_have_style(doc.layers[i])
@@ -227,7 +228,20 @@ _LAYER = ("delete_layer", "layer_from_background", "merge_down", "merge_visible"
 # Інші пункти, що залежать від стану документа
 _OTHER = ("save_document", "toggle_undo", "step_backward", "step_forward", "paste",
           "paste_in_place", "reselect", "free_transform", "last_filter_again", "fade",
-          "clear_guides")
+          "clear_guides", "define_pattern")
+
+
+def define_pattern_allowed(doc) -> bool:
+    """Виділення відсутнє або це суцільний прямокутник (без розтушовки й згладжування)."""
+    from photonux.core.pattern import MAX_SIDE
+
+    sel = doc.selection
+    if sel is None:
+        return doc.width <= MAX_SIDE and doc.height <= MAX_SIDE
+    x, y, w, h = sel.bounds()
+    if w < 1 or h < 1 or w > MAX_SIDE or h > MAX_SIDE:
+        return False
+    return bool((sel.crop(x, y, x + w, y + h) >= 1.0).all())
 
 
 def undo_label(history) -> tuple[str, str]:

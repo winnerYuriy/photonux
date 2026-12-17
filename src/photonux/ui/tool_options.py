@@ -476,6 +476,66 @@ class CloneOptions(ToolOptions):
         _set_combo(self.sample, self.settings.clone_sample)
 
 
+class PatternStampOptions(ToolOptions):
+    """«Візерунковий штамп», як у CS5: пензель, режим, непрозорість, натиск,
+    аерограф, візерунок, «Вирівн.», «Імпресіоніст»."""
+
+    brush_panel_requested = Signal()
+
+    def build(self) -> None:
+        from photonux.ui.pattern_widgets import PatternPicker
+
+        s = self.settings
+        brush = s.pattern_stamp
+        self._label(self.tr("Brush:"))
+        self.picker = BrushPicker(self)
+        self.picker.bind(brush)
+        self.row.addWidget(self.picker)
+        self.brush_button = QToolButton(self)
+        self.brush_button.setIcon(icon("brush_panel"))
+        self.brush_button.setAutoRaise(True)
+        self.brush_button.setToolTip(self.tr("Toggle the Brush panel"))
+        self.brush_button.clicked.connect(self.brush_panel_requested.emit)
+        self.row.addWidget(self.brush_button)
+        self._label(self.tr("Mode:"))
+        self.mode = blend_combo(self)
+        self.mode.activated.connect(lambda i: setattr(brush, "mode", self.mode.itemData(i)))
+        self.row.addWidget(self.mode)
+        self.opacity = SliderPopupField(self.tr("Opacity:"), 1, 100, "%", self)
+        self.opacity.value_changed.connect(lambda v: setattr(brush, "opacity", v / 100))
+        self.row.addWidget(self.opacity)
+        self.flow = SliderPopupField(self.tr("Flow:"), 1, 100, "%", self)
+        self.flow.value_changed.connect(lambda v: setattr(brush, "flow", v / 100))
+        self.row.addWidget(self.flow)
+        self.airbrush = airbrush_button(self, brush)
+        self.row.addWidget(self.airbrush)
+        self.pattern = PatternPicker(None, self, size=24)
+        self.pattern.setObjectName("stamp_pattern")
+        self.pattern.changed.connect(
+            lambda: setattr(s, "pattern_stamp_pattern", self.pattern.pattern()))
+        self.row.addWidget(self.pattern)
+        self.aligned = QCheckBox(self.tr("Aligned"), self)
+        self.aligned.toggled.connect(lambda on: setattr(s, "pattern_stamp_aligned", on))
+        self.row.addWidget(self.aligned)
+        self.impressionist = QCheckBox(self.tr("Impressionist"), self)
+        self.impressionist.toggled.connect(
+            lambda on: setattr(s, "pattern_stamp_impressionist", on))
+        self.row.addWidget(self.impressionist)
+
+    def refresh(self) -> None:
+        s = self.settings
+        brush = s.pattern_stamp
+        self.picker.refresh()
+        _set_combo(self.mode, brush.mode)
+        self.opacity.set_value(round(brush.opacity * 100))
+        self.flow.set_value(round(brush.flow * 100))
+        _set_check(self.airbrush, brush.airbrush)
+        if s.pattern_stamp_pattern is not None:
+            self.pattern.set_pattern(s.pattern_stamp_pattern)
+        _set_check(self.aligned, s.pattern_stamp_aligned)
+        _set_check(self.impressionist, s.pattern_stamp_impressionist)
+
+
 def heal_mode_combo(parent: QWidget) -> QComboBox:
     """Режими відновлювальних пензлів, як у CS5 (коротший список, є «Заміна»)."""
     names = dict(BLEND_MODES)
@@ -556,10 +616,17 @@ class HealingOptions(ToolOptions):
         group = QButtonGroup(self)
         self.sampled = QRadioButton(self.tr("Sampled"), self)
         self.pattern = QRadioButton(self.tr("Pattern"), self)
-        self.pattern.setEnabled(False)   # візерунків у Photonux ще немає
+        self.sampled.toggled.connect(lambda on: on and self._source("sampled"))
+        self.pattern.toggled.connect(lambda on: on and self._source("pattern"))
         for button in (self.sampled, self.pattern):
             group.addButton(button)
             self.row.addWidget(button)
+        from photonux.ui.pattern_widgets import PatternPicker
+        self.pattern_picker = PatternPicker(None, self, size=24)
+        self.pattern_picker.setObjectName("healing_pattern")
+        self.pattern_picker.changed.connect(
+            lambda: setattr(s, "healing_pattern", self.pattern_picker.pattern()))
+        self.row.addWidget(self.pattern_picker)
         self.aligned = QCheckBox(self.tr("Aligned"), self)
         self.aligned.toggled.connect(lambda on: setattr(s, "healing_aligned", on))
         self.row.addWidget(self.aligned)
@@ -576,16 +643,25 @@ class HealingOptions(ToolOptions):
         s = self.settings
         self.picker.refresh()
         _set_combo(self.mode, s.healing_brush.mode)
-        _set_check(self.sampled, True)
+        _set_check(self.pattern if s.healing_source == "pattern" else self.sampled, True)
+        self.pattern_picker.setEnabled(s.healing_source == "pattern")
+        if s.healing_pattern is not None:
+            self.pattern_picker.set_pattern(s.healing_pattern)
         _set_check(self.aligned, s.healing_aligned)
         _set_combo(self.sample, s.healing_sample)
+
+    def _source(self, kind: str) -> None:
+        """«Джерело»: «Зразок» чи «Візерунок» (вибір візерунка — лише для нього)."""
+        self.settings.healing_source = kind
+        self.pattern_picker.setEnabled(kind == "pattern")
 
 
 class PatchOptions(ToolOptions):
     """Латка, як у CS5: спосіб поєднання виділення, «Латка: Джерело / Призначення»,
-    «Прозора», «Використати візерунок»."""
+    «Прозора», «Використати візерунок» з вибором візерунка."""
 
     OPS = ("new", "add", "subtract", "intersect")
+    use_pattern_requested = Signal()
 
     def build(self) -> None:
         from PySide6.QtWidgets import QButtonGroup, QPushButton, QRadioButton
@@ -619,15 +695,24 @@ class PatchOptions(ToolOptions):
         self.transparent = QCheckBox(self.tr("Transparent"), self)
         self.transparent.toggled.connect(lambda on: setattr(s, "patch_transparent", on))
         self.row.addWidget(self.transparent)
-        pattern = QPushButton(self.tr("Use Pattern"), self)
-        pattern.setEnabled(False)   # візерунків у Photonux ще немає
-        self.row.addWidget(pattern)
+        self.use_pattern = QPushButton(self.tr("Use Pattern"), self)
+        self.use_pattern.setObjectName("use_pattern")
+        self.use_pattern.clicked.connect(self.use_pattern_requested.emit)
+        self.row.addWidget(self.use_pattern)
+        from photonux.ui.pattern_widgets import PatternPicker
+        self.pattern_picker = PatternPicker(None, self, size=24)
+        self.pattern_picker.setObjectName("patch_pattern")
+        self.pattern_picker.changed.connect(
+            lambda: setattr(s, "patch_pattern", self.pattern_picker.pattern()))
+        self.row.addWidget(self.pattern_picker)
 
     def refresh(self) -> None:
         s = self.settings
         self.op_buttons[s.selection_op].setChecked(True)
         _set_check(self.modes[s.patch_mode], True)
         _set_check(self.transparent, s.patch_transparent)
+        if s.patch_pattern is not None:
+            self.pattern_picker.set_pattern(s.patch_pattern)
 
 
 class RedEyeOptions(ToolOptions):
@@ -701,8 +786,13 @@ class FillOptions(ToolOptions):
         self.source = QComboBox(self)
         self.source.addItem(self.tr("Foreground"), "foreground")
         self.source.addItem(self.tr("Pattern"), "pattern")
-        self.source.model().item(1).setEnabled(False)  # візерунки — пізніше
+        self.source.activated.connect(self._source_chosen)
         self.row.addWidget(self.source)
+        from photonux.ui.pattern_widgets import PatternPicker
+        self.pattern = PatternPicker(None, self, size=24)
+        self.pattern.setObjectName("bucket_pattern")
+        self.pattern.changed.connect(lambda: setattr(fill, "pattern", self.pattern.pattern()))
+        self.row.addWidget(self.pattern)
         self._label(self.tr("Mode:"))
         self.mode = blend_combo(self)
         self.mode.activated.connect(lambda i: setattr(fill, "mode", self.mode.itemData(i)))
@@ -725,8 +815,16 @@ class FillOptions(ToolOptions):
         for check in (self.anti_alias, self.contiguous, self.all_layers):
             self.row.addWidget(check)
 
+    def _source_chosen(self, index: int) -> None:
+        self.settings.fill.source = self.source.itemData(index)
+        self.pattern.setEnabled(self.settings.fill.source == "pattern")
+
     def refresh(self) -> None:
         fill = self.settings.fill
+        _set_combo(self.source, fill.source)
+        self.pattern.setEnabled(fill.source == "pattern")
+        if fill.pattern is not None:
+            self.pattern.set_pattern(fill.pattern)
         _set_combo(self.mode, fill.mode)
         self.opacity.set_value(round(fill.opacity * 100))
         self.tolerance.blockSignals(True)
@@ -1217,6 +1315,7 @@ OPTIONS_CLASSES = {
     "brush": BrushOptions,
     "pencil": BrushOptions,
     "clone_stamp": CloneOptions,
+    "pattern_stamp": PatternStampOptions,
     "spot_healing": SpotHealingOptions,
     "healing_brush": HealingOptions,
     "patch": PatchOptions,

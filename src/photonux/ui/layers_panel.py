@@ -647,11 +647,7 @@ class LayersPanel(QWidget):
                            ("pattern", FILL_PATTERN)):
             action = menu.addAction(QCoreApplication.translate("LayersPanel", title))
             action.setObjectName(f"new_fill_{key}")
-            if key == "pattern":   # візерунки — етап 12б
-                action.setEnabled(False)
-            else:
-                action.triggered.connect(
-                    lambda _=False, k=key: self.fill_requested.emit(k))
+            action.triggered.connect(lambda _=False, k=key: self.fill_requested.emit(k))
         menu.addSeparator()
         for entry in ALL_KINDS:
             if entry is None:
@@ -670,18 +666,13 @@ class LayersPanel(QWidget):
 
     def _style_menu(self) -> QMenu:
         """Меню кнопки fx: «Параметри накладання…» і ефекти, як у CS5."""
-        from photonux.core.layer_style import NEEDS_STAGE_12
-
         menu = QMenu(self)
         pages = [("blending", QCoreApplication.translate("LayersPanel", "Blending Options..."))]
         pages += [(key, effect_name(key) + "...") for key in EFFECT_KEYS]
         for i, (key, text) in enumerate(pages):
             action = menu.addAction(text)
             action.setObjectName(f"style_page_{key}")
-            if key in NEEDS_STAGE_12:
-                action.setEnabled(False)   # градієнти й візерунки — етап 12
-            else:
-                action.triggered.connect(lambda _=False, k=key: self._style_page(k))
+            action.triggered.connect(lambda _=False, k=key: self._style_page(k))
             if i == 0:
                 menu.addSeparator()
         return menu

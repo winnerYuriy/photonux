@@ -30,9 +30,10 @@ from photonux.core.adjust import Curves
 from photonux.core.compositor import composite_list
 from photonux.core.layer import Layer
 from photonux.core.layer_style import (
-    EFFECTS, LIMITS, NEEDS_STAGE_12, LayerStyle, effect_name,
+    EFFECTS, LIMITS, LayerStyle, effect_name,
 )
 from photonux.ui import app_preferences
+from photonux.ui.icons import icon
 from photonux.ui.curves_widget import CurveGraph
 from photonux.ui.tool_options import blend_combo
 
@@ -492,11 +493,11 @@ class LayerStyleDialog(QDialog):
         self._update_swatch()
         self._drag = None
         if canvas is not None:
-            # Перетягування по зображенню зсуває «Накладання градієнта», як у CS5
+            # Перетягування по зображенню зсуває «Накладання градієнта» і візерунки
+            # (накладання, текстура, обведення), як у CS5
             from photonux.ui.fill_layer_dialog import ImageDrag
-            overlay = self.style.effects["gradient_overlay"].params
-            self._drag = ImageDrag(self, canvas, lambda: overlay["offset"],
-                                   self._drag_overlay)
+            self._drag = ImageDrag(self, canvas, self._drag_get, self._drag_put,
+                                   pixels=lambda: self._pattern_slot() is not None)
 
     # --- список ліворуч --------------------------------------------------------------
 
@@ -511,7 +512,7 @@ class LayerStyleDialog(QDialog):
                 self._add_item(CONTOUR_PAGE, "    " + self.tr("Contour"), checkable=True,
                                page=self._bevel_contour_page())
                 self._add_item(TEXTURE_PAGE, "    " + self.tr("Texture"), checkable=True,
-                               page=self._disabled_page(self.tr("Texture")))
+                               page=self._bevel_texture_page())
 
     def _add_item(self, key: str, text: str, checkable: bool, page: QWidget) -> None:
         item = QListWidgetItem(text, self.list)
@@ -520,10 +521,6 @@ class LayerStyleDialog(QDialog):
         if checkable:
             flags |= Qt.ItemFlag.ItemIsUserCheckable
             item.setCheckState(Qt.CheckState.Unchecked)
-        if key in NEEDS_STAGE_12 or key == TEXTURE_PAGE:
-            flags &= ~Qt.ItemFlag.ItemIsUserCheckable
-            item.setForeground(QColor("#808080"))
-            item.setToolTip(self.tr("Needs gradients and patterns (coming in a later stage)"))
         item.setFlags(flags)
         self._items[key] = item
         self._page_of[key] = self.pages.addWidget(page)
@@ -538,7 +535,8 @@ class LayerStyleDialog(QDialog):
                 on = self.style.effects["bevel"].params.get("contour_enabled", False)
                 item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
             elif key == TEXTURE_PAGE:
-                item.setCheckState(Qt.CheckState.Unchecked)
+                on = self.style.effects["bevel"].params.get("texture_enabled", False)
+                item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         custom = not self.style.blending_is_default() or self.props["fill_opacity"] < 1 \
             or self.props["opacity"] < 1 or self.props["blend_mode"] not in ("normal",
                                                                              "pass_through")
@@ -556,15 +554,16 @@ class LayerStyleDialog(QDialog):
             return
         key = self.list.item(row).data(Qt.ItemDataRole.UserRole)
         self.pages.setCurrentIndex(self._page_of[key])
-        if key in self.style.effects and key not in NEEDS_STAGE_12:
+        if key in self.style.effects:
             effect = self.style.effects[key]
             if not (effect.enabled and effect.present):
                 effect.enabled = effect.present = True
                 self._changed()
-        elif key == CONTOUR_PAGE:
+        elif key in (CONTOUR_PAGE, TEXTURE_PAGE):
             params = self.style.effects["bevel"].params
-            if not params.get("contour_enabled"):
-                params["contour_enabled"] = True
+            flag = "contour_enabled" if key == CONTOUR_PAGE else "texture_enabled"
+            if not params.get(flag):
+                params[flag] = True
                 effect = self.style.effects["bevel"]
                 effect.enabled = effect.present = True
                 self._changed()
@@ -575,8 +574,9 @@ class LayerStyleDialog(QDialog):
         if key in self.style.effects:
             effect = self.style.effects[key]
             effect.enabled = effect.present = on
-        elif key == CONTOUR_PAGE:
-            self.style.effects["bevel"].params["contour_enabled"] = on
+        elif key in (CONTOUR_PAGE, TEXTURE_PAGE):
+            flag = "contour_enabled" if key == CONTOUR_PAGE else "texture_enabled"
+            self.style.effects["bevel"].params[flag] = on
             if on:
                 bevel = self.style.effects["bevel"]
                 bevel.enabled = bevel.present = True
@@ -617,15 +617,44 @@ class LayerStyleDialog(QDialog):
             self._drag = None
         super().done(code)
 
-    def _drag_overlay(self, offset) -> None:
-        """Зсув «Накладання градієнта» перетягуванням (лише коли відкрита його сторінка)."""
-        key = self.list.currentItem().data(Qt.ItemDataRole.UserRole) \
-            if self.list.currentItem() is not None else None
-        if key != "gradient_overlay":
+    def _current_key(self):
+        item = self.list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+
+    def _pattern_slot(self):
+        """(параметри, ключ зсуву) візерунка на відкритій сторінці або None."""
+        key = self._current_key()
+        if key == "pattern_overlay":
+            return self.style.effects["pattern_overlay"].params, "offset"
+        if key == TEXTURE_PAGE:
+            return self.style.effects["bevel"].params, "texture_offset"
+        p = self.style.effects["stroke"].params
+        if key == "stroke" and p.get("fill_type") == "pattern":
+            return p, "pattern_offset"
+        return None
+
+    def _drag_get(self):
+        slot = self._pattern_slot()
+        if slot is not None:
+            return tuple(slot[0][slot[1]])
+        if self._current_key() == "gradient_overlay":
+            return self.style.effects["gradient_overlay"].params["offset"]
+        return (0.0, 0.0)
+
+    def _drag_put(self, offset) -> None:
+        """Зсув перетягуванням по зображенню: «Накладання градієнта» (частки рамки) чи
+        візерунок відкритої сторінки (пікселі)."""
+        slot = self._pattern_slot()
+        if slot is not None:
+            slot[0][slot[1]] = (float(offset[0]), float(offset[1]))
+            self._changed()
+            return
+        if self._current_key() != "gradient_overlay":
             return
         params = self.style.effects["gradient_overlay"].params
         params["offset"] = (max(-1.0, min(1.0, offset[0])), max(-1.0, min(1.0, offset[1])))
         self._changed()
+
 
     def _new_style(self) -> None:
         if self.library is None:
@@ -858,6 +887,57 @@ class LayerStyleDialog(QDialog):
         row.addWidget(picker)
         row.addStretch(1)
         return box
+
+    def _pattern_fields(self, params: dict, name: str, pattern_key: str, scale_key: str,
+                        link_key: str, offset_key: str) -> list[QWidget]:
+        """Поля візерунка, як у CS5: візерунок з кнопками «Створити новий набір із
+        цього візерунка» і «Прив'язати до початку», масштаб, «Зв'язати з шаром»."""
+        from photonux.ui.pattern_widgets import PatternPicker
+
+        line = QWidget(self)
+        row = QHBoxLayout(line)
+        row.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(self.tr("Pattern:"), line)
+        label.setMinimumWidth(LABEL_WIDTH)
+        picker = PatternPicker(None, line)
+        picker.setObjectName(f"{name}_pattern")
+        picker.set_pattern(params[pattern_key])
+
+        def chosen() -> None:
+            self._set(params, pattern_key, picker.pattern().copy())
+        picker.changed.connect(chosen)
+        new = QToolButton(line)
+        new.setObjectName(f"{name}_new_preset")
+        new.setIcon(icon("square_plus"))
+        new.setToolTip(self.tr("Create a new preset from this pattern"))
+        new.clicked.connect(lambda: self._new_pattern_preset(params[pattern_key]))
+        snap = QPushButton(self.tr("Snap to Origin"), line)
+        snap.setObjectName(f"{name}_snap")
+        snap.clicked.connect(lambda: self._set(params, offset_key, (0.0, 0.0)))
+        row.addWidget(label)
+        row.addWidget(picker)
+        row.addWidget(new, 0, Qt.AlignmentFlag.AlignTop)
+        row.addStretch(1)
+        row.addWidget(snap, 0, Qt.AlignmentFlag.AlignTop)
+        return [line,
+                self._slider(params, scale_key, self.tr("Scale:"), "%", f"{name}_scale",
+                             low=1, high=1000),
+                self._check(params, link_key, self.tr("Link with Layer"), f"{name}_link")]
+
+    def _new_pattern_preset(self, pattern) -> None:
+        """Додати візерунок ефекту до набору (кнопка біля візерунка)."""
+        from PySide6.QtWidgets import QInputDialog
+
+        from photonux.ui.pattern_widgets import shared_library
+
+        if pattern is None:
+            return
+        library = shared_library()
+        name, ok = QInputDialog.getText(self, self.tr("Pattern Name"), self.tr("Name:"),
+                                        text=pattern.name or library.next_name())
+        if ok:
+            from photonux.core.pattern import Pattern
+            library.add(Pattern(name.strip() or library.next_name(), pattern.pixels))
 
     def _gradient_fields(self, params: dict, key: str, burst: bool) -> list[QWidget]:
         """Поля градієнта «Накладання градієнта» й «Обведення»: градієнт з
@@ -1210,6 +1290,14 @@ class LayerStyleDialog(QDialog):
                 *self._gradient_fields(p, "gradient_overlay", burst=False),
             ])
             return self._page(title, [gradient])
+        if key == "pattern_overlay":
+            pattern = self._group(self.tr("Pattern"), [
+                self._mode_row(p, "mode", None, self.tr("Blend Mode:"), "pattern_overlay_mode"),
+                self._slider(p, "opacity", self.tr("Opacity:"), "%", "pattern_overlay_opacity"),
+                *self._pattern_fields(p, "pattern_overlay", "pattern", "scale", "link",
+                                      "offset"),
+            ])
+            return self._page(title, [pattern])
         if key == "stroke":
             structure = self._group(self.tr("Structure"), [
                 self._slider(p, "size", self.tr("Size:"), "px", "stroke_size", low=1),
@@ -1224,7 +1312,6 @@ class LayerStyleDialog(QDialog):
             fill_type.addItem(self.tr("Color"), "color")
             fill_type.addItem(self.tr("Gradient"), "gradient")
             fill_type.addItem(self.tr("Pattern"), "pattern")
-            fill_type.model().item(2).setEnabled(False)   # візерунки — етап 12б
             fill_type.setCurrentIndex(max(0, fill_type.findData(p.get("fill_type", "color"))))
             fill_line = QWidget(self)
             fl_row = QHBoxLayout(fill_line)
@@ -1252,12 +1339,21 @@ class LayerStyleDialog(QDialog):
                 gb.addWidget(w)
             fill_pages = QStackedWidget(self)
             fill_pages.setObjectName("stroke_fill_pages")
+            pattern_box = QWidget(self)
+            pb = QVBoxLayout(pattern_box)
+            pb.setContentsMargins(0, 0, 0, 0)
+            for w in self._pattern_fields(p, "stroke", "pattern", "pattern_scale",
+                                          "pattern_link", "pattern_offset"):
+                pb.addWidget(w)
             fill_pages.addWidget(color_line)
             fill_pages.addWidget(gradient_box)
-            fill_pages.setCurrentIndex(1 if p.get("fill_type") == "gradient" else 0)
+            fill_pages.addWidget(pattern_box)
+            kinds = ["color", "gradient", "pattern"]
+            fill_pages.setCurrentIndex(max(0, kinds.index(p.get("fill_type", "color"))
+                                           if p.get("fill_type") in kinds else 0))
 
             def fill_changed(index: int) -> None:
-                fill_pages.setCurrentIndex(1 if fill_type.itemData(index) == "gradient" else 0)
+                fill_pages.setCurrentIndex(index)
                 self._set(p, "fill_type", fill_type.itemData(index))
             fill_type.activated.connect(fill_changed)
             return self._page(title, [structure, self._group("", [fill_line, fill_pages])])
@@ -1271,13 +1367,18 @@ class LayerStyleDialog(QDialog):
         ])
         return self._page(self.tr("Contour"), [elements])
 
-    def _disabled_page(self, title: str) -> QWidget:
-        page = self._page(title, [])
-        note = QLabel(self.tr("Needs gradients and patterns (coming in a later stage)"), page)
-        note.setWordWrap(True)
-        note.setEnabled(False)
-        page.layout().insertWidget(1, note)
-        return page
+    def _bevel_texture_page(self) -> QWidget:
+        """«Текстура» тиснення, як у CS5: візерунок, масштаб, глибина, «Інверсія»,
+        «Зв'язати з шаром»."""
+        p = self.style.effects["bevel"].params
+        fields = self._pattern_fields(p, "bevel_texture", "texture_pattern", "texture_scale",
+                                      "texture_link", "texture_offset")
+        depth = self._slider(p, "texture_depth", self.tr("Depth:"), "%", "bevel_texture_depth",
+                             low=-1000, high=1000)
+        invert = self._check(p, "texture_invert", self.tr("Invert"), "bevel_texture_invert")
+        elements = self._group(self.tr("Elements"), [fields[0], fields[1], depth, invert,
+                                                     fields[2]])
+        return self._page(self.tr("Texture"), [elements])
 
 
 class NewStyleDialog(QDialog):

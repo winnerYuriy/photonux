@@ -4,7 +4,7 @@
 (колір або градієнт з параметрами), а з пікселями працює маска (біла, або з
 виділення). Для зведення вміст рахується на все полотно й зберігається в
 layer.pixels; після зміни параметрів чи розміру полотна рахується знову.
-Візерунки — етап 12б.
+Візерунок (етап 12б) повторюється від кута документа, зсунутий на «фазу».
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from photonux.core import gradient as gr
+from photonux.core import pattern as pt
 from photonux.core.commands import Command
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.layer import Layer
@@ -22,18 +23,22 @@ from photonux.core.mask import selection_mask
 
 SOLID = "solid"
 GRADIENT = "gradient"
+PATTERN = "pattern"
 
 KIND_NAMES = {
     SOLID: QT_TRANSLATE_NOOP("FillLayers", "Color Fill"),
     GRADIENT: QT_TRANSLATE_NOOP("FillLayers", "Gradient Fill"),
+    PATTERN: QT_TRANSLATE_NOOP("FillLayers", "Pattern Fill"),
 }
 NEW_NAMES = {
     SOLID: QT_TRANSLATE_NOOP("Commands", "New Fill Layer"),
     GRADIENT: QT_TRANSLATE_NOOP("Commands", "New Fill Layer"),
+    PATTERN: QT_TRANSLATE_NOOP("Commands", "New Fill Layer"),
 }
 MODIFY_NAMES = {
     SOLID: QT_TRANSLATE_NOOP("Commands", "Modify Color Fill Layer"),
     GRADIENT: QT_TRANSLATE_NOOP("Commands", "Modify Gradient Fill Layer"),
+    PATTERN: QT_TRANSLATE_NOOP("Commands", "Modify Pattern Fill Layer"),
 }
 
 _stamps = itertools.count(1)
@@ -43,7 +48,11 @@ _stamps = itertools.count(1)
 class FillContent:
     """Що заливає шар. Для градієнта — як у вікні «Заливка градієнтом» CS5:
     градієнт, стиль, кут, масштаб, «Інверсія», «Дизеринг», «Вирівняти по шару»
-    і зсув центру (перетягування мишею по зображенню, частки полотна)."""
+    і зсув центру (перетягування мишею по зображенню, частки полотна).
+
+    Для візерунка — як у вікні «Заливка візерунком» CS5: візерунок, масштаб
+    (pattern_scale, 1.0 = 100 %), «Зв'язати з шаром» (link) і зсув плитки
+    (phase, пікселі; «Прив'язати до початку» його скидає)."""
     kind: str = SOLID
     color: tuple = (0, 0, 0)
     gradient: gr.Gradient = field(default_factory=gr.foreground_to_background)
@@ -54,12 +63,18 @@ class FillContent:
     dither: bool = False
     align: bool = True
     offset: tuple = (0.0, 0.0)
+    pattern: pt.Pattern | None = None
+    pattern_scale: float = 1.0
+    link: bool = True
+    phase: tuple = (0.0, 0.0)
     stamp: int = field(default_factory=lambda: next(_stamps), compare=False, repr=False)
 
     def copy(self) -> "FillContent":
         return FillContent(self.kind, tuple(self.color), self.gradient.copy(), self.style,
                            self.angle, self.scale, self.reverse, self.dither, self.align,
-                           tuple(self.offset))
+                           tuple(self.offset),
+                           None if self.pattern is None else self.pattern.copy(),
+                           self.pattern_scale, self.link, tuple(self.phase))
 
     def render(self, width: int, height: int) -> np.ndarray:
         """Вміст шару на все полотно (uint8 RGBA, непрозорий там, де непрозорий градієнт)."""
@@ -68,6 +83,9 @@ class FillContent:
             out[..., :3] = self.color
             out[..., 3] = 255
             return out
+        if self.kind == PATTERN:
+            pattern = self.pattern if self.pattern is not None else pt.default_pattern()
+            return pt.render(pattern, width, height, self.pattern_scale, tuple(self.phase))
         # Рахуємо смугами, щоб не тримати кілька float-масивів на все полотно
         rgb_t, a_t = gr.table(self.gradient)
         band = max(1, 4_000_000 // max(1, width))
@@ -84,10 +102,15 @@ class FillContent:
         return out
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "color": list(self.color),
-                "gradient": self.gradient.to_dict(), "style": self.style,
-                "angle": self.angle, "scale": self.scale, "reverse": self.reverse,
-                "dither": self.dither, "align": self.align, "offset": list(self.offset)}
+        out = {"kind": self.kind, "color": list(self.color),
+               "gradient": self.gradient.to_dict(), "style": self.style,
+               "angle": self.angle, "scale": self.scale, "reverse": self.reverse,
+               "dither": self.dither, "align": self.align, "offset": list(self.offset)}
+        if self.kind == PATTERN:
+            pattern = self.pattern if self.pattern is not None else pt.default_pattern()
+            out.update(pattern=pattern.to_dict(), pattern_scale=self.pattern_scale,
+                       link=self.link, phase=list(self.phase))
+        return out
 
     @classmethod
     def from_dict(cls, data: dict) -> "FillContent":
@@ -96,7 +119,10 @@ class FillContent:
                    str(data.get("style", gr.LINEAR)), float(data.get("angle", 90.0)),
                    float(data.get("scale", 1.0)), bool(data.get("reverse")),
                    bool(data.get("dither")), bool(data.get("align", True)),
-                   tuple(float(v) for v in data.get("offset", (0.0, 0.0))))
+                   tuple(float(v) for v in data.get("offset", (0.0, 0.0))),
+                   pt.Pattern.from_dict(data["pattern"]) if data.get("pattern") else None,
+                   float(data.get("pattern_scale", 1.0)), bool(data.get("link", True)),
+                   tuple(float(v) for v in data.get("phase", (0.0, 0.0))))
 
 
 def refresh(layer: Layer, width: int, height: int) -> None:

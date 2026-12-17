@@ -58,7 +58,8 @@ def test_every_enabled_tool_has_a_drawable_cursor():
             assert spec.shape in cursors.SHAPES or spec.shape in cursors.QT_SHAPES, tool.id
 
 
-@pytest.mark.parametrize("tool", ["brush", "pencil", "eraser", "clone_stamp", "spot_healing",
+@pytest.mark.parametrize("tool", ["brush", "pencil", "eraser", "clone_stamp", "pattern_stamp",
+                                  "spot_healing",
                                   "healing_brush", "dodge", "burn", "sponge", "blur",
                                   "sharpen", "smudge"])
 def test_painting_tools_show_brush_tip_or_precise_when_small(tool):

@@ -2,8 +2,8 @@
 
 Будова файлу, як у CS5:
 - версія 2, підпис «8BSL», підверсія 3;
-- блок візерунків (довжина й дані; Photonux візерунків ще не має — пропускає їх
-  при читанні й пише порожній блок);
+- блок візерунків (довжина й візерунки, як у блоці «Patt» PSD) — ті, що
+  використовують ефекти стилів (io.pat);
 - кількість стилів і для кожного: довжина, дескриптор з назвою («Nm  ») та
   ідентифікатором («Idnt»), дескриптор «Styl» з ефектами («Lefx», як «lfx2» у PSD)
   і, якщо стиль їх має, «Параметрами накладання» («blendOptions»).
@@ -21,6 +21,7 @@ from psd_tools.terminology import Unit
 
 from photonux.core.layer_style import LayerStyle
 from photonux.core.style_library import StylePreset
+from photonux.io import pat, psd_pattern
 from photonux.io import psd_styles as ps
 
 SIGNATURE = b"8BSL"
@@ -44,19 +45,35 @@ def _parse(fp) -> list[StylePreset]:
     version, signature, _sub = struct.unpack(">H4sH", fp.read(8))
     if signature != SIGNATURE or version != 2:
         raise AslError("not a styles file")
-    (patterns,) = struct.unpack(">I", fp.read(4))
-    fp.seek(patterns, io.SEEK_CUR)                   # візерунки (етап 12)
+    (size,) = struct.unpack(">I", fp.read(4))
+    block = fp.read(size)
+    try:
+        patterns = pat.read_block(block) if size else []
+    except Exception:   # зіпсовані візерунки не повинні ламати стилі
+        patterns = []
     (count,) = struct.unpack(">I", fp.read(4))
     presets = []
-    for _ in range(count):
-        (length,) = struct.unpack(">I", fp.read(4))
-        start = fp.tell()
-        presets.append(_read_style(fp))
-        # Photoshop включає доповнення до 4 байтів у довжину; старі файли Photonux
-        # писали його після — вирівнювання від початку файлу підходить для обох
-        end = start + length
-        fp.seek(end + (-end % 4))
+    with psd_pattern.using(patterns):
+        for _ in range(count):
+            (length,) = struct.unpack(">I", fp.read(4))
+            start = fp.tell()
+            presets.append(_read_style(fp))
+            # Photoshop включає доповнення до 4 байтів у довжину; старі файли Photonux
+            # писали його після — вирівнювання від початку файлу підходить для обох
+            end = start + length
+            fp.seek(end + (-end % 4))
     return presets
+
+
+def patterns_of(path: Path) -> list:
+    """Візерунки з блоку візерунків файлу стилів (для «Завантажити стилі»:
+    CS5 додає їх і до набору візерунків)."""
+    fp = io.BytesIO(Path(path).read_bytes())
+    version, signature, _sub = struct.unpack(">H4sH", fp.read(8))
+    if signature != SIGNATURE or version != 2:
+        raise AslError("not a styles file")
+    (size,) = struct.unpack(">I", fp.read(4))
+    return pat.read_block(fp.read(size)) if size else []
 
 
 def _read_descriptor(fp) -> Descriptor:
@@ -88,7 +105,9 @@ def _read_style(fp) -> StylePreset:
 
 def save(path: Path, presets: list[StylePreset]) -> None:
     out = struct.pack(">H4sH", 2, SIGNATURE, 3)
-    out += struct.pack(">I", 0)                       # візерунків немає
+    patterns = psd_pattern.used([_Holder(p.style) for p in presets])
+    block = pat.block_bytes(patterns) if patterns else b""
+    out += struct.pack(">I", len(block)) + block
     out += struct.pack(">I", len(presets))
     for preset in presets:
         body = _style_bytes(preset)
@@ -99,6 +118,15 @@ def save(path: Path, presets: list[StylePreset]) -> None:
     tmp = Path(str(path) + ".tmp")
     tmp.write_bytes(out)
     tmp.replace(path)
+
+
+class _Holder:
+    """Стиль у вигляді «шару» для psd_pattern.used."""
+
+    fill = None
+
+    def __init__(self, style) -> None:
+        self.style = style
 
 
 def _descriptor_bytes(desc: Descriptor) -> bytes:

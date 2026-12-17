@@ -166,7 +166,7 @@ def test_layers_panel_menu_has_fill_items(window, monkeypatch):
     menu = window.layers_panel.adjustment_button.menu()
     names = {a.objectName(): a for a in menu.actions()}
     assert names["new_fill_solid"].isEnabled() and names["new_fill_gradient"].isEnabled()
-    assert not names["new_fill_pattern"].isEnabled()
+    assert names["new_fill_pattern"].isEnabled()             # етап 12б
     called = []
     monkeypatch.setattr(window, "new_fill_layer", lambda kind, ask=True: called.append((kind, ask)))
     names["new_fill_gradient"].trigger()

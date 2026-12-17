@@ -193,7 +193,7 @@ def test_layer_style_rules():
     # Звичайний шар без стилю: вікно є, копіювати / очищати / масштабувати нічого
     assert result["layer_style:drop_shadow"] and result["layer_style:stroke"]
     assert result["layer_style:gradient_overlay"]          # етап 12а
-    assert not result["layer_style:pattern_overlay"]
+    assert result["layer_style:pattern_overlay"]           # етап 12б
     assert not result["copy_layer_style"] and not result["clear_layer_style"]
     assert not result["scale_effects"] and not result["create_layers"]
     assert not result["toggle_all_effects"] and not result["paste_layer_style"]

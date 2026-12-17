@@ -295,6 +295,11 @@ def shape_burst_t(e: np.ndarray, width: float, center: bool) -> np.ndarray:
 
 def _stroke(shape, clip, p, light, origin, frame=None):
     alpha = _stroke_alpha(shape, p["size"], p["position"])
+    if p.get("fill_type") == "pattern":
+        rgb, p_alpha = _pattern_rgba(p.get("pattern"), p.get("pattern_scale", 100),
+                                     p.get("pattern_link", True),
+                                     p.get("pattern_offset", (0, 0)), frame, origin, shape.shape)
+        return [("", alpha * p_alpha, rgb)]
     if p.get("fill_type") != "gradient":
         return [("", alpha)]
     size = float(p["size"])
@@ -345,6 +350,28 @@ def _gradient_overlay(shape, clip, p, light, origin, frame=None):
     return [("", clip * alpha, rgb)]
 
 
+def _pattern_rgba(pattern, scale, link, offset, frame, origin, shape):
+    """Колір і прозорість візерунка в області ефекту. «Зв'язати з шаром» — плитка
+    починається в куті меж шару (як в Imagine), інакше — у куті документа; offset —
+    зсув («фаза»), заданий перетягуванням по зображенню."""
+    from photonux.core import pattern as pt
+
+    if pattern is None:
+        return np.zeros(shape + (3,), np.float32), np.zeros(shape, np.float32)
+    box = frame[0] if frame is not None and link else None
+    ox = (box[0] if box is not None else 0) + float(offset[0])
+    oy = (box[1] if box is not None else 0) + float(offset[1])
+    y0, x0 = origin
+    px = pt.sample(pattern, x0, y0, shape[1], shape[0], max(scale, 1) / 100, (ox, oy))
+    return px[..., :3], px[..., 3]
+
+
+def _pattern_overlay(shape, clip, p, light, origin, frame=None):
+    rgb, alpha = _pattern_rgba(p.get("pattern"), p["scale"], p.get("link", True),
+                               p.get("offset", (0, 0)), frame, origin, shape.shape)
+    return [("", clip * alpha, rgb)]
+
+
 def _satin(shape, clip, p, light, origin):
     dx, dy = _offset(p["angle"], p["distance"])
     first = _blur(shift(shape, dx, dy), p["size"] / 3)
@@ -360,7 +387,8 @@ def _color_overlay(shape, clip, p, light, origin):
     return [("", clip)]
 
 
-def _bevel_height(shape, p, stroke_alpha=None) -> tuple[np.ndarray, np.ndarray]:
+def _bevel_height(shape, p, stroke_alpha=None, origin=(0, 0),
+                  frame=None) -> tuple[np.ndarray, np.ndarray]:
     """Висота «рельєфу» 0…1 і де тиснення видно."""
     size = max(1.0, float(p["size"]))
     limit = int(math.ceil(size)) + 2
@@ -401,11 +429,30 @@ def _bevel_height(shape, p, stroke_alpha=None) -> tuple[np.ndarray, np.ndarray]:
         height = _contour(t, p, "contour", "contour_anti_alias")
     if p["direction"] == "down":
         height = 1 - height
+    if p.get("texture_enabled") and p.get("texture_pattern") is not None:
+        height = height + _texture_height(shape, p, origin, frame)
     return height.astype(np.float32), region.astype(np.float32)
 
 
-def _bevel(shape, clip, p, light, origin, stroke_alpha=None):
-    height, region = _bevel_height(shape, p, stroke_alpha)
+def _texture_height(shape, p, origin, frame) -> np.ndarray:
+    """«Текстура» тиснення: яскравість візерунка додається до висоти рельєфу
+    (як в Imagine: світле — вище, «Інверсія» — навпаки). Глибина 100 % дає схил
+    45° на різкому переході від чорного до білого, незалежно від глибини тиснення."""
+    from photonux.core import pattern as pt
+
+    rgb, alpha = _pattern_rgba(p["texture_pattern"], p.get("texture_scale", 100),
+                               p.get("texture_link", True), p.get("texture_offset", (0, 0)),
+                               frame, origin, shape.shape)
+    lum = pt.luminance(np.concatenate([rgb, alpha[..., None]], axis=2))
+    if p.get("texture_invert"):
+        lum = 1 - lum
+    size = max(1.0, float(p["size"]))
+    steep = max(1e-3, size * p["depth"] / 100)
+    return lum * np.float32(p.get("texture_depth", 100) / 100 / steep)
+
+
+def _bevel(shape, clip, p, light, origin, stroke_alpha=None, frame=None):
+    height, region = _bevel_height(shape, p, stroke_alpha, origin, frame)
     size = max(1.0, float(p["size"]))
     steep = np.float32(size * p["depth"] / 100)
     gy, gx = np.gradient(height)
@@ -442,16 +489,18 @@ _RENDERERS = {
     "satin": _satin,
     "color_overlay": _color_overlay,
     "gradient_overlay": _gradient_overlay,
+    "pattern_overlay": _pattern_overlay,
     "stroke": _stroke,
 }
 
 # Ефекти, яким потрібна рамка (межі шару) — градієнт «Вирівняти по шару»
-_FRAMED = ("gradient_overlay", "stroke")
+_FRAMED = ("pattern_overlay", "gradient_overlay", "stroke")
 
 # Порядок малювання знизу вгору (як у CS5): під шаром, над вмістом, над усім
 ORDER = [
     ("drop_shadow", UNDER), ("outer_glow", UNDER),
-    ("gradient_overlay", INNER), ("color_overlay", INNER), ("satin", INNER), ("inner_glow", INNER),
+    ("pattern_overlay", INNER), ("gradient_overlay", INNER), ("color_overlay", INNER),
+    ("satin", INNER), ("inner_glow", INNER),
     ("inner_shadow", INNER), ("bevel", INNER), ("stroke", OVER),
 ]
 
@@ -507,14 +556,25 @@ def pieces_info(style) -> list[PieceInfo]:
 
 
 def _colored(key: str, p: dict) -> bool:
-    return key == "gradient_overlay" or (
-        key in ("outer_glow", "inner_glow", "stroke") and p.get("fill_type") == "gradient")
+    return key in ("gradient_overlay", "pattern_overlay") or (
+        key in ("outer_glow", "inner_glow", "stroke") and p.get("fill_type") == "gradient") or (
+        key == "stroke" and p.get("fill_type") == "pattern")
 
 
 def needs_frame(style) -> bool:
-    """Чи залежать ефекти від меж шару (градієнт «Вирівняти по шару»)."""
-    for key in _FRAMED:
-        if key in style.active_keys() and _colored(key, style.effects[key].params):
+    """Чи залежать ефекти від меж шару (градієнт «Вирівняти по шару», візерунок
+    «Зв'язати з шаром»)."""
+    active = style.active_keys()
+    for key in active:
+        p = style.effects[key].params
+        if key in ("gradient_overlay", "stroke") and p.get("fill_type", "gradient") == "gradient" \
+                and _colored(key, p):
+            return True
+        if key == "pattern_overlay" and p.get("link", True):
+            return True
+        if key == "stroke" and p.get("fill_type") == "pattern" and p.get("pattern_link", True):
+            return True
+        if key == "bevel" and p.get("texture_enabled") and p.get("texture_link", True):
             return True
     return False
 
@@ -553,7 +613,8 @@ def render_region(shape_of, clip_of, style, light, rect, width: int, height: int
                     continue
                 sp = style.effects["stroke"].params
                 stroke_alpha = _stroke_alpha(shape, sp["size"], sp["position"])
-            results[key] = _bevel(shape, clip, p, light, origin, stroke_alpha)
+            results[key] = _bevel(shape, clip, p, light, origin, stroke_alpha,
+                                  (frame, (0, 0, width, height)))
         elif key in _FRAMED:
             results[key] = _RENDERERS[key](shape, clip, p, light, origin,
                                            (frame, (0, 0, width, height)))

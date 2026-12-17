@@ -37,7 +37,7 @@ from photonux.core.groups import (
     PASS_THROUGH, children, clip_base, new_group, parent_index, subtree_start, top_items,
 )
 from photonux.core.layer import COLOR_KEYS, Layer, background_name, empty_pixels
-from photonux.io import psd_adjust, psd_styles
+from photonux.io import pat, psd_adjust, psd_pattern, psd_styles
 from photonux.io import limits
 from photonux.io.atomic import atomic_write
 
@@ -54,7 +54,8 @@ NOTE_SHAPES = QT_TRANSLATE_NOOP("PsdImport", "Shape and fill layers were rasteri
 NOTE_ADJUSTMENTS = QT_TRANSLATE_NOOP(
     "PsdImport", "Adjustment layers that Photonux does not support yet were skipped.")
 NOTE_PATTERN_EFFECTS = QT_TRANSLATE_NOOP(
-    "PsdImport", "Pattern layer effects are not shown yet (they are kept in the file).")
+    "PsdImport", "Some layer effects use patterns that are missing from the file: they are "
+                 "not shown (but are kept in the file).")
 NOTE_NOISE = QT_TRANSLATE_NOOP(
     "PsdImport", "Noise gradients are drawn by Photonux's own generator and may look "
                  "different.")
@@ -136,7 +137,9 @@ def _load(path: Path) -> Document:
     # Корекції з CMYK чи відтінків сірого мають інші канали — їх не переносимо
     rgb = psd.color_mode == ColorMode.RGB
     by_id: dict[int, Layer] = {}
-    _read_items(psd, 0, doc.layers, by_id, width, height, notes, rgb)
+    # Візерунки документа (блок «Patt»): на них посилаються ефекти й шари-заливки
+    with psd_pattern.using(_document_patterns(psd)):
+        _read_items(psd, 0, doc.layers, by_id, width, height, notes, rgb)
     _check_clipping(doc.layers, notes)
 
     if not doc.layers:
@@ -160,6 +163,21 @@ def _load(path: Path) -> Document:
         doc.global_angle, doc.global_altitude = light
     doc.import_notes = _unique(notes)
     return doc
+
+
+def _document_patterns(psd: PSDImage) -> list:
+    blocks = psd._record.layer_and_mask_information.tagged_blocks
+    out = []
+    if blocks is None:
+        return out
+    for tag in (Tag.PATTERNS1, Tag.PATTERNS2, Tag.PATTERNS3):
+        data = blocks.get_data(tag)
+        if data is not None:
+            try:
+                out.extend(pat.read_block(data))
+            except Exception:  # пошкоджений блок візерунків не повинен ламати файл
+                continue
+    return out
 
 
 def _load_guides(resources) -> list[Guide]:
@@ -259,7 +277,7 @@ def _convert(record, width: int, height: int, notes: list[str],
         return None
     fill_content = None
     if action == "raster" and not record.has_vector_mask():
-        # Шар-заливка кольором чи градієнтом (етап 12а); фігури й візерунки — растр
+        # Шар-заливка кольором, градієнтом чи візерунком; фігури — растр
         from photonux.io.psd_gradient import read_fill
         fill_content = read_fill(record.tagged_blocks)
         if fill_content is not None:
@@ -609,8 +627,13 @@ def save(doc: Document, path: Path, maximize: bool = True) -> None:
         resources = _resources(doc, rgba, maximize)
         fp.write(struct.pack(">I", len(resources)) + resources)
         layers = _layer_info(doc, has_background)
-        fp.write(struct.pack(">I", len(layers) + 8) + struct.pack(">I", len(layers)) + layers)
+        # Візерунки, які використовують ефекти й шари-заливки, — блок «Patt», як у CS5
+        patterns = psd_pattern.used(doc.layers)
+        extra = _tagged(b"Patt", pat.block_bytes(patterns)) if patterns else b""
+        fp.write(struct.pack(">I", len(layers) + 8 + len(extra))
+                 + struct.pack(">I", len(layers)) + layers)
         fp.write(struct.pack(">I", 0))                       # глобальна маска — порожня
+        fp.write(extra)
         fp.write(_merged(doc, channels, rgba if maximize else None))
 
 

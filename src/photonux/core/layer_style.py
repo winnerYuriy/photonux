@@ -18,6 +18,7 @@ from PySide6.QtCore import QCoreApplication
 
 from photonux.core import gradient as gr
 from photonux.core.i18n import QT_TRANSLATE_NOOP
+from photonux.core.pattern import Pattern
 
 # Порядок ефектів у вікні «Стиль шару», як у CS5
 EFFECTS = [
@@ -34,8 +35,9 @@ EFFECTS = [
 ]
 EFFECT_KEYS = [key for key, _ in EFFECTS]
 
-# Ефекти, яким потрібні візерунки (етап 12б): поки сірі
-NEEDS_STAGE_12 = ("pattern_overlay",)
+# Параметри з візерунком (core.pattern.Pattern): None у DEFAULTS — візерунок
+# за замовчуванням підставляє default_params (назва залежить від мови)
+PATTERN_PARAMS = ("pattern", "texture_pattern")
 
 # Глобальне освітлення документа за замовчуванням (CS5)
 GLOBAL_ANGLE = 120
@@ -90,8 +92,10 @@ DEFAULTS: dict[str, dict] = {
         # Підрозділ «Контур»
         "contour_enabled": False, "contour": LINEAR, "contour_anti_alias": False,
         "contour_range": 50,
-        # Підрозділ «Текстура» (етап 12: потрібні візерунки)
-        "texture_enabled": False,
+        # Підрозділ «Текстура»: візерунок як нерівність поверхні
+        "texture_enabled": False, "texture_pattern": None, "texture_scale": 100,
+        "texture_depth": 100, "texture_invert": False, "texture_link": True,
+        "texture_offset": (0.0, 0.0),
     },
     "satin": {
         "mode": "multiply", "color": BLACK, "opacity": 50, "angle": 19,
@@ -106,6 +110,8 @@ DEFAULTS: dict[str, dict] = {
     },
     "pattern_overlay": {
         "mode": "normal", "opacity": 100, "pattern": None, "scale": 100, "link": True,
+        # Зсув плитки («фаза», пікселі): перетягування по зображенню, поки вікно відкрите
+        "offset": (0.0, 0.0),
     },
     "stroke": {
         "size": 3, "position": "outside", "mode": "normal", "opacity": 100,
@@ -113,6 +119,9 @@ DEFAULTS: dict[str, dict] = {
         # Тип заливки «Градієнт» (стиль ще й «Розрив форми»)
         "gradient": _black_white(), "reverse": False, "style": "linear", "align": True,
         "angle": 90, "scale": 100, "offset": (0.0, 0.0),
+        # Тип заливки «Візерунок»
+        "pattern": None, "pattern_scale": 100, "pattern_link": True,
+        "pattern_offset": (0.0, 0.0),
     },
 }
 
@@ -125,6 +134,7 @@ LIMITS = {
     "distance": (0, 30000), "spread": (0, 100), "choke": (0, 100), "size": (0, 250),
     "noise": (0, 100), "range": (1, 100), "jitter": (0, 100), "depth": (1, 1000),
     "soften": (0, 16), "altitude": (0, 90), "contour_range": (1, 100), "scale": (1, 1000),
+    "pattern_scale": (1, 1000), "texture_scale": (1, 1000), "texture_depth": (-1000, 1000),
     "angle": (-180, 180),
 }
 
@@ -141,6 +151,10 @@ def default_params(key: str) -> dict:
     if key == "satin" and params["contour"] is None:
         from photonux.core.contours import preset_points
         params["contour"] = preset_points("gaussian")
+    for name in PATTERN_PARAMS:
+        if name in params and params[name] is None:
+            from photonux.core.pattern import default_pattern
+            params[name] = default_pattern()
     return params
 
 
@@ -278,9 +292,10 @@ class LayerStyle:
                     low, high = LIMITS.get(name, (0, 30000))
                     value = round(effect.params[name] * factor)
                     effect.params[name] = int(min(high, max(low, value)))
-            if effect.key in ("pattern_overlay", "gradient_overlay", "stroke"):
-                effect.params["scale"] = int(min(1000, max(1, round(
-                    effect.params["scale"] * factor))))
+            for name in ("scale", "pattern_scale", "texture_scale"):
+                if name in effect.params:
+                    effect.params[name] = int(min(1000, max(1, round(
+                        effect.params[name] * factor))))
         out.touch()
         return out
 
@@ -324,6 +339,8 @@ def _plain(value):
     """Значення для JSON і порівняння: кортежі → списки, градієнт → словник."""
     if isinstance(value, gr.Gradient):
         return value.to_dict()
+    if isinstance(value, Pattern):
+        return value.to_dict()
     if isinstance(value, dict):
         return {k: _plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -334,7 +351,12 @@ def _plain(value):
 def _from_plain(name: str, value):
     if name == "gradient" and isinstance(value, dict):
         return gr.Gradient.from_dict(value)
-    if name == "offset" and isinstance(value, list):
+    if name in PATTERN_PARAMS and isinstance(value, dict):
+        try:
+            return Pattern.from_dict(value)
+        except (KeyError, ValueError, OSError):
+            return None
+    if name.endswith("offset") and isinstance(value, list):
         return tuple(float(v) for v in value)
     if name.endswith("color") and isinstance(value, list):
         return tuple(int(v) for v in value)

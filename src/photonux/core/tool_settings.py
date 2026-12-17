@@ -21,7 +21,7 @@ from photonux.core.select_color import WandSettings
 # Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
 SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
 
-BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "eraser", "spot_healing",
+BRUSH_TOOLS = ("brush", "pencil", "clone_stamp", "pattern_stamp", "eraser", "spot_healing",
                "healing_brush") + RETOUCH_TOOLS
 
 
@@ -56,6 +56,15 @@ class ToolSettings:
     clone_overlay_auto_hide: bool = False
     clone_overlay_invert: bool = False
     clone_overlay_mode: str = "normal"  # "normal", "darken", "lighten", "difference"
+    # «Візерунковий штамп» (етап 12б): пензель, візерунок, «Вирівн.», «Імпресіоніст»
+    pattern_stamp: BrushSettings = field(default_factory=lambda: BrushSettings(size=13))
+    pattern_stamp_pattern: object = None    # core.pattern.Pattern; None — перший з набору
+    pattern_stamp_aligned: bool = True
+    pattern_stamp_impressionist: bool = False
+    # Візерунок як джерело відновлювального пензля й «Латки»
+    healing_source: str = "sampled"      # "sampled" — «Зразок», "pattern" — «Візерунок»
+    healing_pattern: object = None
+    patch_pattern: object = None
     # Група J (етап 9а), значення за замовчуванням — як у CS5
     spot_healing: BrushSettings = field(default_factory=lambda: BrushSettings(size=19))
     spot_type: str = PROXIMITY          # «Відповідність наближення»
@@ -115,7 +124,8 @@ class ToolSettings:
         if tool_id in RETOUCH_TOOLS:
             return getattr(self, tool_id)
         return {"brush": self.brush, "pencil": self.pencil, "eraser": self.eraser,
-                "clone_stamp": self.clone_stamp, "spot_healing": self.spot_healing,
+                "clone_stamp": self.clone_stamp, "pattern_stamp": self.pattern_stamp,
+                "spot_healing": self.spot_healing,
                 "healing_brush": self.healing_brush}.get(tool_id)
 
     def retouch_options(self, tool_id: str) -> RetouchOptions:
