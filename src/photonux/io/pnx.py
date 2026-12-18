@@ -13,6 +13,10 @@
                     кут картинки (x ≤ 0, y ≤ 0; картинка охоплює полотно, ділянка
                     полотна в ній порожня). Для маски — "outside" у полі "mask"
                     (mask_outside/0.png, за полотном — значення маски за межами)
+    текстовий шар (версія 8) — поле "text" (опис core.text.TextContent) і, як у
+                    звичайного шару, layers/N.png: намальований текст. Відкритий файл
+                    показує саме ці пікселі (той самий вигляд навіть без потрібного
+                    шрифту), а з опису текст перемальовується лише після зміни.
     exif.bin        — метадані фото (якщо є)
     Thumbnails/thumbnail.png — ескіз зведеного зображення до 256 пікселів по більшій
                     стороні (як в OpenRaster), щоб файлові менеджери могли його
@@ -49,15 +53,18 @@ from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.groups import is_valid
 from photonux.core.guides import HORIZONTAL, VERTICAL, Guide
 from photonux.core.fill_layer import FillContent
+from photonux.core import text_layout
+from photonux.core.text import TextContent
 from photonux.core.layer import COLOR_KEYS, MASK_PROPS, Layer, empty_pixels
 from photonux.core.layer_style import LayerStyle
 
 FORMAT_NAME = "photonux"
-FORMAT_VERSION = 7  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
+FORMAT_VERSION = 8  # 2 — маски шарів (етап 5), 3 — коригувальні шари (етап 8),
 # 4 — групи шарів, обтравлювальні маски й колір шару (етап 10),
 # 5 — стилі шару, «Заливка» і глобальне освітлення (етап 11),
 # 6 — пікселі шару й маски за межами полотна
 # 7 — шари-заливки й «Карта градієнта» (етап 12а)
+# 8 — текстові шари (етап 14)
 EXTENSION = ".pnx"
 
 # Найбільший document.json: опис навіть тисяч шарів зі стилями займає кілька мегабайтів
@@ -99,7 +106,7 @@ def save(doc: Document, path: Path, thumbnail: bool = True) -> None:
     with atomic_write(path) as tmp, zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
         for i, layer in enumerate(doc.layers):
             name = None
-            if layer.has_pixels:
+            if layer.has_pixels or layer.is_text:
                 name = f"layers/{i}.png"
                 buf = io.BytesIO()
                 Image.fromarray(layer.pixels, "RGBA").save(buf, "PNG", compress_level=1)
@@ -124,6 +131,8 @@ def save(doc: Document, path: Path, thumbnail: bool = True) -> None:
                 info["adjustment"] = layer.adjustment.to_dict()
             if layer.is_fill:
                 info["fill"] = layer.fill.to_dict()
+            if layer.is_text:
+                info["text"] = layer.text.to_dict()
             if layer.fill_opacity < 1.0:
                 info["fill_opacity"] = layer.fill_opacity
             if layer.style is not None:
@@ -188,6 +197,12 @@ def load(path: Path) -> Document:
             notes: list[str] = []
             for info in infos:
                 adjustment = None
+                text = None
+                if info.get("text"):         # з'явилося у версії 8
+                    try:
+                        text = TextContent.from_dict(info["text"])
+                    except ValueError as error:
+                        raise FormatError(f"Файл пошкоджено: опис тексту ({error})") from error
                 if info.get("adjustment"):   # з'явилося у версії 3
                     adjustment = Adjustment.from_dict(info["adjustment"])
                     pixels = empty_pixels(doc.width, doc.height)
@@ -196,6 +211,8 @@ def load(path: Path) -> Document:
                 elif info.get("fill"):       # з'явилося у версії 6
                     fill = FillContent.from_dict(info["fill"])
                     pixels = fill.render(doc.width, doc.height)
+                elif text is not None and not info.get("file"):
+                    pixels = text_layout.render(text, doc.resolution, doc.width, doc.height)
                 else:
                     data = _read(z, info["file"], _png_limit(width, height, 4))
                     with Image.open(io.BytesIO(data)) as img:
@@ -227,6 +244,7 @@ def load(path: Path) -> Document:
                 if info.get("fill"):
                     layer.fill = fill
                     layer.edit_mask = True   # і на шарі-заливці теж
+                layer.text = text
                 mask_info = info.get("mask")  # з'явилося у версії 2
                 if mask_info:
                     data = _read(z, mask_info["file"], _png_limit(width, height, 1))

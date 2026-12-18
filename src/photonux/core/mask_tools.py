@@ -52,6 +52,15 @@ def _combine(commands: list) -> Command | None:
 def _mask_layer_view(doc: Document, index: int, selection) -> tuple[bool, bool]:
     """(рухати шар, рухати маску) для переміщення чи трансформування."""
     layer = doc.layers[index]
+    if layer.is_text:
+        # Текст рухається весь (виділення не «піднімає» його частину, як у CS5);
+        # зв'язана маска — разом із ним, незв'язана — лише якщо вибрано її
+        on_mask = editing_mask(doc, index)
+        if layer.mask is None:
+            return True, False
+        if layer.mask_linked:
+            return True, True
+        return (not on_mask, on_mask)
     if not layer.has_pixels:
         # У коригувального шару й групи немає пікселів — рухається лише маска
         return False, layer.mask is not None
@@ -186,6 +195,12 @@ def new_mover(doc: Document, index: int, selection, background_color=(255, 255, 
     """Переміщення для інструмента «Переміщення» і стрілок."""
     move_layer, move_mask = _mask_layer_view(doc, index, selection)
     movers = []
+    if move_layer and doc.layers[index].is_text:
+        from photonux.core.text_layer import TextMover
+        movers.append(TextMover(doc, index, selection))
+        if move_mask:
+            movers.append(MaskShift(doc, index))
+        return movers[0] if len(movers) == 1 else GroupMover(movers)
     if move_layer:
         movers.append(Mover(doc, index, selection, background_color))
     if move_mask:
@@ -204,6 +219,8 @@ def move_blocked(doc: Document, index: int, selection) -> str | None:
 
     layer = doc.layers[index]
     locked, shown = gr.is_locked(doc.layers, index), gr.is_shown(doc.layers, index)
+    if layer.is_text:
+        return "locked" if locked else ("hidden" if not shown else None)
     if not layer.has_pixels:
         # Коригувальний шар: рухається лише маска (якщо вона є)
         if layer.mask is None:
@@ -300,10 +317,12 @@ class MaskTransformer:
 class LinkedTransformer:
     """Трансформування шару разом зі зв'язаною маскою (однакова рамка)."""
 
-    def __init__(self, doc: Document, index: int, background_color) -> None:
+    def __init__(self, doc: Document, index: int, background_color,
+                 transformer=None) -> None:
         self.index = index
         self.layer = doc.layers[index]
-        self.transformer = Transformer(doc, index, None, background_color)
+        # transformer — для текстового шару TextTransformer (рамка — межі тексту)
+        self.transformer = transformer or Transformer(doc, index, None, background_color)
         self.floating = self.transformer.floating
         self.origin = self.transformer.origin
         self.box = self.transformer.box
@@ -331,6 +350,12 @@ class LinkedTransformer:
 def new_transformer(doc: Document, index: int, selection, background_color=(255, 255, 255)):
     """Вільне трансформування (Ctrl+T) шару, маски або обох."""
     move_layer, move_mask = _mask_layer_view(doc, index, selection)
+    if move_layer and doc.layers[index].is_text:
+        from photonux.core.text_layer import TextTransformer
+        if move_mask:
+            return LinkedTransformer(doc, index, background_color,
+                                     TextTransformer(doc, index))
+        return TextTransformer(doc, index)
     if move_layer and move_mask:
         return LinkedTransformer(doc, index, background_color)
     if move_mask:
@@ -346,6 +371,8 @@ def transform_blocked(doc: Document, index: int, selection) -> str | None:
 
     layer = doc.layers[index]
     locked, shown = gr.is_locked(doc.layers, index), gr.is_shown(doc.layers, index)
+    if layer.is_text:
+        return "locked" if locked else ("hidden" if not shown else None)
     if not layer.has_pixels:
         # Коригувальний шар: рухається лише маска (якщо вона є)
         if layer.mask is None:

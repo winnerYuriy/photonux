@@ -24,6 +24,7 @@ from photonux.ui.gradienting import GradientHandler
 from photonux.ui.healing import HealingHandler
 from photonux.ui.selecting import SELECTION_TOOLS, SelectionHandler
 from photonux.ui.transforming import TransformHandler
+from photonux.ui.type_tool import TYPE_TOOLS, TypeHandler
 
 # Назви кроків історії (контекст "Commands")
 STEP_NAMES = {
@@ -54,7 +55,7 @@ TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "pattern_stamp", "eraser", 
                    "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
                    "spot_healing", "healing_brush", "patch", "red_eye",
-                   "magic_wand") + rt.TOOLS
+                   "magic_wand", "type_horizontal") + rt.TOOLS
 ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
@@ -78,6 +79,7 @@ class ToolController:
         self.cloning = CloneHandler(window)
         self.healing = HealingHandler(window, self.cloning, self.selecting)
         self.gradient = GradientHandler(window)
+        self.typing = TypeHandler(window)
         self.mover = None          # тягнемо інструментом «Переміщення»
         self._move_start: tuple[float, float] | None = None
         # «Аерограф»: поки кнопка натиснута, фарба накопичується й без руху миші
@@ -94,7 +96,7 @@ class ToolController:
         if self.transforming.active():
             return True
         return (tool_id or self.tool_id) in (PAINT_TOOLS + ("eyedropper", "move", "crop", "gradient")
-                                             + SELECTION_TOOLS + CLICK_TOOLS)
+                                             + SELECTION_TOOLS + CLICK_TOOLS + TYPE_TOOLS)
 
     def brush_size(self) -> int | None:
         """Діаметр пензля для курсора-кола (None — інструмент без пензля)."""
@@ -117,6 +119,9 @@ class ToolController:
             return
         if tool == "crop":
             self.cropping.press(canvas, x, y, modifiers)
+            return
+        if tool in TYPE_TOOLS:
+            self.typing.press(canvas, x, y, modifiers)
             return
         if tool in SELECTION_TOOLS:
             self.selecting.press(canvas, tool, x, y, modifiers)
@@ -170,6 +175,9 @@ class ToolController:
         if tool == "crop":
             self.cropping.move(canvas, x, y, modifiers, pressed)
             return
+        if tool in TYPE_TOOLS:
+            self.typing.move(canvas, x, y, modifiers, pressed)
+            return
         if tool in SELECTION_TOOLS:
             self.selecting.move(canvas, tool, x, y, modifiers, pressed)
             return
@@ -202,6 +210,9 @@ class ToolController:
             return
         if self.tool_id == "crop":
             self.cropping.release(canvas, x, y, modifiers)
+            return
+        if self.tool_id in TYPE_TOOLS:
+            self.typing.release(canvas, x, y, modifiers)
             return
         if self.tool_id in SELECTION_TOOLS:
             self.selecting.release(canvas, self.tool_id, x, y, modifiers)
@@ -240,8 +251,20 @@ class ToolController:
             return
         if self.tool_id == "crop":
             self.cropping.double_click(canvas, x, y)
+        if self.tool_id in TYPE_TOOLS:
+            self.typing.double_click(canvas, x, y)
         if self.tool_id in SELECTION_TOOLS:
             self.selecting.double_click(canvas, self.tool_id)
+
+    def key_event(self, canvas, event) -> bool:
+        """Клавіша з текстом (набір тексту). True — оброблено, далі не передавати."""
+        if self.typing.active():
+            return self.typing.key_event(canvas, event)
+        return False
+
+    def consumes_shortcut(self, event) -> bool:
+        """Під час набору тексту клавіші йдуть у текст, а не в меню (як у CS5)."""
+        return self.typing.consumes(event)
 
     def key(self, canvas, key: int, modifiers) -> bool:
         """Клавіша на полотні (Enter, Esc, Backspace, стрілки…). True — оброблено."""
@@ -279,6 +302,9 @@ class ToolController:
         return new_items_mover(doc, indices, doc.selection, self.window.colors.background)
 
     def _start_move(self, canvas, x: float, y: float, auto_toggle: bool) -> None:
+        # Ctrl+перетягування під час набору: спершу завершуємо набір (відхилення:
+        # у CS5 набір триває й після переміщення)
+        self.typing.commit()
         doc = canvas.document
         self._move_start = (x, y)
         auto = self.window.tool_settings.auto_select_layer != auto_toggle
@@ -324,6 +350,8 @@ class ToolController:
             return
         if self.tool_id == "crop":
             self.cropping.draw_overlay(canvas, painter)
+        if self.tool_id in TYPE_TOOLS or self.typing.active():
+            self.typing.draw_overlay(canvas, painter)
         if self.tool_id in SELECTION_TOOLS:
             self.selecting.draw_overlay(canvas, painter, self.tool_id, modifiers)
         if self.tool_id in CLONE_TOOLS:
@@ -341,6 +369,7 @@ class ToolController:
         """Інший інструмент — незавершена побудова скасовується, трансформування
         застосовується (відхилення: CS5 питає)."""
         self.transforming.commit()
+        self.typing.commit()      # як у CS5: інший інструмент завершує набір
         self.selecting.reset()
         self.gradient.cancel()
         if self.cropping.active():
@@ -355,6 +384,9 @@ class ToolController:
         reason = Stroke.blocked_reason(doc, doc.active)
         if reason is None:
             return True
+        if reason == "not_editable" and doc.layers[doc.active].is_text:
+            # Як у CS5: запропонувати раструвати текст і малювати далі
+            return self.window.ask_rasterize_type()
         tool = self.window.tool_title(self.tool_id)
         message = {"locked": LOCKED_MESSAGE, "not_editable": NOT_EDITABLE_MESSAGE}.get(
             reason, HIDDEN_MESSAGE)

@@ -308,7 +308,7 @@ def move_targets(layers: list[Layer], indices) -> list[int]:
     out = set()
     for item in selected_items(layers, indices):
         for i in subtree(layers, item):
-            if layers[i].has_pixels or layers[i].mask is not None:
+            if layers[i].has_pixels or layers[i].is_text or layers[i].mask is not None:
                 out.add(i)
     return sorted(out)
 

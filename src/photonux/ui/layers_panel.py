@@ -103,6 +103,22 @@ def adjustment_thumbnail(kind: str, size: int = THUMB_SIZE) -> QPixmap:
     return result
 
 
+def type_thumbnail(size: int = THUMB_SIZE) -> QPixmap:
+    """Мініатюра текстового шару — велика «T» на світлому тлі, як у CS5."""
+    result = QPixmap(size, size)
+    result.fill(QColor("#e8e8e8"))
+    p = QPainter(result)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    font = p.font()
+    font.setPixelSize(int(size * 0.75))
+    font.setBold(True)
+    p.setFont(font)
+    p.setPen(QColor("#303030"))
+    p.drawText(result.rect(), Qt.AlignmentFlag.AlignCenter, "T")
+    p.end()
+    return result
+
+
 def folder_thumbnail(size: int = THUMB_SIZE) -> QPixmap:
     """Мініатюра групи — значок папки, як у CS5."""
     result = QPixmap(size, size)
@@ -228,6 +244,13 @@ class LayerRow(QWidget):
         elif self.adjustment:
             self.thumb.setPixmap(adjustment_thumbnail(layer.adjustment.kind))
             self.thumb.setToolTip(self.tr("Double-click to edit the adjustment"))
+            self.thumb.handles_double_click = True
+            self.thumb.double_clicked.connect(
+                lambda: self.thumb_double_clicked.emit(self.index))
+        elif getattr(layer, "text", None) is not None:
+            # Текстовий шар (етап 14): «T»; подвійний клік — правка всього тексту
+            self.thumb.setPixmap(type_thumbnail())
+            self.thumb.setToolTip(self.tr("Double-click to edit the text"))
             self.thumb.handles_double_click = True
             self.thumb.double_clicked.connect(
                 lambda: self.thumb_double_clicked.emit(self.index))
@@ -491,6 +514,7 @@ class LayersPanel(QWidget):
     adjustment_requested = Signal(str)
     fill_requested = Signal(str)
     adjustment_edit_requested = Signal()
+    type_edit_requested = Signal(int)     # подвійний клік по «T» текстового шару
     # Кнопка-папка (True — з Alt: спершу вікно «Нова група»), кнопка-кошик,
     # подвійний клік по значку групи («Властивості групи»)
     new_group_requested = Signal(bool)
@@ -892,7 +916,8 @@ class LayersPanel(QWidget):
         doc = self.document
         layer = doc.layers[index]
         # У коригувального шару малюємо завжди по масці (пікселів немає)
-        layer.edit_mask = (on_mask or not layer.has_pixels) and layer.mask is not None
+        layer.edit_mask = ((on_mask or (not layer.has_pixels and not layer.is_text))
+                           and layer.mask is not None)
         if self.canvas is not None and self.canvas.mask_view == "mask" and \
                 not layer.edit_mask:
             self.canvas.set_mask_view(None)  # клік по мініатюрі шару — знову зображення
@@ -908,7 +933,7 @@ class LayersPanel(QWidget):
             # Ctrl+клік по мініатюрі шару — виділити непрозорі пікселі
             doc = self.document
             layer = doc.layers[index]
-            if not layer.has_pixels:
+            if not layer.has_pixels and not layer.is_text:
                 # У коригувального шару й групи — виділення з маски (як у CS5)
                 if layer.mask is None:
                     return
@@ -950,6 +975,10 @@ class LayersPanel(QWidget):
         if self.document.layers[index].is_group:
             self.select_layer(index)
             self.properties_requested.emit()
+            return
+        if self.document.layers[index].is_text:
+            self.set_target(index, False)
+            self.type_edit_requested.emit(index)
             return
         self.set_target(index, True)
         self.adjustment_edit_requested.emit()

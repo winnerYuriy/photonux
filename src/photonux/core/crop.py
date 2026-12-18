@@ -16,6 +16,7 @@ from photonux.core import outside as offcanvas
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.document import Document
+from photonux.core import text_layer
 from photonux.core.layer import blank_pixels
 
 CROP_NAME = QT_TRANSLATE_NOOP("Commands", "Crop")
@@ -67,8 +68,14 @@ class CropCommand(Command):
     def do(self, doc: Document) -> None:
         self.before = ([layer.pixels for layer in doc.layers], doc.width, doc.height,
                        doc.resolution, doc.selection, [layer.mask for layer in doc.layers],
-                       [(layer.outside, layer.mask_outside) for layer in doc.layers])
+                       [(layer.outside, layer.mask_outside) for layer in doc.layers],
+                       text_layer.contents(doc))
         x, y, w, h = self.rect
+        # Текст: зсув (і масштаб, якщо задано підсумковий розмір) — у матриці опису
+        sx, sy = (self.size[0] / w, self.size[1] / h) if self.size else (1.0, 1.0)
+        text_layer.transform_all(doc, [[sx, 0, -x * sx], [0, sy, -y * sy], [0, 0, 1]])
+        if self.resolution and self.resolution != doc.resolution:
+            text_layer.rescale_all(doc, doc.resolution / float(self.resolution))
         for layer in doc.layers:
             fill = (*self.background, 255) if layer.is_background else (0, 0, 0, 0)
             # Як у CS5 з «Видалити»: рамка бере й пікселі з-за краю, якщо вони
@@ -95,9 +102,11 @@ class CropCommand(Command):
         if self.resolution:
             doc.resolution = float(self.resolution)
         doc.selection = None
+        text_layer.refresh_all(doc)
 
     def undo(self, doc: Document) -> None:
-        pixels, w, h, resolution, selection, masks, outsides = self.before
+        pixels, w, h, resolution, selection, masks, outsides, texts = self.before
+        text_layer.restore_contents(doc, texts)
         for layer, old, mask, (outside, mask_outside) in zip(doc.layers, pixels, masks,
                                                               outsides, strict=True):
             layer.pixels = old

@@ -248,6 +248,18 @@ MENUS = [
         ]),
         (CLIP_CREATE_TEXT, "Alt+Ctrl+G", "clipping_mask"),
         "-",
+        # Як у CS5: «Растрування» після «Текст» (підменю «Текст» — етап 14б)
+        (QT_TRANSLATE_NOOP("MainWindow", "Rasteri&ze"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "&Type"), None, "rasterize_type"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Shape"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Fill Co&ntent"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Vector Mask"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Smart &Object"), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Layer"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "&All Layers"), None, None),
+        ]),
+        "-",
         (QT_TRANSLATE_NOOP("MainWindow", "&Group Layers"), "Ctrl+G", "group_layers"),
         (QT_TRANSLATE_NOOP("MainWindow", "&Ungroup Layers"), "Shift+Ctrl+G", "ungroup_layers"),
         (HIDE_LAYERS_TEXT, None, "hide_layers"),

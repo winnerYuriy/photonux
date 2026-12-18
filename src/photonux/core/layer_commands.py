@@ -249,6 +249,8 @@ class MergeDownCommand(Command):
         # Стиль нижнього шару «запікається» в результат, як у CS5
         self.lower_style = (lower.style, lower.fill_opacity)
         base.style, base.fill_opacity = lower.style, lower.fill_opacity
+        # Текстовий шар знизу раструється, як у CS5 (результат — звичайний шар)
+        self.lower_text = lower.text
         upper = self.upper
         if upper.clipped and lower.clipped:
             # Обидва обтравлені до тієї самої основи: верхній — як звичайний
@@ -266,6 +268,7 @@ class MergeDownCommand(Command):
         lower.outside = offcanvas.merge_over(lower, upper, doc.width, doc.height)
         lower.mask_outside = None
         lower.style, lower.fill_opacity = None, 1.0
+        lower.text = None
         lower.mask = None
         lower.edit_mask = False
         lower.touch_mask()
@@ -277,6 +280,7 @@ class MergeDownCommand(Command):
         lower.pixels = self.lower_pixels
         lower.outside, lower.mask_outside = self.lower_outside
         lower.style, lower.fill_opacity = self.lower_style
+        lower.text = self.lower_text
         lower.mask, props, lower.edit_mask = self.lower_mask
         for key, value in props.items():
             setattr(lower, key, value)

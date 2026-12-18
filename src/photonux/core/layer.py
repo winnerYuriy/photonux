@@ -42,7 +42,9 @@ def empty_pixels(width: int, height: int) -> np.ndarray:
 
 def blank_pixels(layer, width: int, height: int) -> np.ndarray:
     """Нові «пікселі» шару без власних пікселів для полотна width × height:
-    у шару-заливки — його вміст, в інших — порожній масив без пам'яті."""
+    у шару-заливки — його вміст, в інших — порожній масив без пам'яті.
+    Текстовий шар теж отримує порожній масив: його перемальовує команда,
+    що змінила полотно, після того як змінить опис (core.text_layer.refresh_all)."""
     if getattr(layer, "fill", None) is not None:
         return layer.fill.render(width, height)
     return empty_pixels(width, height)
@@ -137,6 +139,9 @@ class Layer:
     style: object = field(default=None, compare=False, repr=False)
     # Шар-заливка (етап 12а): core.fill_layer.FillContent; None — звичайний шар
     fill: object = field(default=None, compare=False, repr=False)
+    # Текстовий шар (етап 14): core.text.TextContent; None — не текстовий.
+    # Пікселі такого шару — намальований текст на все полотно (core.text_layout)
+    text: object = field(default=None, compare=False, repr=False)
     # Пікселі шару й маски за межами полотна (core.outside.Outside) або None
     outside: Outside | None = field(default=None, compare=False, repr=False)
     mask_outside: Outside | None = field(default=None, compare=False, repr=False)
@@ -197,13 +202,20 @@ class Layer:
 
     @property
     def has_pixels(self) -> bool:
-        """Шар має власні пікселі (у коригувального шару й групи їх немає)."""
-        return self.adjustment is None and not self.is_group and self.fill is None
+        """Шар має власні пікселі, які можна малювати (у коригувального шару, групи,
+        шару-заливки й текстового шару їх немає: текст спершу треба раструвати)."""
+        return (self.adjustment is None and not self.is_group and self.fill is None
+                and self.text is None)
 
     @property
     def is_fill(self) -> bool:
         """Шар-заливка (колір чи градієнт): вміст рахується з опису."""
         return self.fill is not None
+
+    @property
+    def is_text(self) -> bool:
+        """Текстовий шар: вміст рахується з опису тексту."""
+        return self.text is not None
 
     def copy(self, sparse: bool = False) -> "Layer":
         """Копія шару. sparse=True — пікселі займають пам'ять лише під
@@ -228,6 +240,8 @@ class Layer:
             layer.adjustment = self.adjustment.copy()
         if self.fill is not None:
             layer.fill = self.fill.copy()
+        if self.text is not None:
+            layer.text = self.text.copy()
         for key in STRUCTURE_PROPS:
             setattr(layer, key, getattr(self, key))
         layer.fill_opacity = self.fill_opacity
