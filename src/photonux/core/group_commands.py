@@ -65,7 +65,7 @@ class StructureCommand(Command):
             return 0
         alive = {id(l) for l in self._after[0]}
         return sum(l.pixels.nbytes for l in self._before[0]
-                   if id(l) not in alive and l.has_pixels)
+                   if id(l) not in alive and (l.has_pixels or l.is_text))
 
 
 # --- допоміжне: вибрані елементи й переставляння ------------------------------
@@ -561,7 +561,7 @@ class MergeLayersCommand(_MergeCommand):
         items = gr.selected_items(doc.layers, indices)
         if len(items) < 2:
             return False
-        has_pixels = any(doc.layers[k].has_pixels for i in items
+        has_pixels = any(doc.layers[k].has_pixels or doc.layers[k].is_text for i in items
                          for k in gr.subtree(doc.layers, i))
         return has_pixels and not any(doc.layers[i].lock_all for i in items)
 
@@ -583,7 +583,8 @@ class MergeGroupCommand(_MergeCommand):
     def allowed(doc: Document) -> bool:
         layer = doc.layers[doc.active]
         return layer.is_group and not layer.lock_all and any(
-            doc.layers[i].has_pixels for i in gr.subtree(doc.layers, doc.active))
+            doc.layers[i].has_pixels or doc.layers[i].is_text
+            for i in gr.subtree(doc.layers, doc.active))
 
     def _change(self, doc: Document) -> None:
         group = doc.layers[doc.active]

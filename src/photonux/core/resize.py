@@ -16,6 +16,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from photonux.core import outside as offcanvas
+from photonux.core import text_layer
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.core.commands import Command
 from photonux.core.crop import crop_pixels
@@ -80,10 +81,12 @@ class _WholeDocumentCommand(Command):
         self.before = ([layer.pixels for layer in doc.layers],
                        [layer.mask for layer in doc.layers], doc.width, doc.height,
                        doc.resolution, doc.selection, None if quick is None else quick.mask,
-                       [(layer.outside, layer.mask_outside) for layer in doc.layers])
+                       [(layer.outside, layer.mask_outside) for layer in doc.layers],
+                       text_layer.contents(doc))
 
     def undo(self, doc: Document) -> None:
-        pixels, masks, _w, _h, resolution, selection, quick_mask, outsides = self.before
+        pixels, masks, _w, _h, resolution, selection, quick_mask, outsides, texts = self.before
+        text_layer.restore_contents(doc, texts)
         for layer, old, mask, (outside, mask_outside) in zip(doc.layers, pixels, masks,
                                                               outsides, strict=True):
             layer.pixels = old
@@ -132,6 +135,11 @@ class ImageSizeCommand(_WholeDocumentCommand):
             for layer in doc.layers:
                 if layer.style is not None:
                     layer.style = layer.style.scaled(factor)
+        # Текст масштабується в матриці опису: за розміром у пікселях і за
+        # роздільною здатністю (кегль у пт той самий, як у CS5)
+        text_layer.transform_all(doc, [[w / doc.width, 0, 0], [0, h / doc.height, 0], [0, 0, 1]])
+        if self.resolution != doc.resolution:
+            text_layer.rescale_all(doc, doc.resolution / self.resolution)
         if (w, h) != (doc.width, doc.height):
             old_w, old_h = doc.width, doc.height
             for layer in doc.layers:
@@ -165,6 +173,7 @@ class ImageSizeCommand(_WholeDocumentCommand):
                 doc.selection = Selection._finish(0, 0, full, w, h)
             doc.sync_size()
         doc.resolution = self.resolution
+        text_layer.refresh_all(doc)
 
     def undo(self, doc: Document) -> None:
         super().undo(doc)
@@ -235,6 +244,8 @@ class CanvasSizeCommand(_WholeDocumentCommand):
         if doc.selection is not None:
             doc.selection = doc.selection.offset(-x, -y, w, h)
         doc.sync_size()
+        text_layer.transform_all(doc, [[1, 0, -x], [0, 1, -y], [0, 0, 1]])
+        text_layer.refresh_all(doc)
 
 
 def can_resize_canvas(doc: Document, width: int, height: int) -> bool:

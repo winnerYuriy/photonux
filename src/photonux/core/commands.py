@@ -59,6 +59,13 @@ class RotateCommand(Command):
         # np.rot90 з k=-1 повертає за годинниковою стрілкою
         k = {90: -1, -90: 1, 180: 2}[degrees]
         width, height = doc.width, doc.height
+        from photonux.core import text_layer
+        # Текст повертається разом із полотном (у матриці опису, без втрат)
+        text_layer.transform_all(doc, {
+            90: [[0, -1, height], [1, 0, 0], [0, 0, 1]],
+            -90: [[0, 1, 0], [-1, 0, width], [0, 0, 1]],
+            180: [[-1, 0, width], [0, -1, height], [0, 0, 1]],
+        }[degrees])
         for layer in doc.layers:
             # Пікселі за полотном повертаються разом із ним
             layer.outside = offcanvas.rotate(layer.outside, k, width, height)
@@ -72,6 +79,7 @@ class RotateCommand(Command):
                 layer.mask = np.ascontiguousarray(np.rot90(layer.mask, k))
             layer.touch_mask()
         doc.sync_size()
+        text_layer.refresh_all(doc)
 
     def do(self, doc: Document) -> None:
         self._rotate(doc, self.degrees)
@@ -89,7 +97,11 @@ class FlipCommand(Command):
                      else QT_TRANSLATE_NOOP("Commands", "Flip Canvas Vertical"))
 
     def do(self, doc: Document) -> None:
+        from photonux.core import text_layer
         axis = 1 if self.horizontal else 0
+        text_layer.transform_all(doc, [[-1, 0, doc.width], [0, 1, 0], [0, 0, 1]]
+                                 if self.horizontal else
+                                 [[1, 0, 0], [0, -1, doc.height], [0, 0, 1]])
         for layer in doc.layers:
             layer.outside = offcanvas.flip(layer.outside, self.horizontal, doc.width, doc.height)
             layer.mask_outside = offcanvas.flip(layer.mask_outside, self.horizontal,
@@ -99,6 +111,7 @@ class FlipCommand(Command):
             if layer.mask is not None:
                 layer.mask = np.ascontiguousarray(np.flip(layer.mask, axis))
             layer.touch_mask()
+        text_layer.refresh_all(doc)
 
     undo = do  # віддзеркалення скасовується ним самим
 

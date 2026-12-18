@@ -243,7 +243,8 @@ def auto_select_layer(doc: Document, x: int, y: int, target: str = "layer") -> i
         return None
     for i in range(len(doc.layers) - 1, -1, -1):
         layer = doc.layers[i]
-        if layer.has_pixels and gr.is_shown(doc.layers, i) and layer.pixels[y, x, 3] > 0:
+        if ((layer.has_pixels or layer.is_text) and gr.is_shown(doc.layers, i)
+                and layer.pixels[y, x, 3] > 0):
             if target == "group":
                 chain = gr.ancestors(doc.layers, i)
                 return chain[-1] if chain else i

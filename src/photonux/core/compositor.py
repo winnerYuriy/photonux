@@ -143,7 +143,9 @@ def _visible(layers):
 
 def _as_is(layer) -> bool:
     """Шар, який у зведенні дорівнює своїм пікселям (можна не копіювати)."""
-    return (layer.opacity >= 1.0 and not layer.mask_active and layer.has_pixels
+    # Пікселі текстового шару теж не змінюються на місці (див. core.text_layer)
+    return (layer.opacity >= 1.0 and not layer.mask_active
+            and (layer.has_pixels or layer.is_text)
             and layer.fill_opacity >= 1.0 and not style_active(layer)
             and layer.blend_mode != "dissolve")
 
