@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import ClassVar
 
@@ -79,6 +80,9 @@ from photonux.ui.menus import (
     CANT_UNDO_TEXT, LAST_FILTER_TEXT,
 )
 from photonux.ui.toolbox import ToolboxWidget, tool_name
+from photonux.ui.type_tool import TypeState
+from photonux.ui.character_panel import CharacterPanel
+from photonux.ui.paragraph_panel import ParagraphPanel
 from photonux.ui.window_files import FilesMixin
 from photonux.ui.window_view import ViewMixin
 
@@ -188,11 +192,11 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         stamp.brush_panel_requested.connect(lambda: self.toggle_brush_panel())
         type_panel = self.options_bar.panels["type_horizontal"]
         type_panel.state = self._type_state
-        type_panel.changed.connect(self.type_option_changed)
+        type_panel.changed.connect(self._type_panel_changed)
         type_panel.commit_requested.connect(lambda: self.tool_controller.typing.commit())
         type_panel.cancel_requested.connect(lambda: self.tool_controller.typing.cancel())
         type_panel.color_requested.connect(self._pick_type_color)
-        type_panel.panels.setEnabled(False)      # палітри «Символ» і «Абзац» — наступний крок
+        type_panel.panels_requested.connect(lambda: self.toggle_type_panels())
         crop.commit_requested.connect(lambda: self._crop_action(commit=True))
         crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.options_bar)
@@ -318,11 +322,54 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             "styles_dock", self.tr("Styles"), self.styles_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tabifyDockWidget(self.color_dock, self.styles_dock)
         self.color_dock.raise_()
+        # «Символ» і «Абзац»: у CS5 («Основне») вони згорнуті,
+        # тому за замовчуванням сховані й відкриваються з «Вікна» чи кнопкою панелі параметрів
+        self.character_panel = CharacterPanel()
+        self.character_panel.state = self.type_state
+        self.character_panel.changed.connect(self._type_panel_changed)
+        self.character_panel.color_requested.connect(self._pick_type_color)
+        self.character_dock = self._make_dock(
+            "character_dock", self.tr("Character"), self._scrolled(self.character_panel),
+            Qt.DockWidgetArea.RightDockWidgetArea)
+        self.paragraph_panel = ParagraphPanel()
+        self.paragraph_panel.state = self.type_state
+        self.paragraph_panel.changed.connect(self._type_panel_changed)
+        self.paragraph_dock = self._make_dock(
+            "paragraph_dock", self.tr("Paragraph"), self._scrolled(self.paragraph_panel),
+            Qt.DockWidgetArea.RightDockWidgetArea)
+        # Вкладки групи «Історія» / «Пензель»: окремий ряд палітр зробив би стовпчик вищим за екран
+        self.tabifyDockWidget(self.history_dock, self.character_dock)
+        self.tabifyDockWidget(self.history_dock, self.paragraph_dock)
+        self.history_dock.raise_()
+        for dock in self.type_docks():
+            dock.hide()
+            dock.visibilityChanged.connect(lambda _v: self.type_state_changed())
 
     def right_docks(self) -> list[QDockWidget]:
         return [self.color_dock, self.swatches_dock, self.styles_dock, self.history_dock,
                 self.brush_dock, self.brush_presets_dock, self.clone_dock, self.adjustments_dock,
                 self.masks_dock, self.layers_dock]
+
+    @staticmethod
+    def _scrolled(widget: QWidget) -> QScrollArea:
+        """Палітра в прокрутці: її висота не розтягує стовпчик палітр і вікно."""
+        scroll = QScrollArea()
+        scroll.setWidget(widget)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        return scroll
+
+    def type_docks(self) -> list[QDockWidget]:
+        return [self.character_dock, self.paragraph_dock]
+
+    def toggle_type_panels(self) -> None:
+        """Кнопка панелі параметрів «Тексту»: показати або сховати «Символ» і «Абзац»."""
+        if any(d.isVisible() and not d.visibleRegion().isEmpty() for d in self.type_docks()):
+            for dock in self.type_docks():
+                dock.hide()
+        else:
+            self.paragraph_dock.show()
+            self._show_dock(self.character_dock)
 
     def _show_dock(self, dock: QDockWidget) -> None:
         dock.show()
@@ -415,7 +462,8 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         reset = workspace.addAction(self.tr("&Reset Workspace"))
         reset.triggered.connect(self.reset_workspace)
         menu.addSeparator()
-        for widget in (self.tools_dock, self.options_bar, *self.right_docks()):
+        for widget in (self.tools_dock, self.options_bar, *self.right_docks(),
+                       *self.type_docks()):
             action = widget.toggleViewAction()
             if widget is self.brush_dock:
                 # F5 — як у CS5 (через окрему дію, бо вкладку треба ще й вивести наперед)
@@ -791,19 +839,28 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         self.toolbox.select("type_horizontal")
         self.tool_controller.typing.begin_edit(canvas, index, select_all=True)
 
-    def _type_state(self):
-        """Що показує панель «Тексту»: (стиль, вирівнювання, згладжування, набір триває)."""
+    def type_state(self) -> TypeState:
+        """Стан «Тексту» для панелі параметрів і палітр «Символ»/«Абзац»."""
         typing = self.tool_controller.typing
         if typing.active():
-            return (typing.current_style(), typing.current_paragraph().alignment,
-                    typing.draft.antialias, True)
+            return TypeState(typing.selection_styles(), typing.selection_paragraphs(),
+                             typing.draft.antialias, True, typing.draft.kind,
+                             typing.current_style())
         doc = self._document()
         if doc is not None and doc.layers[doc.active].is_text:
             content = doc.layers[doc.active].text
-            return (content.style_at(1 if content.text else 0), content.paragraphs[0].alignment,
-                    content.antialias, False)
+            chars = list(dict.fromkeys(content.char_styles())) or [content.style_at(0)]
+            paragraphs = list(dict.fromkeys(content.paragraphs))
+            return TypeState(chars, paragraphs, content.antialias, False, content.kind,
+                             content.style_at(1 if content.text else 0))
         s = self.tool_settings
-        return s.type_style, s.type_alignment, s.type_antialias, False
+        return TypeState([s.type_style], [s.type_paragraph], s.type_antialias, False, None,
+                         s.type_style)
+
+    def _type_state(self):
+        """Що показує панель «Тексту»: (стиль, вирівнювання, згладжування, набір триває)."""
+        state = self.type_state()
+        return state.style, state.paragraphs[0].alignment, state.antialias, state.typing
 
     def _pick_type_color(self) -> None:
         style = self._type_state()[0]
@@ -812,10 +869,28 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
             self.options_bar.panels["type_horizontal"].set_color(color)
 
     def type_state_changed(self) -> None:
-        """Набір тексту почався, закінчився, або змінився курсор: оновити панель параметрів."""
+        """Набір тексту почався, закінчився, змінився курсор чи вибраний шар: оновити
+        панель параметрів і відкриті палітри «Символ» і «Абзац»."""
         panel = self.options_bar.panels.get("type_horizontal")
-        if panel is not None:
+        if panel is not None and self.toolbox.current.id == "type_horizontal":
             panel.refresh()
+        for name in ("character", "paragraph"):
+            dock = getattr(self, f"{name}_dock", None)
+            if dock is not None and dock.isVisible():
+                getattr(self, f"{name}_panel").refresh()
+
+    def _type_panel_changed(self, kind: str, changes: dict) -> None:
+        """Поле палітри «Символ» чи «Абзац»: як і на панелі параметрів, стає стилем
+        нового тексту й діє на виділений текст або вибраний текстовий шар."""
+        s = self.tool_settings
+        if kind == "char":
+            s.type_style = replace(s.type_style, **changes).checked()
+        elif kind == "paragraph":
+            s.type_paragraph = replace(s.type_paragraph, **changes).checked()
+        else:
+            s.type_antialias = changes["antialias"]
+        self.type_option_changed(kind, changes)
+        self.type_state_changed()
 
     def type_option_changed(self, kind: str, changes: dict) -> None:
         """Поле панелі параметрів «Тексту» змінилося (kind: "char", "paragraph",
@@ -2137,8 +2212,7 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         for name, action in self.menu_actions.items():
             action.setEnabled(states.get(name, True))
         self._update_undo_text(history)
-        if self.toolbox.current.id == "type_horizontal":
-            self.type_state_changed()       # вибрано інший шар — інші значення на панелі
+        self.type_state_changed()       # вибрано інший шар — інші значення на панелі й палітрах
         self._update_mask_texts(doc)
         self._update_layer_texts(doc)
         self.menu_actions["toggle_all_effects"].setText(
@@ -2314,6 +2388,9 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         for dock in (self.tools_dock, *self.right_docks()):
             dock.setFloating(False)
             dock.show()
+        for dock in self.type_docks():
+            dock.setFloating(False)
+            dock.hide()
         self.options_bar.show()
         self.toolbox_widget.set_columns(1)
         self._default_dock_sizes()

@@ -144,13 +144,12 @@ class TypeOptions(ToolOptions):
 
     def _current(self):
         if self.state is None:
-            return (self.settings.type_style, self.settings.type_alignment,
+            return (self.settings.type_style, self.settings.type_paragraph.alignment,
                     self.settings.type_antialias, False)
         return self.state()
 
     def _char(self, **changes) -> None:
-        style = self.settings.type_style
-        self.settings.type_style = tx.CharStyle(**{**style.__dict__, **changes}).checked()
+        # Стиль нового тексту в tool_settings оновлює вікно (спільно з палітрами)
         self.changed.emit("char", changes)
         self.refresh()
 
@@ -179,12 +178,10 @@ class TypeOptions(ToolOptions):
 
     def _antialias_chosen(self, index: int) -> None:
         value = self.antialias.itemData(index)
-        self.settings.type_antialias = value
         self.changed.emit("antialias", {"antialias": value})
         self.refresh()
 
     def _align(self, key: str) -> None:
-        self.settings.type_alignment = key
         self.changed.emit("paragraph", {"alignment": key})
         self.refresh()
 

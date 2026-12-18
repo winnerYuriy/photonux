@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPolygonF
@@ -33,6 +34,13 @@ DRAG_MIN = 3            # пікселі екрана: менше — це кл�
 HANDLE = 7              # розмір ручки рамки на екрані
 HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
 MULTI_CLICK = 5         # п'ять кліків — увесь текст
+
+# Клавіші форматування CS5: кегль, інтерліньяж і зсув базової лінії — на 2 пт
+# (з Alt для кегля чи Ctrl для решти — на 10), кернінг і трекінг — на 20/1000 em (з Ctrl — 100)
+STEP_POINTS = 2.0
+BIG_POINTS = 10.0
+STEP_KERN = 20
+BIG_KERN = 100
 
 
 class ParagraphSizeDialog(QDialog):
@@ -61,6 +69,23 @@ class ParagraphSizeDialog(QDialog):
 
     def values(self) -> tuple[float, float]:
         return self.width_box.value(), self.height_box.value()
+
+
+@dataclass
+class TypeState:
+    """Що показують панель параметрів і палітри «Символ»/«Абзац».
+
+    chars, paragraphs — різні стилі виділення (набір), шару (вибрано текстовий
+    шар) або стиль для нового тексту; кілька різних — поле палітри порожнє.
+    style — стиль для панелі параметрів (символ біля курсора); kind — вид
+    тексту (None — ще немає тексту).
+    """
+    chars: list
+    paragraphs: list
+    antialias: str
+    typing: bool
+    kind: str | None
+    style: tx.CharStyle
 
 
 class TypeHandler:
@@ -130,7 +155,7 @@ class TypeHandler:
             matrix=(1.0, 0.0, 0.0, 1.0, float(x), float(y)),
         )
         content.set_char_style(0, 0, **style.__dict__)
-        content.set_paragraph_style(0, 0, alignment=self.settings.type_alignment)
+        content.paragraphs[0] = self.settings.type_paragraph
         return content
 
     def begin_new(self, canvas, x: float, y: float, box=None) -> None:
@@ -406,6 +431,8 @@ class TypeHandler:
         """Клавіша, яку забирає набір (а не меню й однолітерні інструменти)."""
         if not self.active():
             return False
+        if self._format_action(event) is not None:
+            return True
         key = event.key()
         mods = event.modifiers()
         ctrl = bool(mods & Qt.KeyboardModifier.ControlModifier)
@@ -427,6 +454,12 @@ class TypeHandler:
         keypad = bool(mods & Qt.KeyboardModifier.KeypadModifier)
         if key == Qt.Key.Key_Escape:
             self.cancel()
+            return True
+        action = self._format_action(event)
+        if action is not None:
+            action()
+            canvas.viewport().update()
+            self.window.type_state_changed()
             return True
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             if ctrl or keypad or key == Qt.Key.Key_Enter:
@@ -474,6 +507,126 @@ class TypeHandler:
         canvas.viewport().update()
         self.window.type_state_changed()
         return True
+
+    def _format_action(self, event):
+        """Клавіші форматування CS5 під час набору (функція без аргументів або None)."""
+        key = event.key()
+        mods = event.modifiers()
+        ctrl = bool(mods & Qt.KeyboardModifier.ControlModifier)
+        shift = bool(mods & Qt.KeyboardModifier.ShiftModifier)
+        alt = bool(mods & Qt.KeyboardModifier.AltModifier)
+        k = Qt.Key
+        if ctrl and shift:
+            if key in (k.Key_Greater, k.Key_Period):
+                return lambda: self.step_size(1, alt)
+            if key in (k.Key_Less, k.Key_Comma):
+                return lambda: self.step_size(-1, alt)
+            if key in (k.Key_Plus, k.Key_Equal):
+                position = tx.POSITION_SUB if alt else tx.POSITION_SUPER
+                return lambda: self.toggle_position(position)
+            if key == k.Key_X:
+                return lambda: self.apply_char(**{"v_scale" if alt else "h_scale": 100.0})
+            if alt and key == k.Key_A:
+                return lambda: self.apply_char(leading=None)
+            if alt:
+                return None
+            aligns = {k.Key_L: tx.ALIGN_LEFT, k.Key_C: tx.ALIGN_CENTER, k.Key_R: tx.ALIGN_RIGHT,
+                      k.Key_J: tx.JUSTIFY_LEFT, k.Key_F: tx.JUSTIFY_ALL}
+            if key in aligns:
+                return lambda: self.apply_paragraph(alignment=aligns[key])
+            toggles = {k.Key_B: "faux_bold", k.Key_I: "faux_italic", k.Key_K: "all_caps",
+                       k.Key_H: "small_caps", k.Key_U: "underline",
+                       k.Key_Slash: "strikethrough", k.Key_Question: "strikethrough"}
+            if key in toggles:
+                return lambda: self.toggle_char(toggles[key])
+            if key == k.Key_Q:
+                return lambda: self.apply_char(tracking=0)
+            return None
+        if not alt:
+            return None
+        if key in (k.Key_Left, k.Key_Right) and not shift:
+            step = (BIG_KERN if ctrl else STEP_KERN) * (1 if key == k.Key_Right else -1)
+            return lambda: self.step_kerning(step)
+        if key in (k.Key_Up, k.Key_Down):
+            amount = BIG_POINTS if ctrl else STEP_POINTS
+            if shift:   # зсув базової лінії: угору — більше
+                delta = amount if key == k.Key_Up else -amount
+                return lambda: self.adjust_chars(
+                    lambda st: {"baseline_shift": st.baseline_shift + delta})
+            # Інтерліньяж: Alt+↓ — більше (рядки розходяться), Alt+↑ — менше
+            delta = amount if key == k.Key_Down else -amount
+            return lambda: self.step_leading(delta)
+        return None
+
+    def _selection_or_typing(self) -> list:
+        start, end = self.selection()
+        if start == end:
+            return [self.typing_style or self.draft.style_at(start)]
+        return self.draft.styles_in(start, end)
+
+    def adjust_chars(self, change) -> None:
+        """Відносна зміна стилю (change(стиль) → зміни) для кожного символу виділення
+        окремо (кегль +2 пт у тексті з різними кеглями), без виділення — стилю набору."""
+        start, end = self.selection()
+        if start == end:
+            base = self.typing_style or self.draft.style_at(start)
+            self.typing_style = tx.CharStyle(**{**base.__dict__, **change(base)}).checked()
+            if not self.draft.text:
+                self.draft.set_char_style(0, 0, **change(base))
+                self._changed()
+            return
+        self._snapshot()
+        styles = self.draft.char_styles()
+        a = start
+        while a < end:
+            b = a + 1
+            while b < end and styles[b] == styles[a]:
+                b += 1
+            self.draft.set_char_style(a, b, **change(styles[a]))
+            a = b
+        self._changed()
+
+    def step_size(self, direction: int, big: bool) -> None:
+        delta = (BIG_POINTS if big else STEP_POINTS) * direction
+        self.adjust_chars(lambda st: {"size": st.size + delta})
+
+    def step_leading(self, delta: float) -> None:
+        auto = self.current_paragraph().auto_leading
+        self.adjust_chars(lambda st: {
+            "leading": (st.size * auto if st.leading is None else st.leading) + delta})
+
+    def step_kerning(self, step: int) -> None:
+        """Alt+←/→: з виділенням — трекінг, без нього — кернінг пари біля курсора."""
+        start, end = self.selection()
+        if start != end:
+            self.adjust_chars(lambda st: {"tracking": st.tracking + step})
+            return
+        if start == 0:
+            return
+        style = self.draft.style_at(start)
+        base = style.kerning if isinstance(style.kerning, int) else 0
+        self._snapshot()
+        self.draft.set_char_style(start - 1, start, kerning=base + step)
+        self._changed()
+
+    def toggle_char(self, name: str) -> None:
+        """Кнопки й клавіші «Напівжирний», «Усі прописні»…: вмикає, якщо хоч у
+        одного символу виділення вимкнено, інакше вимикає (як у CS5)."""
+        value = not all(getattr(st, name) for st in self._selection_or_typing())
+        self.apply_char(**{name: value})
+
+    def toggle_position(self, position: str) -> None:
+        current = all(st.position == position for st in self._selection_or_typing())
+        self.apply_char(position=tx.POSITION_NORMAL if current else position)
+
+    def selection_styles(self) -> list:
+        """Стилі символів, які показують палітри (кілька — поле порожнє)."""
+        return self._selection_or_typing()
+
+    def selection_paragraphs(self) -> list:
+        start, end = self.selection()
+        first, last = self.draft.paragraph_index(start), self.draft.paragraph_index(end)
+        return self.draft.paragraphs[first:last + 1]
 
     def _horizontal(self, right: bool, word: bool) -> int:
         text, pos = self.draft.text, self.cursor
