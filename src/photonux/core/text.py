@@ -104,7 +104,8 @@ class CharStyle:
     і наступним); tracking — 1/1000 em; h_scale, v_scale — масштаб, %;
     baseline_shift — зсув базової лінії, пт; color — (r, g, b);
     faux_bold, faux_italic — синтетичні «Напівжирний» і «Курсив»;
-    language — мова (для словників; поки лише зберігається).
+    language — мова (для словників; поки лише зберігається);
+    vertical_upright — латиниця у вертикальному тексті стоїть прямо (False — на боці).
     """
     family: str = DEFAULT_FAMILY
     style: str = DEFAULT_STYLE
@@ -126,6 +127,10 @@ class CharStyle:
     fractional_widths: bool = True
     no_break: bool = False
     language: str = "uk"
+    # Латиниця й цифри у вертикальному тексті: True — стоять прямо одна під одною,
+    # False — лежать на боці (повернуті на 90°). Пункт меню «Символу» «Стандартне
+    # вертикальне вирівнювання латиниці». За замовчуванням — прямо (погоджено 2026-12-18)
+    vertical_upright: bool = True
 
     def checked(self) -> "CharStyle":
         """Той самий стиль зі значеннями в межах CS5; невідомі ключі — помилка."""

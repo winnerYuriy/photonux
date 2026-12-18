@@ -193,3 +193,12 @@ def test_layer_name_from_text():
 def test_points_to_pixels():
     assert tx.points_to_pixels(12, 72) == 12
     assert tx.points_to_pixels(12, 300) == pytest.approx(50)
+
+
+def test_vertical_upright_defaults_and_round_trip():
+    """Латиниця у вертикальному тексті за замовчуванням стоїть прямо (14б)."""
+    assert tx.CharStyle().vertical_upright is True
+    assert "vertical_upright" not in tx.CharStyle().to_dict()
+    style = tx.CharStyle(vertical_upright=False)
+    assert style.to_dict()["vertical_upright"] is False
+    assert tx.CharStyle.from_dict(style.to_dict()) == style

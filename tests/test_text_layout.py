@@ -236,11 +236,142 @@ def test_missing_font_falls_back_and_still_draws():
     assert pixels[..., 3].any()
 
 
-def test_vertical_type_is_not_in_14a():
-    text = content("H")
-    text.orientation = tx.VERTICAL
-    with pytest.raises(NotImplementedError):
-        tl.TextLayout(text, 72)
+# --- вертикальний текст (етап 14б) ---------------------------------------------
+
+
+def vertical(text: str, x=300.0, y=50.0, **style) -> tx.TextContent:
+    result = tx.TextContent(orientation=tx.VERTICAL, matrix=(1.0, 0.0, 0.0, 1.0, x, y))
+    result.set_char_style(0, 0, **({"size": 40.0} | style))
+    result.insert(0, text)
+    return result
+
+
+def vertical_paragraph(text: str, box=(200.0, 200.0), **style) -> tx.TextContent:
+    result = tx.TextContent(kind=tx.PARAGRAPH, orientation=tx.VERTICAL, box=box,
+                            matrix=(1.0, 0.0, 0.0, 1.0, 20.0, 10.0))
+    result.set_char_style(0, 0, **({"size": 40.0} | style))
+    result.insert(0, text)
+    return result
+
+
+def test_vertical_characters_stack_downwards_from_click():
+    layout = tl.TextLayout(vertical("ABC"), 72)
+    assert len(layout.columns) == 1
+    tops = [cell.top for cell in layout.columns[0].cells]
+    assert tops == [0.0, 40.0, 80.0]               # клітинка — квадрат кегля
+    left, top, right, bottom = ink(layout.render(600, 400))
+    assert abs((left + right) / 2 - 300) <= 4       # вісь стовпця — точка кліку
+    assert top >= 50 and bottom <= 50 + 120
+    assert bottom - top > 90                        # три літери одна під одною
+    assert right - left < 40                        # а не в рядок
+
+
+def test_vertical_paragraphs_go_right_to_left():
+    layout = tl.TextLayout(vertical("AB\nCD"), 72)
+    first, second = layout.columns
+    assert first.axis == 0.0 and second.axis == pytest.approx(-48.0)   # «Авто» 120 %
+    assert (first.text_start, first.text_end, second.text_start) == (0, 2, 3)
+
+
+def test_vertical_tracking_and_leading():
+    layout = tl.TextLayout(vertical("AB\nC", tracking=500, leading=100.0), 72)
+    first, second = layout.columns
+    assert first.cells[1].top == pytest.approx(60.0)        # 40 + 500/1000 em
+    assert second.axis == pytest.approx(-100.0)
+
+
+def test_vertical_point_alignment_is_relative_to_click():
+    text = vertical("AB")
+    text.set_paragraph_style(0, 0, alignment=tx.ALIGN_CENTER)
+    centered = tl.TextLayout(text, 72).columns[0]
+    assert centered.top == pytest.approx(-40.0)
+    text.set_paragraph_style(0, 0, alignment=tx.ALIGN_RIGHT)
+    bottom = tl.TextLayout(text, 72).columns[0]
+    assert bottom.bottom == pytest.approx(0.0)
+
+
+def test_vertical_paragraph_wraps_by_box_height_at_spaces():
+    layout = tl.TextLayout(vertical_paragraph("ab cd ef"), 72)
+    texts = [layout.content.text[c.text_start:c.text_end] for c in layout.columns]
+    assert texts == ["ab cd ", "ef"]
+    assert layout.columns[0].right == pytest.approx(200.0)  # перший стовпець — біля правого краю
+    assert layout.columns[1].axis < layout.columns[0].axis
+    assert not layout.overflow
+
+
+def test_vertical_paragraph_without_spaces_breaks_anywhere():
+    layout = tl.TextLayout(vertical_paragraph("abcdefgh"), 72)
+    texts = [layout.content.text[c.text_start:c.text_end] for c in layout.columns]
+    assert texts == ["abcde", "fgh"]
+
+
+def test_vertical_paragraph_overflow_hides_columns():
+    layout = tl.TextLayout(vertical_paragraph("abcde" * 6, box=(100.0, 200.0)), 72)
+    assert layout.overflow
+    assert all(c.visible == (c.left >= 0) for c in layout.columns)
+    pixels = layout.render(400, 400)
+    assert not pixels[:, :20, 3].any()              # ліворуч від рамки нічого
+
+
+def test_vertical_caret_hit_test_and_selection():
+    text = vertical("ABC")
+    layout = tl.TextLayout(text, 72)
+    (x0, y0), (x1, y1) = layout.caret(1)
+    assert y0 == y1 == pytest.approx(90.0)           # горизонтальна риска між A і B
+    assert x0 < 300 < x1
+    assert layout.hit_test(300, 50 + 55) == 1
+    assert layout.hit_test(300, 50 + 65) == 2
+    assert layout.hit_test(300, 400) == 3
+    (polygon,) = layout.selection_polygons(0, 2)
+    ys = [p[1] for p in polygon]
+    assert min(ys) == pytest.approx(50.0) and max(ys) == pytest.approx(130.0)
+    assert layout.line_bounds(1) == (0, 3)
+
+
+def test_vertical_move_goes_between_columns():
+    layout = tl.TextLayout(vertical("ABC\nDEF"), 72)
+    assert layout.vertical_move(1, 1) == 5           # у наступний стовпець ліворуч
+    assert layout.vertical_move(5, -1) == 1
+    assert layout.vertical_move(1, -1) == 0
+    assert layout.vertical_move(5, 1) == 7
+
+
+def test_sideways_roman_lies_on_its_side():
+    upright = tl.TextLayout(vertical("WWW"), 72)
+    sideways = tl.TextLayout(vertical("WWW", vertical_upright=False), 72)
+    a = ink(upright.render(600, 400))
+    b = ink(sideways.render(600, 400))
+    # Повернута «W» вужча впоперек стовпця й займає по вертикалі свою ширину
+    assert (b[2] - b[0]) < (a[2] - a[0])
+    assert sideways.columns[0].cells[1].top == pytest.approx(
+        sideways.columns[0].cells[0].advance)
+
+
+def test_cjk_is_always_upright():
+    layout = tl.TextLayout(vertical("中", vertical_upright=False), 72)
+    assert layout.columns[0].cells[0].upright
+
+
+def test_empty_vertical_text_has_column_for_caret():
+    layout = tl.TextLayout(vertical(""), 72)
+    assert len(layout.columns) == 1
+    (x0, _y0), (x1, _y1) = layout.caret(0)
+    assert x0 < x1
+    assert not layout.render(100, 100)[..., 3].any()
+
+
+def test_vertical_text_outside_canvas_renders_partly():
+    layout = tl.TextLayout(vertical("ABCDE", x=5.0, y=-60.0), 72)
+    region = layout.render_region(-40, -100, 60, 200)
+    pixels = layout.render(100, 100)
+    assert region[..., 3].any() and pixels[..., 3].any()
+    # Частина над полотном є в region, але не на полотні
+    assert region[:100, :, 3].any()
+
+
+def test_horizontal_layout_has_no_columns():
+    layout = tl.TextLayout(content("H"), 72)
+    assert not layout.vertical and not layout.columns and layout.lines
 
 
 def test_unpremultiply():

@@ -21,6 +21,7 @@ core.text.TextContent і отримує звідси лише числа й ма
 from __future__ import annotations
 
 import math
+import unicodedata
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -185,6 +186,61 @@ class _Line:
         return self.baseline + self.line.descent()
 
 
+class _Cell:
+    """Один символ вертикального тексту: його рядок Qt і місце в стовпці.
+
+    top — верх клітинки символу (локально), advance — її висота (крок по
+    вертикалі разом із трекінгом), upright — символ стоїть прямо (інакше лежить
+    на боці, повернутий на 90° за годинниковою стрілкою)."""
+
+    __slots__ = ("pos", "layout", "line", "upright", "advance", "width", "top", "axis",
+                 "leading", "extent")
+
+    def __init__(self, pos: int, layout: QTextLayout, line: QTextLine, upright: bool,
+                 advance: float, width: float, leading: float, extent: float):
+        self.pos = pos
+        self.layout = layout
+        self.line = line
+        self.upright = upright
+        self.advance = advance
+        self.width = width        # ширина символу впоперек стовпця
+        self.leading = leading    # інтерліньяж символу (відстань між стовпцями)
+        self.extent = extent      # висота клітинки без трекінгу (для курсора)
+        self.top = 0.0
+        self.axis = 0.0           # x осі стовпця (центр символів)
+
+
+class _Column:
+    """Стовпець вертикального тексту: символи [text_start, text_end) і вісь x."""
+
+    __slots__ = ("cells", "text_start", "text_end", "axis", "top", "bottom", "width",
+                 "visible", "paragraph")
+
+    def __init__(self, paragraph: int, text_start: int):
+        self.cells: list[_Cell] = []
+        self.paragraph = paragraph
+        self.text_start = text_start
+        self.text_end = text_start
+        self.axis = 0.0
+        self.top = 0.0
+        self.bottom = 0.0
+        self.width = 0.0          # ширина стовпця (найбільший кегль)
+        self.visible = True
+
+    @property
+    def left(self) -> float:
+        return self.axis - self.width / 2.0
+
+    @property
+    def right(self) -> float:
+        return self.axis + self.width / 2.0
+
+
+def _always_upright(ch: str) -> bool:
+    """Символи CJK повної ширини стоять прямо завжди (як у CS5)."""
+    return unicodedata.east_asian_width(ch) in ("W", "F")
+
+
 class TextLayout:
     """Розкладений текст одного шару: межі, курсор, виділення, пікселі.
 
@@ -198,14 +254,214 @@ class TextLayout:
     """
 
     def __init__(self, content: tx.TextContent, resolution: float) -> None:
-        if content.orientation != tx.HORIZONTAL:
-            raise NotImplementedError("vertical type comes in stage 14b")
         self.content = content
         self.resolution = float(resolution)
+        self.vertical = content.orientation == tx.VERTICAL
         self.lines: list[_Line] = []
+        self.columns: list[_Column] = []
         self.overflow = False
         self._layouts: list[QTextLayout] = []
-        self._build()
+        if self.vertical:
+            self._build_vertical()
+        else:
+            self._build()
+
+    # --- вертикальний текст (етап 14б) ---------------------------------------
+    #
+    # Символи йдуть стовпцями згори вниз, стовпці — справа наліво. Локальні
+    # координати: для точкового тексту (0, 0) — верх осі першого стовпця (місце
+    # кліку), для абзацного — лівий верхній кут рамки. Вирівнювання абзацу:
+    # «ліворуч» — угору, «по центру» — по центру, «праворуч» — донизу; відступи
+    # «ліворуч / праворуч» — зверху / знизу. Інтерліньяж — відстань між осями
+    # стовпців. Кернінг пар Qt між символами вертикального тексту не діє.
+
+    def _cell(self, pos: int, style: tx.CharStyle) -> _Cell:
+        ch = self.content.text[pos]
+        fmt = self._format(style)
+        layout = QTextLayout(ch, fmt.font())
+        item = QTextLayout.FormatRange()
+        item.start, item.length, item.format = 0, 1, fmt
+        layout.setFormats([item])
+        option = QTextOption()
+        option.setWrapMode(QTextOption.WrapMode.NoWrap)
+        layout.setTextOption(option)
+        layout.beginLayout()
+        line = layout.createLine()
+        line.setLineWidth(1.0e7)
+        layout.endLayout()
+        self._layouts.append(layout)
+        size = self._px(style.size)
+        upright = style.vertical_upright or _always_upright(ch)
+        natural = line.naturalTextWidth()
+        extra = style.tracking
+        if style.kerning not in (tx.KERN_METRICS, tx.KERN_OPTICAL):
+            extra += style.kerning
+        spacing = extra / 1000.0 * size
+        if upright:
+            # Клітинка — квадрат кегля, розтягнутий вертикальним масштабом
+            extent = size * style.v_scale / 100.0
+            width = max(natural - (spacing if extra else 0.0), 0.0)
+        else:
+            extent = max(natural - (spacing if extra else 0.0), 0.0)
+            width = line.ascent() + line.descent()
+        leading = self._px(style.leading if style.leading is not None
+                           else style.size * self.content.paragraphs[
+                               self.content.paragraph_index(pos)].auto_leading)
+        return _Cell(pos, layout, line, upright, extent + spacing, width, leading, extent)
+
+    def _build_vertical(self) -> None:
+        content = self.content
+        point = content.kind == tx.POINT
+        box_w, box_h = content.box
+        axis: float | None = None
+        previous: _Column | None = None
+        ranges = content.paragraph_ranges()
+        styles = content.char_styles()
+        for number, ((start, end), paragraph) in enumerate(
+                zip(ranges, content.paragraphs, strict=True)):
+            top_indent = self._px(paragraph.indent_left)
+            bottom_indent = self._px(paragraph.indent_right)
+            first_indent = self._px(paragraph.indent_first)
+            cells = [self._cell(pos, styles[pos]) for pos in range(start, end)]
+            columns: list[_Column] = []
+            column = _Column(number, start)
+            limit = None if point else box_h - bottom_indent
+            y = top_indent + first_indent
+            space_break = -1            # остання клітинка-пробіл у стовпці
+            i = 0
+            while i < len(cells):
+                cell = cells[i]
+                if (limit is not None and column.cells and y + cell.extent > limit + 1e-6
+                        and not content.text[cell.pos].isspace()):
+                    # Перенос: після останнього пробілу стовпця, інакше — перед символом
+                    keep = space_break + 1 if space_break >= 0 else len(column.cells)
+                    moved = column.cells[keep:]
+                    column.cells = column.cells[:keep]
+                    column.text_end = column.cells[-1].pos + 1 if column.cells else column.text_start
+                    columns.append(column)
+                    column = _Column(number, column.text_end)
+                    y = top_indent
+                    space_break = -1
+                    for item in moved:
+                        item.top = y
+                        y += item.advance
+                        column.cells.append(item)
+                        if content.text[item.pos].isspace():
+                            space_break = len(column.cells) - 1
+                    continue
+                cell.top = y
+                y += cell.advance
+                column.cells.append(cell)
+                column.text_end = cell.pos + 1
+                if content.text[cell.pos].isspace():
+                    space_break = len(column.cells) - 1
+                i += 1
+            columns.append(column)
+            for col in columns:
+                self._place_column(col, paragraph, point, box_h, top_indent, bottom_indent,
+                                   first_indent if col is columns[0] else 0.0)
+                size = max((c.width for c in col.cells), default=0.0)
+                fallback = self._px(content.style_at(col.text_start).size)
+                col.width = max(size, fallback)
+                lead = max((c.leading for c in col.cells), default=self._px(
+                    content.style_at(col.text_start).size * paragraph.auto_leading))
+                if axis is None:
+                    axis = 0.0 if point else box_w - col.width / 2.0
+                else:
+                    axis -= lead
+                    if previous is not None and previous.paragraph != number and col is columns[0]:
+                        axis -= self._px(content.paragraphs[number - 1].space_after)
+                        axis -= self._px(paragraph.space_before)
+                col.axis = axis
+                for c in col.cells:
+                    c.axis = axis
+                self.columns.append(col)
+                previous = col
+        if not point:
+            # Стовпці, що не вмістилися в рамку, не показуються (як у CS5)
+            for col in self.columns:
+                if col.left < -1e-6:
+                    col.visible = False
+                    self.overflow = True
+
+    @staticmethod
+    def _place_column(col: _Column, paragraph: tx.ParagraphStyle, point: bool, box_h: float,
+                      top_indent: float, bottom_indent: float, first_indent: float) -> None:
+        """Вертикальне вирівнювання стовпця (угору, по центру, донизу)."""
+        if col.cells:
+            used = col.cells[-1].top + col.cells[-1].extent - col.cells[0].top
+        else:
+            used = 0.0
+        alignment = paragraph.alignment
+        start = top_indent + first_indent
+        if point:
+            if alignment == tx.ALIGN_CENTER:
+                start = -used / 2.0
+            elif alignment == tx.ALIGN_RIGHT:
+                start = -used - bottom_indent
+        else:
+            room = box_h - top_indent - first_indent - bottom_indent
+            if alignment == tx.ALIGN_CENTER:
+                start += (room - used) / 2.0
+            elif alignment == tx.ALIGN_RIGHT:
+                start += room - used
+        shift = start - (col.cells[0].top if col.cells else 0.0)
+        for cell in col.cells:
+            cell.top += shift
+        col.top = start
+        col.bottom = start + used
+
+    def _draw_cells(self, painter: QPainter) -> None:
+        base = painter.transform()
+        for col in self.columns:
+            if not col.visible:
+                continue
+            for cell in col.cells:
+                line = cell.line
+                if cell.upright:
+                    # Базова лінія — так, щоб висота шрифту стала по центру клітинки
+                    height = line.ascent() + line.descent()
+                    baseline = cell.top + (cell.extent - height) / 2.0 + line.ascent()
+                    x = cell.axis - line.naturalTextWidth() / 2.0
+                    painter.setTransform(QTransform.fromTranslate(x, baseline - line.ascent())
+                                         * base)
+                else:
+                    offset = (line.ascent() - line.descent()) / 2.0
+                    turn = QTransform()
+                    turn.translate(cell.axis - offset, cell.top)
+                    turn.rotate(90)
+                    painter.setTransform(QTransform.fromTranslate(0, -line.ascent()) * turn
+                                         * base)
+                line.draw(painter, QPointF(0, 0))
+        painter.setTransform(base)
+
+    def _column_for(self, pos: int) -> _Column:
+        for index, col in enumerate(self.columns):
+            if col.text_start <= pos <= col.text_end:
+                if pos == col.text_end and index + 1 < len(self.columns):
+                    following = self.columns[index + 1]
+                    if following.paragraph == col.paragraph and following.text_start == pos:
+                        continue
+                return col
+        return self.columns[-1]
+
+    @staticmethod
+    def _cursor_y(col: _Column, pos: int) -> float:
+        for cell in col.cells:
+            if cell.pos >= pos:
+                return cell.top
+        if col.cells:
+            last = col.cells[-1]
+            return last.top + last.advance
+        return col.top
+
+    def _vertical_hit(self, local: QPointF) -> int:
+        cols = [c for c in self.columns if c.visible] or self.columns[:1]
+        best = min(cols, key=lambda c: abs(local.x() - c.axis))
+        for cell in best.cells:
+            if local.y() < cell.top + cell.advance / 2.0:
+                return cell.pos
+        return best.text_end
 
     def _px(self, points: float) -> float:
         return tx.points_to_pixels(points, self.resolution)
@@ -303,6 +559,11 @@ class TextLayout:
         if self.content.kind == tx.PARAGRAPH:
             return QRectF(0, 0, *self.content.box)
         rect = QRectF()
+        if self.vertical:
+            for col in self.columns:
+                col_rect = QRectF(col.left, col.top, col.width, max(col.bottom - col.top, 1.0))
+                rect = col_rect if rect.isNull() else rect.united(col_rect)
+            return rect
         for item in self.lines:
             line_rect = QRectF(item.line.x(), item.top,
                                item.line.naturalTextWidth(), item.bottom - item.top)
@@ -333,6 +594,10 @@ class TextLayout:
     def hit_test(self, x: float, y: float) -> int:
         """Позиція курсора для точки (x, y) документа (клік текстовим інструментом)."""
         local = self.to_local(x, y)
+        if self.vertical:
+            if local is None or not self.columns:
+                return 0
+            return max(0, min(self._vertical_hit(local), len(self.content.text)))
         lines = [item for item in self.lines if item.visible] or self.lines[:1]
         if local is None or not lines:
             return 0
@@ -362,8 +627,17 @@ class TextLayout:
         return x
 
     def caret(self, pos: int) -> tuple[tuple[float, float], tuple[float, float]]:
-        """Курсор у позиції pos: верхня й нижня точки в координатах документа."""
-        item = self._line_for(max(0, min(pos, len(self.content.text))))
+        """Курсор у позиції pos: верхня й нижня точки в координатах документа
+        (для вертикального тексту — ліва й права точки горизонтальної риски)."""
+        pos = max(0, min(pos, len(self.content.text)))
+        if self.vertical:
+            col = self._column_for(pos)
+            y = self._cursor_y(col, pos)
+            matrix = self.transform()
+            a = matrix.map(QPointF(col.left, y))
+            b = matrix.map(QPointF(col.right, y))
+            return (a.x(), a.y()), (b.x(), b.y())
+        item = self._line_for(pos)
         x = self._cursor_x(item, pos)
         matrix = self.transform()
         a = matrix.map(QPointF(x, item.top))
@@ -375,6 +649,16 @@ class TextLayout:
         start, end = sorted((start, end))
         out = []
         matrix = self.transform()
+        if self.vertical:
+            for col in self.columns:
+                a, b = max(start, col.text_start), min(end, col.text_end)
+                if a >= b or not col.visible:
+                    continue
+                y0, y1 = self._cursor_y(col, a), self._cursor_y(col, b)
+                corners = [QPointF(col.left, y0), QPointF(col.right, y0),
+                           QPointF(col.right, y1), QPointF(col.left, y1)]
+                out.append([(p.x(), p.y()) for p in (matrix.map(c) for c in corners)])
+            return out
         for item in self.lines:
             a, b = max(start, item.text_start), min(end, item.text_end)
             if a >= b or not item.visible:
@@ -386,7 +670,9 @@ class TextLayout:
         return out
 
     def line_index(self, pos: int) -> int:
-        """Номер рядка, у якому стоїть курсор pos."""
+        """Номер рядка (у вертикальному тексті — стовпця), у якому стоїть курсор pos."""
+        if self.vertical:
+            return self.columns.index(self._column_for(max(0, min(pos, len(self.content.text)))))
         return self.lines.index(self._line_for(max(0, min(pos, len(self.content.text)))))
 
     def vertical_move(self, pos: int, delta: int) -> int:
@@ -394,10 +680,19 @@ class TextLayout:
         (↑ / ↓ під час набору). За першим рядком — початок, за останнім — кінець."""
         index = self.line_index(pos)
         target = index + delta
+        count = len(self.columns) if self.vertical else len(self.lines)
         if target < 0:
             return 0
-        if target >= len(self.lines):
+        if target >= count:
             return len(self.content.text)
+        if self.vertical:
+            # Сусідній стовпець, той самий рівень по y (←/→ у вертикальному тексті)
+            y = self._cursor_y(self.columns[index], pos)
+            col = self.columns[target]
+            for cell in col.cells:
+                if y < cell.top + cell.advance / 2.0:
+                    return cell.pos
+            return col.text_end
         x = self._cursor_x(self.lines[index], pos)
         item = self.lines[target]
         offset = item.line.xToCursor(x - item.line.x())
@@ -405,6 +700,9 @@ class TextLayout:
 
     def line_bounds(self, pos: int) -> tuple[int, int]:
         """Початок і кінець рядка з курсором pos (Home / End, потрійний клік)."""
+        if self.vertical:
+            col = self._column_for(max(0, min(pos, len(self.content.text))))
+            return col.text_start, col.text_end
         item = self._line_for(max(0, min(pos, len(self.content.text))))
         return item.text_start, item.text_end
 
@@ -424,10 +722,16 @@ class TextLayout:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, smooth)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, smooth)
         painter.setTransform(self.transform(), True)
+        self._draw_lines(painter)
+        painter.restore()
+
+    def _draw_lines(self, painter: QPainter) -> None:
+        if self.vertical:
+            self._draw_cells(painter)
+            return
         for item in self.lines:
             if item.visible:
                 item.line.draw(painter, QPointF(0, 0))
-        painter.restore()
 
     # --- пікселі -----------------------------------------------------------
 
@@ -468,9 +772,7 @@ class TextLayout:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, smooth)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, smooth)
         painter.setTransform(self.transform() * QTransform.fromTranslate(-left, -top))
-        for item in self.lines:
-            if item.visible:
-                item.line.draw(painter, QPointF(0, 0))
+        self._draw_lines(painter)
         painter.end()
         return _unpremultiply(image)
 
