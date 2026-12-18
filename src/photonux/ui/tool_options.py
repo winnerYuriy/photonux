@@ -1331,3 +1331,8 @@ OPTIONS_CLASSES = {
     "sponge": SpongeOptions,
     "eyedropper": EyedropperOptions,
 }
+
+# Панель «Тексту» — в окремому модулі (він бере ToolOptions звідси, тож імпорт — у кінці)
+from photonux.ui.type_options import TypeOptions  # noqa: E402
+
+OPTIONS_CLASSES["type_horizontal"] = TypeOptions

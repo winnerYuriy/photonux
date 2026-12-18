@@ -17,6 +17,7 @@ from photonux.core.heal import PATCH_SOURCE, PROXIMITY
 from photonux.core.retouch import TOOLS as RETOUCH_TOOLS
 from photonux.core.retouch import RetouchOptions
 from photonux.core.select_color import WandSettings
+from photonux.core.text import ALIGN_LEFT, ANTIALIAS_SHARP, CharStyle
 
 # Кроки зміни розміру клавішами [ ] (до якого розміру — який крок)
 SIZE_STEPS = [(10, 1), (100, 10), (200, 25), (300, 50), (MAX_SIZE, 100)]
@@ -118,6 +119,11 @@ class ToolSettings:
     quick_mask_masked_areas: bool = True
     quick_mask_color: tuple = (255, 0, 0)
     quick_mask_opacity: float = 0.5
+    # «Текст» (етап 14): стиль, яким друкуватиметься новий текст (панель параметрів,
+    # палітра «Символ»), вирівнювання й згладжування — як у CS5 за замовчуванням
+    type_style: CharStyle = field(default_factory=CharStyle)
+    type_alignment: str = ALIGN_LEFT
+    type_antialias: str = ANTIALIAS_SHARP
 
     def settings_for(self, tool_id: str) -> BrushSettings | None:
         """Збережені параметри пензля інструмента (ті, що змінюються на панелі)."""

@@ -23,7 +23,8 @@ BLACK = QColor(0, 0, 0)
 WHITE = QColor(255, 255, 255)
 
 # Курсори, для яких досить стандартних форм Qt
-QT_SHAPES = {"arrow": Qt.CursorShape.ArrowCursor, "brush_tip": Qt.CursorShape.BlankCursor}
+QT_SHAPES = {"arrow": Qt.CursorShape.ArrowCursor, "brush_tip": Qt.CursorShape.BlankCursor,
+             "ibeam": Qt.CursorShape.IBeamCursor}
 
 
 def _line(path: QPainterPath, *points: tuple[float, float]) -> None:

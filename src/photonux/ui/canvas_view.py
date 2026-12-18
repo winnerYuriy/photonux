@@ -425,7 +425,18 @@ class CanvasView(QGraphicsView):
         area = self.mapFromScene(QRectF(point.x() - r, point.y() - r, 2 * r, 2 * r))
         self.viewport().update(area.boundingRect().adjusted(-3, -3, 3, 3))
 
+    def event(self, event) -> bool:  # noqa: N802
+        # Під час набору тексту клавіші (літери, Ctrl+Z, Ctrl+A…) — для тексту,
+        # а не для однолітерних інструментів і пунктів меню
+        if (event.type() == QEvent.Type.ShortcutOverride and self.controller is not None
+                and self.controller.consumes_shortcut(event)):
+            event.accept()
+            return True
+        return super().event(event)
+
     def keyPressEvent(self, event) -> None:  # noqa: N802
+        if self.controller is not None and self.controller.key_event(self, event):
+            return
         arrow = event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down)
         if (self.controller is not None and (arrow or not event.isAutoRepeat())
                 and self.controller.key(self, event.key(), event.modifiers())):

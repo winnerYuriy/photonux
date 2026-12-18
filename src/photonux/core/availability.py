@@ -163,6 +163,8 @@ def _layer_states(doc) -> dict[str, bool]:
         "merge_visible": lc.MergeVisibleCommand.allowed(doc),
         "flatten_image": len(doc.layers) > 1,
         "layer_content_options": layer.is_adjustment or layer.is_fill,
+        # «Шар → Растрування → Текст»: один вибраний текстовий шар (етап 14)
+        "rasterize_type": layer.is_text and not several and not layer.lock_all,
         "mask_reveal_all": can_add, "mask_hide_all": can_add,
         "mask_reveal_selection": can_add and has_sel,
         "mask_hide_selection": can_add and has_sel,
@@ -220,7 +222,7 @@ def _merge_allowed(doc, selected) -> bool:
 
 
 _LAYER = ("delete_layer", "layer_from_background", "merge_down", "merge_visible",
-          "flatten_image", "layer_content_options", "mask_reveal_all", "mask_hide_all",
+          "flatten_image", "layer_content_options", "rasterize_type", "mask_reveal_all", "mask_hide_all",
           "mask_reveal_selection", "mask_hide_selection", "mask_delete", "mask_apply",
           "mask_toggle_enabled", "mask_toggle_linked", "group_from_layers", "group_layers",
           "ungroup_layers", "clipping_mask", "hide_layers", "lock_group_layers", *ARRANGE)

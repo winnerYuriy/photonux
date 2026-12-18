@@ -385,6 +385,50 @@ class TextLayout:
             out.append([(p.x(), p.y()) for p in (matrix.map(c) for c in corners)])
         return out
 
+    def line_index(self, pos: int) -> int:
+        """Номер рядка, у якому стоїть курсор pos."""
+        return self.lines.index(self._line_for(max(0, min(pos, len(self.content.text)))))
+
+    def vertical_move(self, pos: int, delta: int) -> int:
+        """Курсор на рядок вище (delta = -1) чи нижче (+1), у тому самому місці по x
+        (↑ / ↓ під час набору). За першим рядком — початок, за останнім — кінець."""
+        index = self.line_index(pos)
+        target = index + delta
+        if target < 0:
+            return 0
+        if target >= len(self.lines):
+            return len(self.content.text)
+        x = self._cursor_x(self.lines[index], pos)
+        item = self.lines[target]
+        offset = item.line.xToCursor(x - item.line.x())
+        return max(item.text_start, min(item.start + offset, item.text_end))
+
+    def line_bounds(self, pos: int) -> tuple[int, int]:
+        """Початок і кінець рядка з курсором pos (Home / End, потрійний клік)."""
+        item = self._line_for(max(0, min(pos, len(self.content.text))))
+        return item.text_start, item.text_end
+
+    def contains(self, x: float, y: float, pad: float = 4.0) -> bool:
+        """Точка документа над текстом (клік текстовим інструментом — правка шару)."""
+        local = self.to_local(x, y)
+        if local is None:
+            return False
+        rect = self.local_rect().adjusted(-pad, -pad, pad, pad)
+        return rect.contains(local)
+
+    def paint(self, painter: QPainter) -> None:
+        """Намалювати текст painter'ом у координатах документа (показ нового
+        тексту на полотні, поки його набирають)."""
+        painter.save()
+        smooth = self.content.antialias != tx.ANTIALIAS_NONE
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, smooth)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, smooth)
+        painter.setTransform(self.transform(), True)
+        for item in self.lines:
+            if item.visible:
+                item.line.draw(painter, QPointF(0, 0))
+        painter.restore()
+
     # --- пікселі -----------------------------------------------------------
 
     def render(self, width: int, height: int) -> np.ndarray:
