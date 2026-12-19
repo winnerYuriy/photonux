@@ -144,6 +144,8 @@ def resolve(state: CursorState, prefs: CursorPrefs = DEFAULT_PREFS) -> Cursor:
         return Cursor("crosshair")       # як у CS5: хрестик
     if tool == "type_horizontal":
         return Cursor("ibeam")           # текстовий курсор, як у CS5
+    if tool == "type_vertical":
+        return Cursor("ibeam_vertical")
     if tool in ("paint_bucket", "patch", "red_eye"):
         return Cursor("precise" if precise_other else tool)
     return Cursor("arrow")

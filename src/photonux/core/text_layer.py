@@ -27,6 +27,7 @@ EDIT_NAME = QT_TRANSLATE_NOOP("Commands", "Edit Type Layer")
 RASTERIZE_NAME = QT_TRANSLATE_NOOP("Commands", "Rasterize Type")
 MOVE_NAME = QT_TRANSLATE_NOOP("Commands", "Move")
 TRANSFORM_NAME = QT_TRANSLATE_NOOP("Commands", "Free Transform")
+ORIENTATION_NAME = QT_TRANSLATE_NOOP("Commands", "Change Text Orientation")
 
 
 def is_text(layer) -> bool:

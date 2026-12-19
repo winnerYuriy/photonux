@@ -400,6 +400,16 @@ def _draw_rotate(p: QPainter, badge: str | None) -> tuple[int, int]:
     return 15, 15
 
 
+def _draw_ibeam_vertical(p: QPainter, badge: str | None) -> tuple[int, int]:
+    # Курсор «Вертикального тексту», як у CS5: I-подібний, лежить горизонтально
+    path = QPainterPath()
+    _line(path, (9.5, 15.5), (21.5, 15.5))
+    _line(path, (9.5, 12.5), (9.5, 18.5))
+    _line(path, (21.5, 12.5), (21.5, 18.5))
+    _stroke(p, path)
+    return 15, 15
+
+
 def _draw_resize(p: QPainter, angle: int) -> tuple[int, int]:
     _stroke(p, _double_arrow(15.5, 15.5, 22, angle), BLACK, halo=3.0)
     return 15, 15
@@ -413,6 +423,7 @@ SHAPES = {
     "move_selection": _draw_move_selection, "hand_open": _draw_hand_open,
     "hand_closed": _draw_hand_closed, "zoom_in": _draw_zoom_in, "zoom_out": _draw_zoom_out,
     "zoom_limit": _draw_zoom_limit, "rotate": _draw_rotate,
+    "ibeam_vertical": _draw_ibeam_vertical,
 }
 
 

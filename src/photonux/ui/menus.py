@@ -248,7 +248,14 @@ MENUS = [
         ]),
         (CLIP_CREATE_TEXT, "Alt+Ctrl+G", "clipping_mask"),
         "-",
-        # Як у CS5: «Растрування» після «Текст» (підменю «Текст» — етап 14б)
+        # Як у CS5: підменю «Текст», за ним «Растрування»
+        (QT_TRANSLATE_NOOP("MainWindow", "T&ype"), [
+            (QT_TRANSLATE_NOOP("MainWindow", "Create &Work Path"), None, None),
+            (QT_TRANSLATE_NOOP("MainWindow", "Convert to &Shape"), None, None),
+            "-",
+            (QT_TRANSLATE_NOOP("MainWindow", "&Horizontal"), None, "type_orientation:horizontal"),
+            (QT_TRANSLATE_NOOP("MainWindow", "&Vertical"), None, "type_orientation:vertical"),
+        ]),
         (QT_TRANSLATE_NOOP("MainWindow", "Rasteri&ze"), [
             (QT_TRANSLATE_NOOP("MainWindow", "&Type"), None, "rasterize_type"),
             (QT_TRANSLATE_NOOP("MainWindow", "&Shape"), None, None),

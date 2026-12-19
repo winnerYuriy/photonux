@@ -111,7 +111,7 @@ def _default_groups() -> list[ToolGroup]:
         # Група T (етап 14). Вертикальний текст і текст-маски — етап 14б (поки сірі)
         ToolGroup([
             t("type_horizontal", QT_TRANSLATE_NOOP("Tools", "Horizontal Type Tool"), "T"),
-            t("type_vertical", QT_TRANSLATE_NOOP("Tools", "Vertical Type Tool"), "T", False),
+            t("type_vertical", QT_TRANSLATE_NOOP("Tools", "Vertical Type Tool"), "T"),
             t("type_mask_horizontal", QT_TRANSLATE_NOOP("Tools", "Horizontal Type Mask Tool"),
               "T", False),
             t("type_mask_vertical", QT_TRANSLATE_NOOP("Tools", "Vertical Type Mask Tool"),

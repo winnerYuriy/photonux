@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QLocale, Signal
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtGui import QFont, QFontDatabase, QIcon, QTransform
 from PySide6.QtWidgets import QComboBox, QFontComboBox, QToolButton
 
 from photonux.core import text as tx
@@ -34,6 +34,26 @@ ALIGN_TITLES = {
     tx.ALIGN_CENTER: QT_TRANSLATE_NOOP("TypeOptions", "Center text"),
     tx.ALIGN_RIGHT: QT_TRANSLATE_NOOP("TypeOptions", "Right align text"),
 }
+# Вертикальний текст: ті самі кнопки вирівнюють угору / по центру / донизу (як у CS5)
+VERTICAL_ALIGN_TITLES = {
+    tx.ALIGN_LEFT: QT_TRANSLATE_NOOP("TypeOptions", "Top align text"),
+    tx.ALIGN_CENTER: QT_TRANSLATE_NOOP("TypeOptions", "Center text"),
+    tx.ALIGN_RIGHT: QT_TRANSLATE_NOOP("TypeOptions", "Bottom align text"),
+}
+
+
+def turned_icon(name: str) -> QIcon:
+    """Значок, повернутий на 90° за годинниковою стрілкою (кнопки вертикального тексту)."""
+    pixmap = icon(name).pixmap(24, 24)
+    return QIcon(pixmap.transformed(QTransform().rotate(90)))
+
+
+def align_look(key: str, name: str, vertical: bool, titles: dict, vertical_titles: dict,
+               context: str) -> tuple[QIcon, str]:
+    """Значок і підказка кнопки вирівнювання для горизонтального чи вертикального тексту."""
+    if vertical:
+        return turned_icon(name), QCoreApplication.translate(context, vertical_titles[key])
+    return icon(name), QCoreApplication.translate(context, titles[key])
 
 
 def size_text(points: float) -> str:
@@ -62,15 +82,17 @@ class TypeOptions(ToolOptions):
     cancel_requested = Signal()
     color_requested = Signal()
     panels_requested = Signal()
+    orientation_requested = Signal()
 
     def build(self) -> None:
-        # Джерело значень: функція вікна → (стиль, вирівнювання, згладжування, набір триває)
+        # Джерело значень: функція вікна → TypeState
         self.state = None
+        self._vertical = None
         self.orientation = QToolButton(self)
         self.orientation.setIcon(icon("type_vertical"))
         self.orientation.setToolTip(self.tr("Toggle text orientation"))
         self.orientation.setAutoRaise(True)
-        self.orientation.setEnabled(False)       # вертикальний текст — етап 14б
+        self.orientation.clicked.connect(self.orientation_requested.emit)
         self.row.addWidget(self.orientation)
         self.family = QFontComboBox(self)
         self.family.setMaximumWidth(190)
@@ -143,9 +165,12 @@ class TypeOptions(ToolOptions):
     # --- зміни ---------------------------------------------------------------
 
     def _current(self):
+        """TypeState: що показувати (без вікна — стиль нового тексту з налаштувань)."""
         if self.state is None:
-            return (self.settings.type_style, self.settings.type_paragraph.alignment,
-                    self.settings.type_antialias, False)
+            from photonux.ui.type_tool import TypeState
+            s = self.settings
+            return TypeState([s.type_style], [s.type_paragraph], s.type_antialias, False, None,
+                             s.type_style)
         return self.state()
 
     def _char(self, **changes) -> None:
@@ -156,7 +181,7 @@ class TypeOptions(ToolOptions):
     def _family_chosen(self, _index: int) -> None:
         family = self.family.currentFont().family()
         styles = QFontDatabase.styles(family)
-        current = self._current()[0].style
+        current = self._current().style.style
         style = current if current in styles else (
             tx.DEFAULT_STYLE if tx.DEFAULT_STYLE in styles else (styles[0] if styles else ""))
         self._char(family=family, style=style)
@@ -173,7 +198,7 @@ class TypeOptions(ToolOptions):
         if value is None:
             self.refresh()       # не число — повертаємо, що було
             return
-        if abs(value - self._current()[0].size) > 1e-9:
+        if abs(value - self._current().style.size) > 1e-9:
             self._char(size=value)
 
     def _antialias_chosen(self, index: int) -> None:
@@ -191,7 +216,19 @@ class TypeOptions(ToolOptions):
     # --- показ ---------------------------------------------------------------
 
     def refresh(self) -> None:
-        style, alignment, antialias, typing = self._current()
+        state = self._current()
+        style, antialias, typing = state.style, state.antialias, state.typing
+        alignment = state.paragraphs[0].alignment
+        vertical = state.orientation == tx.VERTICAL
+        if vertical != self._vertical:
+            self._vertical = vertical
+            # Кнопка орієнтації показує іншу орієнтацію (куди перемкне)
+            self.orientation.setIcon(icon("type_horizontal" if vertical else "type_vertical"))
+            for key, button in self.align_buttons.items():
+                look = align_look(key, f"align_text_{key}", vertical, ALIGN_TITLES,
+                                  VERTICAL_ALIGN_TITLES, "TypeOptions")
+                button.setIcon(look[0])
+                button.setToolTip(look[1])
         widgets = (self.family, self.style_box, self.size, self.antialias)
         for widget in widgets:
             widget.blockSignals(True)

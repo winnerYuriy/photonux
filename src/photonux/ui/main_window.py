@@ -24,6 +24,7 @@ from photonux.core.colors import ColorPair
 from photonux.core import layer_commands as lc
 from photonux.core import group_commands as gc
 from photonux.core import groups as gr
+from photonux.core import text as tx
 from photonux.core import text_layer
 from photonux.core.clipboard import (
     CUT_NAME, PASTE_NAME, VIA_COPY_NAME, VIA_CUT_NAME, NewLayerFromPixelsCommand,
@@ -80,7 +81,7 @@ from photonux.ui.menus import (
     CANT_UNDO_TEXT, LAST_FILTER_TEXT,
 )
 from photonux.ui.toolbox import ToolboxWidget, tool_name
-from photonux.ui.type_tool import TypeState
+from photonux.ui.type_tool import TYPE_TOOLS, TypeState
 from photonux.ui.character_panel import CharacterPanel
 from photonux.ui.paragraph_panel import ParagraphPanel
 from photonux.ui.window_files import FilesMixin
@@ -190,13 +191,15 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         self.options_bar.panels["patch"].use_pattern_requested.connect(self.patch_use_pattern)
         stamp = self.options_bar.panels["pattern_stamp"]
         stamp.brush_panel_requested.connect(lambda: self.toggle_brush_panel())
-        type_panel = self.options_bar.panels["type_horizontal"]
-        type_panel.state = self._type_state
-        type_panel.changed.connect(self._type_panel_changed)
-        type_panel.commit_requested.connect(lambda: self.tool_controller.typing.commit())
-        type_panel.cancel_requested.connect(lambda: self.tool_controller.typing.cancel())
-        type_panel.color_requested.connect(self._pick_type_color)
-        type_panel.panels_requested.connect(lambda: self.toggle_type_panels())
+        for tool_id in TYPE_TOOLS:
+            type_panel = self.options_bar.panels[tool_id]
+            type_panel.state = self.type_state
+            type_panel.changed.connect(self._type_panel_changed)
+            type_panel.commit_requested.connect(lambda: self.tool_controller.typing.commit())
+            type_panel.cancel_requested.connect(lambda: self.tool_controller.typing.cancel())
+            type_panel.color_requested.connect(self._pick_type_color)
+            type_panel.panels_requested.connect(lambda: self.toggle_type_panels())
+            type_panel.orientation_requested.connect(lambda: self.toggle_type_orientation())
         crop.commit_requested.connect(lambda: self._crop_action(commit=True))
         crop.cancel_requested.connect(lambda: self._crop_action(commit=False))
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.options_bar)
@@ -836,8 +839,37 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         canvas = self.current_canvas()
         if canvas is None or not canvas.document.layers[index].is_text:
             return
-        self.toolbox.select("type_horizontal")
+        vertical = canvas.document.layers[index].text.orientation == tx.VERTICAL
+        self.toolbox.select("type_vertical" if vertical else "type_horizontal")
         self.tool_controller.typing.begin_edit(canvas, index, select_all=True)
+
+    def toggle_type_orientation(self) -> None:
+        """Кнопка орієнтації на панелі параметрів (як у CS5): змінює текст, що
+        набирається, або вибраний текстовий шар; без тексту — перемикає інструмент."""
+        typing = self.tool_controller.typing
+        state = self.type_state()
+        other = tx.HORIZONTAL if state.orientation == tx.VERTICAL else tx.VERTICAL
+        if typing.active():
+            typing.set_orientation(other)
+            return
+        doc = self._document()
+        if doc is not None and doc.layers[doc.active].is_text:
+            self.type_orientation(other)
+            return
+        self.toolbox.select("type_vertical" if other == tx.VERTICAL else "type_horizontal")
+
+    def type_orientation(self, orientation: str) -> None:
+        """«Шар → Текст → Горизонтальний / Вертикальний»: один крок «Історії»."""
+        doc = self._document()
+        if doc is None or not doc.layers[doc.active].is_text:
+            return
+        layer = doc.layers[doc.active]
+        if layer.text.orientation == orientation:
+            return
+        after = layer.text.copy()
+        after.orientation = orientation
+        self._run(text_layer.ModifyTextCommand(doc.active, layer.text, after,
+                                               name=text_layer.ORIENTATION_NAME))
 
     def type_state(self) -> TypeState:
         """Стан «Тексту» для панелі параметрів і палітр «Символ»/«Абзац»."""
@@ -845,34 +877,31 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         if typing.active():
             return TypeState(typing.selection_styles(), typing.selection_paragraphs(),
                              typing.draft.antialias, True, typing.draft.kind,
-                             typing.current_style())
+                             typing.current_style(), typing.draft.orientation)
         doc = self._document()
         if doc is not None and doc.layers[doc.active].is_text:
             content = doc.layers[doc.active].text
             chars = list(dict.fromkeys(content.char_styles())) or [content.style_at(0)]
             paragraphs = list(dict.fromkeys(content.paragraphs))
             return TypeState(chars, paragraphs, content.antialias, False, content.kind,
-                             content.style_at(1 if content.text else 0))
+                             content.style_at(1 if content.text else 0), content.orientation)
         s = self.tool_settings
+        vertical = self.toolbox.current.id == "type_vertical"
         return TypeState([s.type_style], [s.type_paragraph], s.type_antialias, False, None,
-                         s.type_style)
-
-    def _type_state(self):
-        """Що показує панель «Тексту»: (стиль, вирівнювання, згладжування, набір триває)."""
-        state = self.type_state()
-        return state.style, state.paragraphs[0].alignment, state.antialias, state.typing
+                         s.type_style, tx.VERTICAL if vertical else tx.HORIZONTAL)
 
     def _pick_type_color(self) -> None:
-        style = self._type_state()[0]
+        style = self.type_state().style
         color = self.ask_color(style.color, self.tr("Select text color:"))
         if color is not None:
-            self.options_bar.panels["type_horizontal"].set_color(color)
+            self._type_panel_changed("char", {"color": tuple(int(c) for c in color)})
 
     def type_state_changed(self) -> None:
         """Набір тексту почався, закінчився, змінився курсор чи вибраний шар: оновити
         панель параметрів і відкриті палітри «Символ» і «Абзац»."""
-        panel = self.options_bar.panels.get("type_horizontal")
-        if panel is not None and self.toolbox.current.id == "type_horizontal":
+        tool_id = self.toolbox.current.id
+        panel = self.options_bar.panels.get(tool_id)
+        if panel is not None and tool_id in TYPE_TOOLS:
             panel.refresh()
         for name in ("character", "paragraph"):
             dock = getattr(self, f"{name}_dock", None)
@@ -2227,6 +2256,13 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         quick = self.menu_actions["quick_mask_menu"]
         quick.setCheckable(True)
         quick.setChecked(doc is not None and doc.quick_mask is not None)
+        # «Шар → Текст → Горизонтальний / Вертикальний»: позначка біля орієнтації шару
+        layer = doc.layers[doc.active] if doc is not None else None
+        for orientation in tx.ORIENTATIONS:
+            action = self.menu_actions[f"type_orientation:{orientation}"]
+            action.setCheckable(True)
+            action.setChecked(layer is not None and layer.is_text
+                              and layer.text.orientation == orientation)
         self._update_view_checks()
         for menu in self._menus:
             self._update_submenus(menu)

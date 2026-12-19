@@ -2072,74 +2072,79 @@
         <translation>Вільне трансформування</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="678"/>
+        <location filename="../core/text_layer.py" line="30"/>
+        <source>Change Text Orientation</source>
+        <translation>Змінити орієнтацію тексту</translation>
+    </message>
+    <message>
+        <location filename="../ui/main_window.py" line="693"/>
         <source>Select All</source>
         <translation>Виділити все</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="684"/>
+        <location filename="../ui/main_window.py" line="699"/>
         <location filename="../ui/selecting.py" line="32"/>
         <source>Deselect</source>
         <translation>Зняти виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="689"/>
+        <location filename="../ui/main_window.py" line="704"/>
         <source>Reselect</source>
         <translation>Виділити знову</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="694"/>
+        <location filename="../ui/main_window.py" line="709"/>
         <source>Inverse</source>
         <translation>Інверсія</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="703"/>
+        <location filename="../ui/main_window.py" line="718"/>
         <source>Border</source>
         <translation>Межа</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="706"/>
+        <location filename="../ui/main_window.py" line="721"/>
         <source>Smooth</source>
         <translation>Згладити</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="709"/>
+        <location filename="../ui/main_window.py" line="724"/>
         <source>Expand</source>
         <translation>Розширити</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="712"/>
+        <location filename="../ui/main_window.py" line="727"/>
         <source>Contract</source>
         <translation>Стиснути</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="715"/>
+        <location filename="../ui/main_window.py" line="730"/>
         <source>Feather</source>
         <translation>Розтушовка</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="758"/>
+        <location filename="../ui/main_window.py" line="773"/>
         <source>Grow</source>
         <translation>Суміжні пікселі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="759"/>
+        <location filename="../ui/main_window.py" line="774"/>
         <source>Similar</source>
         <translation>Подібні відтінки</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="777"/>
+        <location filename="../ui/main_window.py" line="792"/>
         <source>Color Range</source>
         <translation>Колірний діапазон</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1138"/>
+        <location filename="../ui/main_window.py" line="1180"/>
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message>
         <location filename="../core/fill.py" line="194"/>
-        <location filename="../ui/main_window.py" line="1166"/>
+        <location filename="../ui/main_window.py" line="1208"/>
         <source>Fill</source>
         <translation>Заливка</translation>
     </message>
@@ -5245,7 +5250,7 @@ Photonux працюватиме далі, але безпечніше зараз
     <message>
         <location filename="../ui/menus.py" line="160"/>
         <location filename="../ui/menus.py" line="162"/>
-        <location filename="../ui/menus.py" line="259"/>
+        <location filename="../ui/menus.py" line="266"/>
         <source>&amp;Layer</source>
         <translation>&amp;Шар</translation>
     </message>
@@ -5527,27 +5532,27 @@ Photonux працюватиме далі, але безпечніше зараз
         <translation>Параметри &amp;вмісту шару...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="267"/>
+        <location filename="../ui/menus.py" line="274"/>
         <source>&amp;Arrange</source>
         <translation>&amp;Упорядкувати</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="268"/>
+        <location filename="../ui/menus.py" line="275"/>
         <source>Bring to &amp;Front</source>
         <translation>На &amp;передній план</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="269"/>
+        <location filename="../ui/menus.py" line="276"/>
         <source>Bring For&amp;ward</source>
         <translation>&amp;Вгору</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="270"/>
+        <location filename="../ui/menus.py" line="277"/>
         <source>Send Back&amp;ward</source>
         <translation>В&amp;низ</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="271"/>
+        <location filename="../ui/menus.py" line="278"/>
         <source>Send to &amp;Back</source>
         <translation>На &amp;задній план</translation>
     </message>
@@ -5733,488 +5738,513 @@ Photonux працюватиме далі, але безпечніше зараз
     </message>
     <message>
         <location filename="../ui/menus.py" line="252"/>
+        <source>T&amp;ype</source>
+        <translation>Т&amp;екст</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="253"/>
+        <source>Create &amp;Work Path</source>
+        <translation>Створити &amp;робочий контур</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="254"/>
+        <source>Convert to &amp;Shape</source>
+        <translation>Перетворити на &amp;фігуру</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="256"/>
+        <source>&amp;Horizontal</source>
+        <translation>&amp;Горизонтальний</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="257"/>
+        <source>&amp;Vertical</source>
+        <translation>&amp;Вертикальний</translation>
+    </message>
+    <message>
+        <location filename="../ui/menus.py" line="259"/>
         <source>Rasteri&amp;ze</source>
         <translation>Рас&amp;трування</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="253"/>
+        <location filename="../ui/menus.py" line="260"/>
         <source>&amp;Type</source>
         <translation>&amp;Текст</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="254"/>
+        <location filename="../ui/menus.py" line="261"/>
         <source>&amp;Shape</source>
         <translation>&amp;Фігура</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="255"/>
+        <location filename="../ui/menus.py" line="262"/>
         <source>Fill Co&amp;ntent</source>
         <translation>&amp;Вміст заливки</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="256"/>
+        <location filename="../ui/menus.py" line="263"/>
         <source>&amp;Vector Mask</source>
         <translation>Ве&amp;кторна маска</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="257"/>
+        <location filename="../ui/menus.py" line="264"/>
         <source>Smart &amp;Object</source>
         <translation>&amp;Смарт-об’єкт</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="260"/>
+        <location filename="../ui/menus.py" line="267"/>
         <source>&amp;All Layers</source>
         <translation>&amp;Усі шари</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="263"/>
+        <location filename="../ui/menus.py" line="270"/>
         <source>&amp;Group Layers</source>
         <translation>&amp;Згрупувати шари</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="264"/>
+        <location filename="../ui/menus.py" line="271"/>
         <source>&amp;Ungroup Layers</source>
         <translation>&amp;Розгрупувати шари</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="274"/>
+        <location filename="../ui/menus.py" line="281"/>
         <source>Lock All Layers in Gro&amp;up...</source>
         <translation>Закріпити всі шари в &amp;групі...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="278"/>
+        <location filename="../ui/menus.py" line="285"/>
         <source>Merge &amp;Visible</source>
         <translation>Об&apos;єднати &amp;видимі</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="279"/>
+        <location filename="../ui/menus.py" line="286"/>
         <source>&amp;Flatten Image</source>
         <translation>&amp;Звести зображення</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="281"/>
+        <location filename="../ui/menus.py" line="288"/>
         <source>&amp;Select</source>
         <translation>&amp;Виділення</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="282"/>
-        <location filename="../ui/menus.py" line="387"/>
+        <location filename="../ui/menus.py" line="289"/>
+        <location filename="../ui/menus.py" line="394"/>
         <source>&amp;All</source>
         <translation>&amp;Усе</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="283"/>
+        <location filename="../ui/menus.py" line="290"/>
         <source>&amp;Deselect</source>
         <translation>&amp;Зняти виділення</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="284"/>
+        <location filename="../ui/menus.py" line="291"/>
         <source>&amp;Reselect</source>
         <translation>&amp;Повторно виділити</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="285"/>
+        <location filename="../ui/menus.py" line="292"/>
         <source>&amp;Inverse</source>
         <translation>&amp;Інвертувати</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="287"/>
+        <location filename="../ui/menus.py" line="294"/>
         <source>All Layers</source>
         <translation>Усі шари</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="288"/>
+        <location filename="../ui/menus.py" line="295"/>
         <source>Deselect Layers</source>
         <translation>Скасувати виділення шарів</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="289"/>
+        <location filename="../ui/menus.py" line="296"/>
         <source>Similar Layers</source>
         <translation>Подібні шари</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="291"/>
+        <location filename="../ui/menus.py" line="298"/>
         <source>&amp;Color Range...</source>
         <translation>&amp;Колірний діапазон...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="293"/>
+        <location filename="../ui/menus.py" line="300"/>
         <source>Re&amp;fine Edge...</source>
         <translation>&amp;Уточнити край...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="294"/>
+        <location filename="../ui/menus.py" line="301"/>
         <source>Modif&amp;y</source>
         <translation>&amp;Модифікація</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="295"/>
+        <location filename="../ui/menus.py" line="302"/>
         <source>&amp;Border...</source>
         <translation>&amp;Межа...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="296"/>
+        <location filename="../ui/menus.py" line="303"/>
         <source>&amp;Smooth...</source>
         <translation>&amp;Згладити...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="297"/>
+        <location filename="../ui/menus.py" line="304"/>
         <source>&amp;Expand...</source>
         <translation>&amp;Розширити...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="298"/>
+        <location filename="../ui/menus.py" line="305"/>
         <source>&amp;Contract...</source>
         <translation>&amp;Стиснути...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="299"/>
+        <location filename="../ui/menus.py" line="306"/>
         <source>&amp;Feather...</source>
         <translation>Р&amp;озтушовка...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="302"/>
+        <location filename="../ui/menus.py" line="309"/>
         <source>&amp;Grow</source>
         <translation>&amp;Суміжні пікселі</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="303"/>
+        <location filename="../ui/menus.py" line="310"/>
         <source>Simila&amp;r</source>
         <translation>&amp;Подібні відтінки</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="305"/>
+        <location filename="../ui/menus.py" line="312"/>
         <source>&amp;Transform Selection</source>
         <translation>&amp;Трансформувати виділення</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="308"/>
+        <location filename="../ui/menus.py" line="315"/>
         <source>Edit in &amp;Quick Mask Mode	Q</source>
         <translation>Редагувати в режимі &amp;швидкої маски	Q</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="311"/>
+        <location filename="../ui/menus.py" line="318"/>
         <source>&amp;Load Selection...</source>
         <translation>&amp;Завантажити виділення...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="312"/>
+        <location filename="../ui/menus.py" line="319"/>
         <source>&amp;Save Selection...</source>
         <translation>З&amp;берегти виділення...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="314"/>
+        <location filename="../ui/menus.py" line="321"/>
         <source>Fil&amp;ter</source>
         <translation>Ф&amp;ільтр</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="318"/>
+        <location filename="../ui/menus.py" line="325"/>
         <source>Convert for Smart Filters</source>
         <translation>Перетворити для смарт-фільтрів</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="320"/>
+        <location filename="../ui/menus.py" line="327"/>
         <source>Filter &amp;Gallery...</source>
         <translation>&amp;Галерея фільтрів...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="321"/>
+        <location filename="../ui/menus.py" line="328"/>
         <source>Lens Correct&amp;ion...</source>
         <translation>&amp;Корекція дисторсії...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="322"/>
+        <location filename="../ui/menus.py" line="329"/>
         <source>&amp;Liquify...</source>
         <translation>&amp;Пластика...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="323"/>
+        <location filename="../ui/menus.py" line="330"/>
         <source>&amp;Vanishing Point...</source>
         <translation>&amp;Точка сходу...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="326"/>
+        <location filename="../ui/menus.py" line="333"/>
         <source>&amp;Artistic</source>
         <translation>&amp;Імітація</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="327"/>
-        <location filename="../ui/menus.py" line="329"/>
+        <location filename="../ui/menus.py" line="334"/>
+        <location filename="../ui/menus.py" line="336"/>
         <source>&amp;Blur</source>
         <translation>&amp;Розмиття</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="328"/>
+        <location filename="../ui/menus.py" line="335"/>
         <source>&amp;Average</source>
         <translation>&amp;Середнє</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="330"/>
+        <location filename="../ui/menus.py" line="337"/>
         <source>Blur &amp;More</source>
         <translation>Розмиття &amp;+</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="331"/>
+        <location filename="../ui/menus.py" line="338"/>
         <source>Bo&amp;x Blur...</source>
         <translation>Розмиття за &amp;рамкою...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="332"/>
+        <location filename="../ui/menus.py" line="339"/>
         <source>&amp;Gaussian Blur...</source>
         <translation>Розмиття за &amp;Гаусом...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="334"/>
+        <location filename="../ui/menus.py" line="341"/>
         <source>&amp;Lens Blur...</source>
         <translation>Розмиття при малій &amp;глибині різкості...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="335"/>
+        <location filename="../ui/menus.py" line="342"/>
         <source>M&amp;otion Blur...</source>
         <translation>Розмиття в &amp;русі...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="336"/>
+        <location filename="../ui/menus.py" line="343"/>
         <source>&amp;Radial Blur...</source>
         <translation>Р&amp;адіальне розмиття...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="337"/>
+        <location filename="../ui/menus.py" line="344"/>
         <source>&amp;Shape Blur...</source>
         <translation>Розмиття за &amp;фігурою...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="338"/>
+        <location filename="../ui/menus.py" line="345"/>
         <source>Smar&amp;t Blur...</source>
         <translation>Р&amp;озумне розмиття...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="339"/>
+        <location filename="../ui/menus.py" line="346"/>
         <source>S&amp;urface Blur...</source>
         <translation>Розмиття по &amp;поверхні...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="341"/>
+        <location filename="../ui/menus.py" line="348"/>
         <source>Brush &amp;Strokes</source>
         <translation>&amp;Штрихи</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="342"/>
+        <location filename="../ui/menus.py" line="349"/>
         <source>&amp;Distort</source>
         <translation>&amp;Спотворення</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="343"/>
+        <location filename="../ui/menus.py" line="350"/>
         <source>&amp;Noise</source>
         <translation>&amp;Шум</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="344"/>
+        <location filename="../ui/menus.py" line="351"/>
         <source>&amp;Add Noise...</source>
         <translation>&amp;Додати шум...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="345"/>
+        <location filename="../ui/menus.py" line="352"/>
         <source>&amp;Despeckle</source>
         <translation>&amp;Ретуш</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="346"/>
+        <location filename="../ui/menus.py" line="353"/>
         <source>D&amp;ust &amp;&amp; Scratches...</source>
         <translation>&amp;Пил і подряпини...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="347"/>
+        <location filename="../ui/menus.py" line="354"/>
         <source>&amp;Median...</source>
         <translation>&amp;Медіана...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="348"/>
+        <location filename="../ui/menus.py" line="355"/>
         <source>&amp;Reduce Noise...</source>
         <translation>&amp;Зменшити шум...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="350"/>
+        <location filename="../ui/menus.py" line="357"/>
         <source>&amp;Pixelate</source>
         <translation>&amp;Оформлення</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="351"/>
+        <location filename="../ui/menus.py" line="358"/>
         <source>&amp;Render</source>
         <translation>&amp;Рендеринг</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="352"/>
+        <location filename="../ui/menus.py" line="359"/>
         <source>S&amp;harpen</source>
         <translation>&amp;Різкість</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="353"/>
+        <location filename="../ui/menus.py" line="360"/>
         <source>&amp;Sharpen</source>
         <translation>&amp;Різкість</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="354"/>
+        <location filename="../ui/menus.py" line="361"/>
         <source>Sharpen &amp;Edges</source>
         <translation>Різкість &amp;країв</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="355"/>
+        <location filename="../ui/menus.py" line="362"/>
         <source>Sharpen &amp;More</source>
         <translation>Різкість &amp;+</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="356"/>
+        <location filename="../ui/menus.py" line="363"/>
         <source>S&amp;mart Sharpen...</source>
         <translation>Р&amp;озумна різкість...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="357"/>
+        <location filename="../ui/menus.py" line="364"/>
         <source>&amp;Unsharp Mask...</source>
         <translation>&amp;Контурна різкість...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="359"/>
+        <location filename="../ui/menus.py" line="366"/>
         <source>S&amp;ketch</source>
         <translation>&amp;Ескіз</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="360"/>
+        <location filename="../ui/menus.py" line="367"/>
         <source>St&amp;ylize</source>
         <translation>С&amp;тилізація</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="361"/>
+        <location filename="../ui/menus.py" line="368"/>
         <source>&amp;Texture</source>
         <translation>&amp;Текстура</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="362"/>
+        <location filename="../ui/menus.py" line="369"/>
         <source>&amp;Video</source>
         <translation>&amp;Відео</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="363"/>
+        <location filename="../ui/menus.py" line="370"/>
         <source>Ot&amp;her</source>
         <translation>І&amp;нші</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="365"/>
+        <location filename="../ui/menus.py" line="372"/>
         <source>&amp;View</source>
         <translation>&amp;Перегляд</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="366"/>
+        <location filename="../ui/menus.py" line="373"/>
         <source>Zoom &amp;In</source>
         <translation>&amp;Збільшити</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="367"/>
+        <location filename="../ui/menus.py" line="374"/>
         <source>Zoom &amp;Out</source>
         <translation>З&amp;меншити</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="368"/>
+        <location filename="../ui/menus.py" line="375"/>
         <source>&amp;Fit on Screen</source>
         <translation>За розміром &amp;екрана</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="369"/>
+        <location filename="../ui/menus.py" line="376"/>
         <source>&amp;Actual Pixels</source>
         <translation>&amp;Реальні пікселі</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="399"/>
+        <location filename="../ui/menus.py" line="406"/>
         <source>&amp;Window</source>
         <translation>В&amp;ікно</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="400"/>
+        <location filename="../ui/menus.py" line="407"/>
         <source>&amp;Help</source>
         <translation>&amp;Довідка</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="401"/>
+        <location filename="../ui/menus.py" line="408"/>
         <source>&amp;About Photonux...</source>
         <translation>&amp;Про Photonux...</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="179"/>
+        <location filename="../ui/main_window.py" line="180"/>
         <source>Select shield color</source>
         <translation>Колір екрана</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="240"/>
+        <location filename="../ui/main_window.py" line="243"/>
         <source>Tools</source>
         <translation>Інструменти</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="246"/>
+        <location filename="../ui/main_window.py" line="249"/>
         <source>Color</source>
         <translation>Колір</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="251"/>
+        <location filename="../ui/main_window.py" line="254"/>
         <source>Swatches</source>
         <translation>Зразки</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="257"/>
+        <location filename="../ui/main_window.py" line="260"/>
         <source>History</source>
         <translation>Історія</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="267"/>
+        <location filename="../ui/main_window.py" line="270"/>
         <source>Brush</source>
         <translation>Пензель</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="271"/>
+        <location filename="../ui/main_window.py" line="274"/>
         <source>Brush Presets</source>
         <translation>Набори пензлів</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="277"/>
+        <location filename="../ui/main_window.py" line="280"/>
         <source>Clone Source</source>
         <translation>Джерело клонування</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="289"/>
+        <location filename="../ui/main_window.py" line="292"/>
         <source>Masks</source>
         <translation>Маски</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="293"/>
+        <location filename="../ui/main_window.py" line="296"/>
         <source>Adjustments</source>
         <translation>Коригування</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="312"/>
+        <location filename="../ui/main_window.py" line="315"/>
         <source>Layers</source>
         <translation>Шари</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="322"/>
+        <location filename="../ui/main_window.py" line="325"/>
         <source>Styles</source>
         <translation>Стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="332"/>
+        <location filename="../ui/main_window.py" line="335"/>
         <source>Character</source>
         <translation>Символ</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="338"/>
+        <location filename="../ui/main_window.py" line="341"/>
         <source>Paragraph</source>
         <translation>Абзац</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="449"/>
+        <location filename="../ui/main_window.py" line="464"/>
         <source>&amp;Workspace</source>
         <translation>&amp;Робоче середовище</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="450"/>
+        <location filename="../ui/main_window.py" line="465"/>
         <source>&amp;Reset Workspace</source>
         <translation>&amp;Скинути робоче середовище</translation>
     </message>
@@ -6340,19 +6370,19 @@ The file stays in %3</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1713"/>
+        <location filename="../ui/main_window.py" line="1755"/>
         <location filename="../ui/window_files.py" line="334"/>
         <location filename="../ui/window_files.py" line="356"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="584"/>
+        <location filename="../ui/main_window.py" line="599"/>
         <source>Color Picker (Foreground Color)</source>
         <translation>Вибір кольору (основний колір)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="589"/>
+        <location filename="../ui/main_window.py" line="604"/>
         <source>Color Picker (Background Color)</source>
         <translation>Вибір кольору (фоновий колір)</translation>
     </message>
@@ -6371,256 +6401,256 @@ Save anyway?</source>
         <translation>(порожньо)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="701"/>
+        <location filename="../ui/main_window.py" line="716"/>
         <source>Border Selection</source>
         <translation>Межа виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="702"/>
+        <location filename="../ui/main_window.py" line="717"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="704"/>
+        <location filename="../ui/main_window.py" line="719"/>
         <source>Smooth Selection</source>
         <translation>Згладити виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="705"/>
+        <location filename="../ui/main_window.py" line="720"/>
         <source>Sample Radius:</source>
         <translation>Радіус:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="707"/>
+        <location filename="../ui/main_window.py" line="722"/>
         <source>Expand Selection</source>
         <translation>Розширити виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="708"/>
+        <location filename="../ui/main_window.py" line="723"/>
         <source>Expand By:</source>
         <translation>Розширити на:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="710"/>
+        <location filename="../ui/main_window.py" line="725"/>
         <source>Contract Selection</source>
         <translation>Стиснути виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="711"/>
+        <location filename="../ui/main_window.py" line="726"/>
         <source>Contract By:</source>
         <translation>Стиснути на:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="713"/>
+        <location filename="../ui/main_window.py" line="728"/>
         <source>Feather Selection</source>
         <translation>Розтушовка виділення</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="714"/>
+        <location filename="../ui/main_window.py" line="729"/>
         <source>Feather Radius:</source>
         <translation>Радіус розтушовки:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="739"/>
+        <location filename="../ui/main_window.py" line="754"/>
         <source>Warning: No pixels are more than 50% selected. The selection edges will not be visible.</source>
         <translation>Попередження: жоден піксель не виділено більш ніж на 50 %. Межі виділення не буде видно.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="807"/>
+        <location filename="../ui/main_window.py" line="822"/>
         <source>This type layer must be rasterized before proceeding. Its text will no longer be editable. Rasterize the type?</source>
         <translation>Перш ніж продовжити, цей текстовий шар потрібно раструвати. Його текст більше не можна буде редагувати. Раструвати текст?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="855"/>
+        <location filename="../ui/main_window.py" line="895"/>
         <source>Select text color:</source>
         <translation>Виберіть колір тексту:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="912"/>
+        <location filename="../ui/main_window.py" line="954"/>
         <source>Could not complete your request because the layer is locked.</source>
         <translation>Не вдалося виконати запит: шар закріплено.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="914"/>
+        <location filename="../ui/main_window.py" line="956"/>
         <source>Could not complete your request because the content of the layer is not directly editable.</source>
         <translation>Не вдалося виконати запит: вміст шару не можна редагувати безпосередньо.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="916"/>
+        <location filename="../ui/main_window.py" line="958"/>
         <source>Could not complete your request because the target layer is hidden.</source>
         <translation>Не вдалося виконати запит: цільовий шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1043"/>
+        <location filename="../ui/main_window.py" line="1085"/>
         <source>Applying filter…</source>
         <translation>Застосування фільтра…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1115"/>
+        <location filename="../ui/main_window.py" line="1157"/>
         <source>Select canvas extension color:</source>
         <translation>Виберіть колір розширення полотна:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1221"/>
+        <location filename="../ui/main_window.py" line="1263"/>
         <source>Patch Tool</source>
         <translation>Латка</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1458"/>
+        <location filename="../ui/main_window.py" line="1500"/>
         <source>%1, Layer Mask</source>
         <translation>%1, Маска шару</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1587"/>
-        <location filename="../ui/main_window.py" line="1663"/>
+        <location filename="../ui/main_window.py" line="1629"/>
+        <location filename="../ui/main_window.py" line="1705"/>
         <source>Pick a solid color:</source>
         <translation>Виберіть колір заливки:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1709"/>
+        <location filename="../ui/main_window.py" line="1751"/>
         <source>Delete the group &quot;%1&quot; and its contents, or delete only the group?</source>
         <translation>Видалити групу «%1» разом із вмістом чи лише саму групу?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1711"/>
+        <location filename="../ui/main_window.py" line="1753"/>
         <source>Group and Contents</source>
         <translation>Групу і вміст</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1712"/>
+        <location filename="../ui/main_window.py" line="1754"/>
         <source>Group Only</source>
         <translation>Лише групу</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1843"/>
+        <location filename="../ui/main_window.py" line="1885"/>
         <source>New Group from Layers</source>
         <translation>Нова група з шарів</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2075"/>
+        <location filename="../ui/main_window.py" line="2117"/>
         <source>Styles (*.asl)</source>
         <translation>Стилі (*.asl)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2077"/>
+        <location filename="../ui/main_window.py" line="2119"/>
         <source>Save Styles</source>
         <translation>Зберегти стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2080"/>
+        <location filename="../ui/main_window.py" line="2122"/>
         <source>Load Styles</source>
         <translation>Завантажити стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2099"/>
+        <location filename="../ui/main_window.py" line="2141"/>
         <source>Could not open or save the styles file %1:
 %2</source>
         <translation>Не вдалося відкрити чи зберегти файл стилів %1:
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2296"/>
+        <location filename="../ui/main_window.py" line="2345"/>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2322"/>
+        <location filename="../ui/main_window.py" line="2371"/>
         <source>Photonux %1 — raster image editor for Linux.</source>
         <translation>Photonux %1 — растровий графічний редактор для Linux.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2323"/>
+        <location filename="../ui/main_window.py" line="2372"/>
         <source>Icons: Tabler Icons (MIT License).</source>
         <translation>Іконки: Tabler Icons (ліцензія MIT).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2326"/>
+        <location filename="../ui/main_window.py" line="2375"/>
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="371"/>
+        <location filename="../ui/menus.py" line="378"/>
         <source>Sho&amp;w</source>
         <translation>&amp;Показати</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="372"/>
+        <location filename="../ui/menus.py" line="379"/>
         <source>&amp;Grid</source>
         <translation>&amp;Сітка</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="373"/>
+        <location filename="../ui/menus.py" line="380"/>
         <source>G&amp;uides</source>
         <translation>&amp;Напрямні</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="374"/>
-        <location filename="../ui/menus.py" line="384"/>
+        <location filename="../ui/menus.py" line="381"/>
+        <location filename="../ui/menus.py" line="391"/>
         <source>S&amp;lices</source>
         <translation>&amp;Фрагменти</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="377"/>
+        <location filename="../ui/menus.py" line="384"/>
         <source>&amp;Rulers</source>
         <translation>&amp;Лінійки</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="379"/>
+        <location filename="../ui/menus.py" line="386"/>
         <source>Sn&amp;ap</source>
         <translation>&amp;Прив&apos;язка</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="380"/>
+        <location filename="../ui/menus.py" line="387"/>
         <source>Snap &amp;To</source>
         <translation>Прив&apos;язати &amp;до</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="381"/>
+        <location filename="../ui/menus.py" line="388"/>
         <source>&amp;Guides</source>
         <translation>&amp;Напрямних</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="382"/>
+        <location filename="../ui/menus.py" line="389"/>
         <source>G&amp;rid</source>
         <translation>&amp;Сітки</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="383"/>
+        <location filename="../ui/menus.py" line="390"/>
         <source>&amp;Layers</source>
         <translation>&amp;Шарів</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="385"/>
+        <location filename="../ui/menus.py" line="392"/>
         <source>&amp;Document Bounds</source>
         <translation>&amp;Меж документа</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="388"/>
+        <location filename="../ui/menus.py" line="395"/>
         <source>&amp;None</source>
         <translation>&amp;Нічого</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="391"/>
+        <location filename="../ui/menus.py" line="398"/>
         <source>Lock Guide&amp;s</source>
         <translation>&amp;Закріпити напрямні</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="392"/>
+        <location filename="../ui/menus.py" line="399"/>
         <source>Clea&amp;r Guides</source>
         <translation>&amp;Видалити напрямні</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="393"/>
+        <location filename="../ui/menus.py" line="400"/>
         <source>&amp;New Guide...</source>
         <translation>Нова на&amp;прямна...</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="395"/>
+        <location filename="../ui/menus.py" line="402"/>
         <source>Lock Slices</source>
         <translation>Закріпити фрагменти</translation>
     </message>
     <message>
-        <location filename="../ui/menus.py" line="396"/>
+        <location filename="../ui/menus.py" line="403"/>
         <source>Clear Slices</source>
         <translation>Видалити фрагменти</translation>
     </message>
@@ -6991,52 +7021,64 @@ Save anyway?</source>
 <context>
     <name>ParagraphPanel</name>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="31"/>
+        <location filename="../ui/paragraph_panel.py" line="32"/>
         <source>Justify last left</source>
         <translation>За шириною, останній рядок ліворуч</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="33"/>
+        <location filename="../ui/paragraph_panel.py" line="34"/>
+        <location filename="../ui/paragraph_panel.py" line="46"/>
         <source>Justify last centered</source>
         <translation>За шириною, останній рядок по центру</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="35"/>
+        <location filename="../ui/paragraph_panel.py" line="36"/>
         <source>Justify last right</source>
         <translation>За шириною, останній рядок праворуч</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="36"/>
+        <location filename="../ui/paragraph_panel.py" line="37"/>
+        <location filename="../ui/paragraph_panel.py" line="48"/>
         <source>Justify all</source>
         <translation>Повне вирівнювання</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="71"/>
+        <location filename="../ui/paragraph_panel.py" line="45"/>
+        <source>Justify last top</source>
+        <translation>За висотою, останній стовпець угорі</translation>
+    </message>
+    <message>
+        <location filename="../ui/paragraph_panel.py" line="47"/>
+        <source>Justify last bottom</source>
+        <translation>За висотою, останній стовпець унизу</translation>
+    </message>
+    <message>
+        <location filename="../ui/paragraph_panel.py" line="83"/>
         <source>Indent left margin</source>
         <translation>Відступ ліворуч</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="72"/>
+        <location filename="../ui/paragraph_panel.py" line="84"/>
         <source>Indent right margin</source>
         <translation>Відступ праворуч</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="73"/>
+        <location filename="../ui/paragraph_panel.py" line="85"/>
         <source>Indent first line</source>
         <translation>Відступ першого рядка</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="74"/>
+        <location filename="../ui/paragraph_panel.py" line="86"/>
         <source>Add space before paragraph</source>
         <translation>Інтервал перед абзацом</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="75"/>
+        <location filename="../ui/paragraph_panel.py" line="87"/>
         <source>Add space after paragraph</source>
         <translation>Інтервал після абзацу</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="82"/>
+        <location filename="../ui/paragraph_panel.py" line="94"/>
         <source>Hyphenate</source>
         <translation>Перенесення</translation>
     </message>
@@ -9241,77 +9283,91 @@ Save anyway?</source>
         <translation>Плавне</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="27"/>
+        <location filename="../ui/paragraph_panel.py" line="28"/>
         <location filename="../ui/type_options.py" line="33"/>
         <source>Left align text</source>
         <translation>Вирівнювання тексту за лівим краєм</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="28"/>
+        <location filename="../ui/paragraph_panel.py" line="29"/>
+        <location filename="../ui/paragraph_panel.py" line="43"/>
         <location filename="../ui/type_options.py" line="34"/>
+        <location filename="../ui/type_options.py" line="40"/>
         <source>Center text</source>
         <translation>Вирівнювання тексту по центру</translation>
     </message>
     <message>
-        <location filename="../ui/paragraph_panel.py" line="29"/>
+        <location filename="../ui/paragraph_panel.py" line="30"/>
         <location filename="../ui/type_options.py" line="35"/>
         <source>Right align text</source>
         <translation>Вирівнювання тексту за правим краєм</translation>
     </message>
     <message>
+        <location filename="../ui/paragraph_panel.py" line="42"/>
+        <location filename="../ui/type_options.py" line="39"/>
+        <source>Top align text</source>
+        <translation>Вирівнювання тексту вгору</translation>
+    </message>
+    <message>
+        <location filename="../ui/paragraph_panel.py" line="44"/>
+        <location filename="../ui/type_options.py" line="41"/>
+        <source>Bottom align text</source>
+        <translation>Вирівнювання тексту вниз</translation>
+    </message>
+    <message>
         <location filename="../ui/character_panel.py" line="87"/>
-        <location filename="../ui/type_options.py" line="43"/>
-        <location filename="../ui/type_options.py" line="48"/>
+        <location filename="../ui/type_options.py" line="63"/>
+        <location filename="../ui/type_options.py" line="68"/>
         <source>pt</source>
         <translation>пт</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="71"/>
+        <location filename="../ui/type_options.py" line="93"/>
         <source>Toggle text orientation</source>
         <translation>Змінити орієнтацію тексту</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="77"/>
+        <location filename="../ui/type_options.py" line="99"/>
         <source>Set the font family</source>
         <translation>Задати гарнітуру шрифту</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="82"/>
+        <location filename="../ui/type_options.py" line="104"/>
         <source>Set the font style</source>
         <translation>Задати накреслення шрифту</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="89"/>
+        <location filename="../ui/type_options.py" line="111"/>
         <source>Set the font size</source>
         <translation>Задати кегль шрифту</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="96"/>
+        <location filename="../ui/type_options.py" line="118"/>
         <source>Set the anti-aliasing method</source>
         <translation>Задати метод згладжування</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="114"/>
+        <location filename="../ui/type_options.py" line="136"/>
         <source>Set the text color</source>
         <translation>Задати колір тексту</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="120"/>
+        <location filename="../ui/type_options.py" line="142"/>
         <source>Create warped text</source>
         <translation>Створити деформований текст</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="126"/>
+        <location filename="../ui/type_options.py" line="148"/>
         <source>Toggle the Character and Paragraph panels</source>
         <translation>Показати або сховати палітри «Символ» і «Абзац»</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="132"/>
+        <location filename="../ui/type_options.py" line="154"/>
         <source>Cancel any current edits</source>
         <translation>Скасувати всі поточні зміни</translation>
     </message>
     <message>
-        <location filename="../ui/type_options.py" line="137"/>
+        <location filename="../ui/type_options.py" line="159"/>
         <source>Commit any current edits</source>
         <translation>Застосувати всі поточні зміни</translation>
     </message>

@@ -29,7 +29,7 @@ from photonux.core import text as tx
 from photonux.core import text_layer as tlayer
 from photonux.core.text_layout import TextLayout
 
-TYPE_TOOLS = ("type_horizontal",)
+TYPE_TOOLS = ("type_horizontal", "type_vertical")
 DRAG_MIN = 3            # пікселі екрана: менше — це клік (точковий текст), а не рамка
 HANDLE = 7              # розмір ручки рамки на екрані
 HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
@@ -86,6 +86,7 @@ class TypeState:
     typing: bool
     kind: str | None
     style: tx.CharStyle
+    orientation: str = tx.HORIZONTAL
 
 
 class TypeHandler:
@@ -148,8 +149,10 @@ class TypeHandler:
     def _new_content(self, x: float, y: float, box=None) -> tx.TextContent:
         style = tx.CharStyle(**{**self.settings.type_style.__dict__,
                                 "color": tuple(self.window.colors.foreground)}).checked()
+        vertical = self.window.toolbox.current.id == "type_vertical"
         content = tx.TextContent(
             kind=tx.PARAGRAPH if box else tx.POINT,
+            orientation=tx.VERTICAL if vertical else tx.HORIZONTAL,
             box=box or (0.0, 0.0),
             antialias=self.settings.type_antialias,
             matrix=(1.0, 0.0, 0.0, 1.0, float(x), float(y)),
@@ -486,11 +489,20 @@ class TypeHandler:
             self._erase(-1, ctrl)
         elif key == Qt.Key.Key_Delete:
             self._erase(1, ctrl)
-        elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right):
-            self._move_cursor(self._horizontal(key == Qt.Key.Key_Right, ctrl), shift)
-        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
-            self._move_cursor(self.layout().vertical_move(
-                self.cursor, 1 if key == Qt.Key.Key_Down else -1), shift)
+        elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
+            # У вертикальному тексті ↑/↓ — по символу, ←/→ — між стовпцями (як у CS5)
+            along = (Qt.Key.Key_Up, Qt.Key.Key_Down) if self._vertical() else (
+                Qt.Key.Key_Left, Qt.Key.Key_Right)
+            forward = key in (Qt.Key.Key_Right, Qt.Key.Key_Down)
+            if key in along:
+                self._move_cursor(self._horizontal(forward, ctrl), shift)
+            elif self._vertical():
+                # Стовпці йдуть справа наліво: ← — наступний стовпець
+                self._move_cursor(self.layout().vertical_move(
+                    self.cursor, 1 if key == Qt.Key.Key_Left else -1), shift)
+            else:
+                self._move_cursor(self.layout().vertical_move(
+                    self.cursor, 1 if key == Qt.Key.Key_Down else -1), shift)
         elif key in (Qt.Key.Key_Home, Qt.Key.Key_End):
             if ctrl:
                 target = 0 if key == Qt.Key.Key_Home else len(self.draft.text)
@@ -544,6 +556,15 @@ class TypeHandler:
             return None
         if not alt:
             return None
+        vertical = self._vertical()
+        if vertical and key in (k.Key_Up, k.Key_Down) and not shift:
+            # Вертикальний текст: Alt+↑/↓ — кернінг і трекінг, Alt+←/→ — інтерліньяж
+            step = (BIG_KERN if ctrl else STEP_KERN) * (1 if key == k.Key_Down else -1)
+            return lambda: self.step_kerning(step)
+        if vertical and key in (k.Key_Left, k.Key_Right) and not shift:
+            amount = BIG_POINTS if ctrl else STEP_POINTS
+            delta = amount if key == k.Key_Left else -amount
+            return lambda: self.step_leading(delta)
         if key in (k.Key_Left, k.Key_Right) and not shift:
             step = (BIG_KERN if ctrl else STEP_KERN) * (1 if key == k.Key_Right else -1)
             return lambda: self.step_kerning(step)
@@ -557,6 +578,17 @@ class TypeHandler:
             delta = amount if key == k.Key_Down else -amount
             return lambda: self.step_leading(delta)
         return None
+
+    def _vertical(self) -> bool:
+        return self.draft is not None and self.draft.orientation == tx.VERTICAL
+
+    def set_orientation(self, orientation: str) -> None:
+        """Перемикач орієнтації під час набору: змінює текст, що набирається."""
+        if self.draft.orientation == orientation:
+            return
+        self._snapshot()
+        self.draft.orientation = orientation
+        self._changed()
 
     def _selection_or_typing(self) -> list:
         start, end = self.selection()

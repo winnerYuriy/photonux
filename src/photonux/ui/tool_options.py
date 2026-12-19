@@ -1336,3 +1336,4 @@ OPTIONS_CLASSES = {
 from photonux.ui.type_options import TypeOptions  # noqa: E402
 
 OPTIONS_CLASSES["type_horizontal"] = TypeOptions
+OPTIONS_CLASSES["type_vertical"] = TypeOptions

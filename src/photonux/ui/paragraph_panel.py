@@ -22,6 +22,7 @@ from photonux.core import text as tx
 from photonux.core.i18n import QT_TRANSLATE_NOOP
 from photonux.ui.character_panel import NumberField, _labeled, common, points
 from photonux.ui.icons import icon
+from photonux.ui.type_options import align_look
 
 ALIGN_BUTTONS = (
     (tx.ALIGN_LEFT, "align_text_left", QT_TRANSLATE_NOOP("TypeOptions", "Left align text")),
@@ -36,6 +37,16 @@ ALIGN_BUTTONS = (
     (tx.JUSTIFY_ALL, "justify_all", QT_TRANSLATE_NOOP("ParagraphPanel", "Justify all")),
 )
 JUSTIFY = (tx.JUSTIFY_LEFT, tx.JUSTIFY_CENTER, tx.JUSTIFY_RIGHT, tx.JUSTIFY_ALL)
+# Підказки для вертикального тексту (етап 14б): кнопки ті самі, значки повернуті
+VERTICAL_TITLES = {
+    tx.ALIGN_LEFT: QT_TRANSLATE_NOOP("TypeOptions", "Top align text"),
+    tx.ALIGN_CENTER: QT_TRANSLATE_NOOP("TypeOptions", "Center text"),
+    tx.ALIGN_RIGHT: QT_TRANSLATE_NOOP("TypeOptions", "Bottom align text"),
+    tx.JUSTIFY_LEFT: QT_TRANSLATE_NOOP("ParagraphPanel", "Justify last top"),
+    tx.JUSTIFY_CENTER: QT_TRANSLATE_NOOP("ParagraphPanel", "Justify last centered"),
+    tx.JUSTIFY_RIGHT: QT_TRANSLATE_NOOP("ParagraphPanel", "Justify last bottom"),
+    tx.JUSTIFY_ALL: QT_TRANSLATE_NOOP("ParagraphPanel", "Justify all"),
+}
 
 
 class ParagraphPanel(QWidget):
@@ -46,6 +57,7 @@ class ParagraphPanel(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.state = None           # функція вікна → TypeState
+        self._vertical = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         row = QHBoxLayout()
@@ -92,6 +104,18 @@ class ParagraphPanel(QWidget):
             return
         state = self.state()
         paragraphs = state.paragraphs
+        vertical = state.orientation == tx.VERTICAL
+        if vertical != self._vertical:
+            self._vertical = vertical
+            for key, name, tip in ALIGN_BUTTONS:
+                context = "TypeOptions" if key in (tx.ALIGN_LEFT, tx.ALIGN_CENTER,
+                                                   tx.ALIGN_RIGHT) else "ParagraphPanel"
+                look = align_look(key, name, vertical, {key: tip}, VERTICAL_TITLES, context)
+                if vertical and key in JUSTIFY:
+                    look = (look[0], QCoreApplication.translate("ParagraphPanel",
+                                                                VERTICAL_TITLES[key]))
+                self.align_buttons[key].setIcon(look[0])
+                self.align_buttons[key].setToolTip(look[1])
         alignment = common(p.alignment for p in paragraphs)
         for key, button in self.align_buttons.items():
             button.blockSignals(True)
