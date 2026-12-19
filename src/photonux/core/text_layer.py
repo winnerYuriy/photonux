@@ -28,6 +28,7 @@ RASTERIZE_NAME = QT_TRANSLATE_NOOP("Commands", "Rasterize Type")
 MOVE_NAME = QT_TRANSLATE_NOOP("Commands", "Move")
 TRANSFORM_NAME = QT_TRANSLATE_NOOP("Commands", "Free Transform")
 ORIENTATION_NAME = QT_TRANSLATE_NOOP("Commands", "Change Text Orientation")
+MASK_NAME = QT_TRANSLATE_NOOP("Commands", "Type Mask")
 
 
 def is_text(layer) -> bool:

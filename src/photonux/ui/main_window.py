@@ -81,7 +81,7 @@ from photonux.ui.menus import (
     CANT_UNDO_TEXT, LAST_FILTER_TEXT,
 )
 from photonux.ui.toolbox import ToolboxWidget, tool_name
-from photonux.ui.type_tool import TYPE_TOOLS, TypeState
+from photonux.ui.type_tool import MASK_TOOLS, TYPE_TOOLS, VERTICAL_TOOLS, TypeState
 from photonux.ui.character_panel import CharacterPanel
 from photonux.ui.paragraph_panel import ParagraphPanel
 from photonux.ui.window_files import FilesMixin
@@ -852,6 +852,11 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         if typing.active():
             typing.set_orientation(other)
             return
+        if self.toolbox.current.id in MASK_TOOLS:
+            # Текст-маска шарів не змінює: лише інший інструмент маски
+            self.toolbox.select("type_mask_vertical" if other == tx.VERTICAL
+                                else "type_mask_horizontal")
+            return
         doc = self._document()
         if doc is not None and doc.layers[doc.active].is_text:
             self.type_orientation(other)
@@ -879,14 +884,15 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
                              typing.draft.antialias, True, typing.draft.kind,
                              typing.current_style(), typing.draft.orientation)
         doc = self._document()
-        if doc is not None and doc.layers[doc.active].is_text:
+        tool = self.toolbox.current.id
+        if doc is not None and doc.layers[doc.active].is_text and tool not in MASK_TOOLS:
             content = doc.layers[doc.active].text
             chars = list(dict.fromkeys(content.char_styles())) or [content.style_at(0)]
             paragraphs = list(dict.fromkeys(content.paragraphs))
             return TypeState(chars, paragraphs, content.antialias, False, content.kind,
                              content.style_at(1 if content.text else 0), content.orientation)
         s = self.tool_settings
-        vertical = self.toolbox.current.id == "type_vertical"
+        vertical = tool in VERTICAL_TOOLS
         return TypeState([s.type_style], [s.type_paragraph], s.type_antialias, False, None,
                          s.type_style, tx.VERTICAL if vertical else tx.HORIZONTAL)
 
@@ -937,6 +943,8 @@ class MainWindow(FilesMixin, ViewMixin, QMainWindow):
         doc = self._document()
         if doc is None or not doc.layers[doc.active].is_text:
             return
+        if self.toolbox.current.id in MASK_TOOLS:
+            return                      # текст-маска шарів не змінює
         layer = doc.layers[doc.active]
         after = layer.text.copy()
         end = len(after.text)

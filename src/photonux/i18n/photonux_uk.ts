@@ -2034,7 +2034,7 @@
         <translation>Заливка</translation>
     </message>
     <message>
-        <location filename="../ui/painting.py" line="60"/>
+        <location filename="../ui/painting.py" line="61"/>
         <location filename="../ui/selecting.py" line="33"/>
         <source>Move Selection</source>
         <translation>Переміщення виділення</translation>
@@ -2075,6 +2075,11 @@
         <location filename="../core/text_layer.py" line="30"/>
         <source>Change Text Orientation</source>
         <translation>Змінити орієнтацію тексту</translation>
+    </message>
+    <message>
+        <location filename="../core/text_layer.py" line="31"/>
+        <source>Type Mask</source>
+        <translation>Текст-маска</translation>
     </message>
     <message>
         <location filename="../ui/main_window.py" line="693"/>
@@ -2138,13 +2143,13 @@
         <translation>Колірний діапазон</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1180"/>
+        <location filename="../ui/main_window.py" line="1188"/>
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message>
         <location filename="../core/fill.py" line="194"/>
-        <location filename="../ui/main_window.py" line="1208"/>
+        <location filename="../ui/main_window.py" line="1216"/>
         <source>Fill</source>
         <translation>Заливка</translation>
     </message>
@@ -6370,7 +6375,7 @@ The file stays in %3</source>
         <translation>Не зберігати</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1755"/>
+        <location filename="../ui/main_window.py" line="1763"/>
         <location filename="../ui/window_files.py" line="334"/>
         <location filename="../ui/window_files.py" line="356"/>
         <source>Cancel</source>
@@ -6461,110 +6466,110 @@ Save anyway?</source>
         <translation>Перш ніж продовжити, цей текстовий шар потрібно раструвати. Його текст більше не можна буде редагувати. Раструвати текст?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="895"/>
+        <location filename="../ui/main_window.py" line="901"/>
         <source>Select text color:</source>
         <translation>Виберіть колір тексту:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="954"/>
+        <location filename="../ui/main_window.py" line="962"/>
         <source>Could not complete your request because the layer is locked.</source>
         <translation>Не вдалося виконати запит: шар закріплено.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="956"/>
+        <location filename="../ui/main_window.py" line="964"/>
         <source>Could not complete your request because the content of the layer is not directly editable.</source>
         <translation>Не вдалося виконати запит: вміст шару не можна редагувати безпосередньо.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="958"/>
+        <location filename="../ui/main_window.py" line="966"/>
         <source>Could not complete your request because the target layer is hidden.</source>
         <translation>Не вдалося виконати запит: цільовий шар приховано.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1085"/>
+        <location filename="../ui/main_window.py" line="1093"/>
         <source>Applying filter…</source>
         <translation>Застосування фільтра…</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1157"/>
+        <location filename="../ui/main_window.py" line="1165"/>
         <source>Select canvas extension color:</source>
         <translation>Виберіть колір розширення полотна:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1263"/>
+        <location filename="../ui/main_window.py" line="1271"/>
         <source>Patch Tool</source>
         <translation>Латка</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1500"/>
+        <location filename="../ui/main_window.py" line="1508"/>
         <source>%1, Layer Mask</source>
         <translation>%1, Маска шару</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1629"/>
-        <location filename="../ui/main_window.py" line="1705"/>
+        <location filename="../ui/main_window.py" line="1637"/>
+        <location filename="../ui/main_window.py" line="1713"/>
         <source>Pick a solid color:</source>
         <translation>Виберіть колір заливки:</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1751"/>
+        <location filename="../ui/main_window.py" line="1759"/>
         <source>Delete the group &quot;%1&quot; and its contents, or delete only the group?</source>
         <translation>Видалити групу «%1» разом із вмістом чи лише саму групу?</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1753"/>
+        <location filename="../ui/main_window.py" line="1761"/>
         <source>Group and Contents</source>
         <translation>Групу і вміст</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1754"/>
+        <location filename="../ui/main_window.py" line="1762"/>
         <source>Group Only</source>
         <translation>Лише групу</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="1885"/>
+        <location filename="../ui/main_window.py" line="1893"/>
         <source>New Group from Layers</source>
         <translation>Нова група з шарів</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2117"/>
+        <location filename="../ui/main_window.py" line="2125"/>
         <source>Styles (*.asl)</source>
         <translation>Стилі (*.asl)</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2119"/>
+        <location filename="../ui/main_window.py" line="2127"/>
         <source>Save Styles</source>
         <translation>Зберегти стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2122"/>
+        <location filename="../ui/main_window.py" line="2130"/>
         <source>Load Styles</source>
         <translation>Завантажити стилі</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2141"/>
+        <location filename="../ui/main_window.py" line="2149"/>
         <source>Could not open or save the styles file %1:
 %2</source>
         <translation>Не вдалося відкрити чи зберегти файл стилів %1:
 %2</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2345"/>
+        <location filename="../ui/main_window.py" line="2353"/>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 пікс.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2371"/>
+        <location filename="../ui/main_window.py" line="2379"/>
         <source>Photonux %1 — raster image editor for Linux.</source>
         <translation>Photonux %1 — растровий графічний редактор для Linux.</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2372"/>
+        <location filename="../ui/main_window.py" line="2380"/>
         <source>Icons: Tabler Icons (MIT License).</source>
         <translation>Іконки: Tabler Icons (ліцензія MIT).</translation>
     </message>
     <message>
-        <location filename="../ui/main_window.py" line="2375"/>
+        <location filename="../ui/main_window.py" line="2383"/>
         <source>About Photonux</source>
         <translation>Про Photonux</translation>
     </message>
@@ -7086,22 +7091,22 @@ Save anyway?</source>
 <context>
     <name>ParagraphSizeDialog</name>
     <message>
-        <location filename="../ui/type_tool.py" line="51"/>
+        <location filename="../ui/type_tool.py" line="56"/>
         <source>Paragraph Text Size</source>
         <translation>Розмір тексту абзацу</translation>
     </message>
     <message>
-        <location filename="../ui/type_tool.py" line="58"/>
+        <location filename="../ui/type_tool.py" line="63"/>
         <source> pt</source>
         <translation> пт</translation>
     </message>
     <message>
-        <location filename="../ui/type_tool.py" line="60"/>
+        <location filename="../ui/type_tool.py" line="65"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../ui/type_tool.py" line="61"/>
+        <location filename="../ui/type_tool.py" line="66"/>
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>

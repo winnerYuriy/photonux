@@ -18,8 +18,9 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPolygonF
+import numpy as np
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen, QPolygonF, QRegion
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QVBoxLayout,
 )
@@ -27,9 +28,13 @@ from PySide6.QtWidgets import (
 from photonux.core import groups as gr
 from photonux.core import text as tx
 from photonux.core import text_layer as tlayer
+from photonux.core.selection import Selection, SelectCommand, combine
 from photonux.core.text_layout import TextLayout
 
-TYPE_TOOLS = ("type_horizontal", "type_vertical")
+TYPE_TOOLS = ("type_horizontal", "type_vertical", "type_mask_horizontal", "type_mask_vertical")
+MASK_TOOLS = ("type_mask_horizontal", "type_mask_vertical")
+VERTICAL_TOOLS = ("type_vertical", "type_mask_vertical")
+MASK_COLOR = (255, 0, 0, 128)    # покриття під час набору текст-маски, як «Швидка маска»
 DRAG_MIN = 3            # пікселі екрана: менше — це клік (точковий текст), а не рамка
 HANDLE = 7              # розмір ручки рамки на екрані
 HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
@@ -108,6 +113,10 @@ class TypeHandler:
         self._drag = None                       # "create", "select" або назва ручки
         self._drag_box = None
         self._clicks = (0, 0.0, None)
+        # Текст-маска: як поєднати з наявним виділенням ("new", "add", "subtract",
+        # "intersect"); None — звичайний текст (текстовий шар)
+        self.mask_op: str | None = None
+        self._cover = None                      # (розкладка, картинка, origin) покриття текст-маски
 
     # --- стан ----------------------------------------------------------------
 
@@ -149,7 +158,7 @@ class TypeHandler:
     def _new_content(self, x: float, y: float, box=None) -> tx.TextContent:
         style = tx.CharStyle(**{**self.settings.type_style.__dict__,
                                 "color": tuple(self.window.colors.foreground)}).checked()
-        vertical = self.window.toolbox.current.id == "type_vertical"
+        vertical = self.window.toolbox.current.id in VERTICAL_TOOLS
         content = tx.TextContent(
             kind=tx.PARAGRAPH if box else tx.POINT,
             orientation=tx.VERTICAL if vertical else tx.HORIZONTAL,
@@ -161,8 +170,9 @@ class TypeHandler:
         content.paragraphs[0] = self.settings.type_paragraph
         return content
 
-    def begin_new(self, canvas, x: float, y: float, box=None) -> None:
+    def begin_new(self, canvas, x: float, y: float, box=None, mask_op: str | None = None) -> None:
         self.canvas = canvas
+        self.mask_op = mask_op
         self.index = None
         self.before = None
         self.draft = self._new_content(x, y, box)
@@ -174,6 +184,7 @@ class TypeHandler:
 
     def begin_edit(self, canvas, index: int, cursor: int | None = None,
                    select_all: bool = False) -> None:
+        self.mask_op = None
         """Правка наявного текстового шару (клік по тексту чи подвійний клік по «T»)."""
         doc = canvas.document
         layer = doc.layers[index]
@@ -211,6 +222,7 @@ class TypeHandler:
         self.before = None
         self.index = None
         self._layout = None
+        self._cover = None
         self._drag = None
         self._undo = []
         self.window.update_actions()
@@ -223,8 +235,12 @@ class TypeHandler:
         if not self.active():
             return
         canvas, draft, index, before = self.canvas, self.draft, self.index, self.before
+        mask_op = self.mask_op
         self._finish()
         history = canvas.history
+        if mask_op is not None:
+            self._commit_mask(canvas, draft, mask_op)
+            return
         if index is None:
             if draft.text:
                 history.push(tlayer.NewTextLayerCommand(draft))
@@ -242,6 +258,53 @@ class TypeHandler:
         else:
             tlayer.refresh(layer, canvas.document)
             canvas.refresh()
+
+    @staticmethod
+    def _commit_mask(canvas, draft: tx.TextContent, op: str) -> None:
+        """Текст-маска: текст стає виділенням (новий шар не створюється), як у CS5."""
+        if not draft.text:
+            return
+        doc = canvas.document
+        x0, y0, x1, y1 = TextLayout(draft, doc.resolution).bounds()
+        typed = None
+        if x1 > x0 and y1 > y0:
+            alpha = TextLayout(draft, doc.resolution).render_region(x0, y0, x1, y1)[..., 3]
+            # Selection._finish обріже маску по полотну й до вмісту
+            typed = Selection._finish(x0, y0, np.ascontiguousarray(alpha), doc.width, doc.height)
+        if typed is None and op == "new":
+            return
+        result = combine(doc.selection, typed, op)
+        canvas.history.push(SelectCommand(tr_command(tlayer.MASK_NAME), result))
+
+    def _draw_cover(self, canvas, painter: QPainter) -> None:
+        """Червоне покриття полотна під час набору текст-маски (як «Швидка маска»);
+        там, де текст, покриття немає."""
+        doc = canvas.document
+        layout = self.layout()
+        if self._cover is None or self._cover[0] is not layout:
+            image, origin = None, None
+            x0, y0, x1, y1 = layout.bounds()
+            x0, y0 = max(x0, 0), max(y0, 0)
+            x1, y1 = min(x1, doc.width), min(y1, doc.height)
+            if self.draft.text and x1 > x0 and y1 > y0:
+                alpha = layout.render_region(x0, y0, x1, y1)[..., 3].astype(np.uint16)
+                rgba = np.empty((y1 - y0, x1 - x0, 4), np.uint8)
+                rgba[..., :3] = MASK_COLOR[:3]
+                rgba[..., 3] = (MASK_COLOR[3] * (255 - alpha) + 127) // 255
+                image = QImage(rgba.data, x1 - x0, y1 - y0, (x1 - x0) * 4,
+                               QImage.Format.Format_RGBA8888).copy()
+                origin = (x0, y0)
+            self._cover = (layout, image, origin)
+        _, image, origin = self._cover
+        region = QRegion(QRect(0, 0, doc.width, doc.height))
+        if image is not None:
+            region -= QRegion(QRect(origin[0], origin[1], image.width(), image.height()))
+        painter.save()
+        painter.setClipRegion(region)
+        painter.fillRect(QRect(0, 0, doc.width, doc.height), QColor(*MASK_COLOR))
+        painter.restore()
+        if image is not None:
+            painter.drawImage(QPointF(*origin), image)
 
     def cancel(self) -> None:
         """Скасувати набір (⊘, Esc): шар повертається таким, як був."""
@@ -298,6 +361,15 @@ class TypeHandler:
                 return
             self.commit()           # клік поза текстом завершує набір (як у CS5)
             return
+        tool = self.window.toolbox.current.id
+        if tool in MASK_TOOLS:
+            # Текст-маска: Shift — додати до виділення, Alt — відняти, обидві — перетин
+            op = ("intersect" if shift and alt else "add" if shift
+                  else "subtract" if alt else "new")
+            self._press = (x, y, False, op)
+            self._drag = "create"
+            self._drag_box = None
+            return
         if not shift:
             index = self.text_layer_at(canvas, x, y)
             if index is not None:
@@ -309,7 +381,7 @@ class TypeHandler:
                 self._clicks = (1, time.monotonic(), (x, y))
                 self._drag = "select"
                 return
-        self._press = (x, y, alt)
+        self._press = (x, y, alt, None)
         self._drag = "create"
         self._drag_box = None
 
@@ -337,7 +409,7 @@ class TypeHandler:
         if not pressed or self._drag is None:
             return
         if self._drag == "create":
-            sx, sy, _alt = self._press
+            sx, sy, _alt, _op = self._press
             self._drag_box = (min(sx, x), min(sy, y), abs(x - sx), abs(y - sy))
             canvas.viewport().update()
             return
@@ -357,7 +429,7 @@ class TypeHandler:
             return
         if drag != "create" or self._press is None:
             return
-        sx, sy, alt = self._press
+        sx, sy, alt, op = self._press
         self._press = None
         big = (abs(x - sx) * canvas.zoom >= DRAG_MIN or abs(y - sy) * canvas.zoom >= DRAG_MIN)
         res = canvas.document.resolution
@@ -370,9 +442,9 @@ class TypeHandler:
             w_pt, h_pt = dialog.values()
             self.begin_new(canvas, min(sx, x), min(sy, y), (w_pt * res / 72.0, h_pt * res / 72.0))
         elif big:
-            self.begin_new(canvas, min(sx, x), min(sy, y), (abs(x - sx), abs(y - sy)))
+            self.begin_new(canvas, min(sx, x), min(sy, y), (abs(x - sx), abs(y - sy)), op)
         else:
-            self.begin_new(canvas, sx, sy)
+            self.begin_new(canvas, sx, sy, mask_op=op)
         self._drag_box = None
 
     def double_click(self, canvas, x: float, y: float) -> None:
@@ -777,7 +849,9 @@ class TypeHandler:
             return
         layout = self.layout()
         painter.save()
-        if self.index is None:
+        if self.mask_op is not None:
+            self._draw_cover(canvas, painter)
+        elif self.index is None:
             layout.paint(painter)       # новий текст: ще не шар
         if self.draft.kind == tx.PARAGRAPH:
             corners = self._box_corners()
@@ -818,6 +892,11 @@ class TypeHandler:
             painter.setPen(pen)
             painter.drawLine(QPointF(x0, y0), QPointF(x1, y1))
         painter.restore()
+
+
+def tr_command(name: str) -> str:
+    from PySide6.QtCore import QCoreApplication
+    return QCoreApplication.translate("Commands", name)
 
 
 _EDIT_KEYS = {Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Backspace,

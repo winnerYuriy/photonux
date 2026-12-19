@@ -55,7 +55,8 @@ TEMP_MOVE_TOOLS = ("brush", "pencil", "clone_stamp", "pattern_stamp", "eraser", 
                    "eyedropper",
                    "rect_marquee", "elliptical_marquee", "lasso", "polygonal_lasso",
                    "spot_healing", "healing_brush", "patch", "red_eye",
-                   "magic_wand", "type_horizontal", "type_vertical") + rt.TOOLS
+                   "magic_wand", "type_horizontal", "type_vertical",
+                   "type_mask_horizontal", "type_mask_vertical") + rt.TOOLS
 ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 MOVE_SELECTION = QT_TRANSLATE_NOOP("Commands", "Move Selection")
 AIRBRUSH_INTERVAL = 40   # мс між відбитками «Аерографа», коли миша стоїть
