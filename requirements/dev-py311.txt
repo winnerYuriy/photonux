@@ -473,9 +473,9 @@ psd-tools==1.28.0 \
     --hash=sha256:fafbd1d2b7bafe15002da224477c676bba9d88fa0d95c6ba774211c48b8d3e50 \
     --hash=sha256:ffe1d7fef6abdea4ab687025d89260909fbdc56dfa52aa90305f28f8eecfcd39
     # via photonux (pyproject.toml)
-pygments==2.21.0 \
-    --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9 \
-    --hash=sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c
+pygments==2.21.1 \
+    --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6 \
+    --hash=sha256:53c6f74de0141a082ac434e208b3f467b4698804b75b40e5e1570f331b04243d
     # via pytest
 pyside6-essentials==6.12.1 \
     --hash=sha256:4974e608791e40f5280a5f6f001151705be0a3f5624c789b953a54ca56939b55 \
